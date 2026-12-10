@@ -1,4 +1,4 @@
-import { get, saveActivity, api, tz } from '../api.js';
+import { get, del, saveActivity, api, tz } from '../api.js';
 import { Recorder } from '../gps.js';
 import { liveMap } from '../map.js';
 import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, celebrate, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
@@ -43,13 +43,20 @@ function picker(view) {
     <h1>Record</h1>
     ${saved ? `<div class="card row nowrap">${sportBadge(saved.sport, 44)}<div class="grow"><b>Unfinished ${sportLabel(saved.sport).toLowerCase()}</b><div class="small muted">${km(saved.distance)} km</div></div>
       <button class="icon-btn" id="discard" title="Discard">${icon('trash-2')}</button><a class="btn primary" href="#/record/${saved.sport}">${icon('play')} Resume</a></div>` : ''}
-    ${gymSaved ? `<div class="card row nowrap">${sportBadge('gym', 44)}<div class="grow"><b>Unfinished gym session</b></div><a class="btn primary" href="#/record/gym">${icon('play')} Resume</a></div>` : ''}
+    ${gymSaved ? `<div class="card row nowrap">${sportBadge('gym', 44)}<div class="grow"><b>Unfinished gym session</b></div><button class="icon-btn" id="gymDiscard" title="Discard">${icon('trash-2')}</button><a class="btn primary" href="#/record/gym">${icon('play')} Resume</a></div>` : ''}
     <div class="sport-pick">${Object.entries(SPORTS).map(([k, s]) => `<button data-s="${k}">${sportBadge(k, 52)}${s.label}</button>`).join('')}
       <button id="manual" class="alt"><span class="badge" style="--c:#8d96a7;width:52px;height:52px">${icon('pencil')}</span>Manual</button>
       <label class="alt" title="Import a GPX file from your watch"><span class="badge" style="--c:#8d96a7;width:52px;height:52px">${icon('file-up')}</span>GPX file<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/octet-stream" hidden></label>
     </div>`;
 
   $$('.sport-pick button[data-s]', view).forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.s}`)));
+  $('#gymDiscard', view)?.addEventListener('click', async () => {
+    if (!(await confirmBox('Discard the unfinished gym session?', 'Discard'))) return;
+    const id = JSON.parse(localStorage.getItem('gymlog') || '{}')?.sessionId;
+    localStorage.removeItem('gymlog');
+    if (id) await del(`/coach/sessions/${id}`).catch(() => {});
+    picker(view);
+  });
   $('#discard', view)?.addEventListener('click', async () => { if (await confirmBox('Discard the unfinished recording?', 'Discard')) { Recorder.clear(); picker(view); } });
   $('#manual', view).onclick = () => manualEntry();
   $('#gpx', view).onchange = async (e) => {
@@ -248,7 +255,7 @@ function timerRecorder(view, sport, session = null) {
 
 // ---------------------------------------------------------------------------
 /** Shared "save activity" screen for GPS, timer, GPX and gym recordings. */
-export function saveScreen(view, data, onSaved = () => {}, onResume = null) {
+export function saveScreen(view, data, onSaved = () => {}, onResume = null, onDiscard = null) {
   view.className = '';
   const uid = uuid();
   view.innerHTML = `
@@ -277,6 +284,7 @@ export function saveScreen(view, data, onSaved = () => {}, onResume = null) {
   $('#resume')?.addEventListener('click', onResume);
   $('#discard').onclick = async () => {
     if (!(await confirmBox('Discard this activity? It will be lost.', 'Discard'))) return;
+    if (onDiscard) return onDiscard();
     onSaved(); location.hash = '#/';
   };
   $('#sf').onsubmit = async (e) => {

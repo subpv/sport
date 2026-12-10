@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
-import { applyEvent, applyError, refreshLimits, limits } from './limits.js';
+import { applyEvent, applyError, refreshLimits, limits, setModel } from './limits.js';
 
 const workDir = join(config.dataDir, 'claude-work'); // empty dir: no CLAUDE.md or project files leak in
 mkdirSync(workDir, { recursive: true });
@@ -71,6 +71,7 @@ export function readEvents(out) {
     let ev;
     try { ev = JSON.parse(t); } catch { continue; }
     if (ev.type === 'rate_limit_event' || ev.rate_limit_info) applyEvent(ev);
+    if (ev.type === 'system' && ev.model) setModel(ev.model);
     if (ev.type === 'result' || (ev.result !== undefined && ev.is_error !== undefined)) result = ev;
   }
   return result;

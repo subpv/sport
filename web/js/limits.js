@@ -29,13 +29,26 @@ export function resetLabel(isoTime) {
   return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
+/** "claude-<family>-5-5" -> "<Family> 5.5"; an alias like "opus" -> "Opus". */
+export function modelName(id) {
+  if (!id || id === 'mock') return id === 'mock' ? 'test mode' : '';
+  const m = String(id).toLowerCase().match(/(?:claude-)?([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/);
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  if (m) return `${cap(m[1])} ${m[2]}${m[3] ? '.' + m[3] : ''}`;
+  return cap(String(id).replace(/^claude-/, '').replace(/\[.*\]$/, ''));
+}
+export const poweredBy = (l = last) => `Powered by Claude${modelName(l?.model) ? ' · ' + esc(modelName(l.model)) : ''}`;
+
 const level = (p) => (p == null ? '' : p >= 100 ? 'out' : p >= 80 ? 'high' : p >= 50 ? 'mid' : 'low');
 
 function bar(ic, label, w) {
   const p = w?.pct;
-  return `<div class="lim ${level(p)}" title="${label}${w?.resets_at ? ` · resets ${esc(resetLabel(w.resets_at))}` : ''}">
-    <div class="lim-top">${icon(ic)}<b>${p == null ? '–' : Math.round(p) + '%'}</b><span>${label}</span></div>
-    <div class="lim-bar"><i style="width:${p == null ? 0 : Math.min(100, p)}%"></i></div>
+  // Claude often reports a window only as "allowed" without a percentage: show that as OK, not empty
+  const ok = p == null && /allowed/.test(w?.status || '');
+  const warn = p == null && w?.status === 'allowed_warning';
+  return `<div class="lim ${warn ? 'high' : ok ? 'low' : level(p)}" title="${label}${w?.resets_at ? ` · resets ${esc(resetLabel(w.resets_at))}` : ''}">
+    <div class="lim-top">${icon(ic)}<b>${p != null ? Math.round(p) + '%' : warn ? 'High' : ok ? 'OK' : '–'}</b><span>${label}</span></div>
+    <div class="lim-bar${ok || warn ? ' unknown' : ''}"><i style="width:${p != null ? Math.min(100, p) : ok || warn ? 100 : 0}%"></i></div>
     <div class="lim-reset">${w?.resets_at ? `${icon('rotate-ccw')} ${esc(resetLabel(w.resets_at))}` : '&nbsp;'}</div></div>`;
 }
 
@@ -50,7 +63,7 @@ export function limitsHtml(l = last) {
 export function limitsLine(l = last) {
   if (!l || !l.known) return '';
   if (l.limited) return `<span class="lim-inline out">${icon('battery-low')} back ${esc(resetLabel(l.limited_until))}</span>`;
-  const p = (w) => (w?.pct == null ? '–' : Math.round(w.pct) + '%');
+  const p = (w) => (w?.pct != null ? Math.round(w.pct) + '%' : /allowed/.test(w?.status || '') ? 'OK' : '–');
   return `<span class="lim-inline ${level(Math.max(l.five_hour?.pct ?? 0, l.seven_day?.pct ?? 0))}" title="Claude usage: 5-hour window / week">${icon('clock')} ${p(l.five_hour)} ${icon('calendar')} ${p(l.seven_day)}</span>`;
 }
 

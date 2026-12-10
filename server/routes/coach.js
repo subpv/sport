@@ -107,4 +107,15 @@ r.patch('/coach/sessions/:id', (req, res) => {
   res.json(presentSession(db.prepare('SELECT * FROM plan_sessions WHERE id = ?').get(s.id)));
 });
 
+/** Discard: a one-off coach workout is deleted; a session from the plan stays in the plan. */
+r.delete('/coach/sessions/:id', (req, res) => {
+  const s = db.prepare('SELECT * FROM plan_sessions WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!s) return res.json({ deleted: false });
+  if (s.plan_id == null && s.activity_id == null) {
+    db.prepare('DELETE FROM plan_sessions WHERE id = ?').run(s.id);
+    return res.json({ deleted: true });
+  }
+  res.json({ deleted: false, kept: 'planned' });
+});
+
 export default r;

@@ -46,6 +46,9 @@ test('fake CLI: answer + weekly warning, then limit refusal and fast fail', asyn
   assert.equal(await askClaude('sys', 'hi'), 'Hello from fake Claude');
   assert.equal(L.limits().seven_day.pct, 82);
   assert.equal(L.limits().seven_day.status, 'allowed_warning');
+  assert.equal(L.limits().five_hour.status, 'allowed', '5h known as OK even without a percentage');
+  assert.ok(L.limits().five_hour.resets_at);
+  assert.equal(L.limits().model, 'claude-fable-9-1', 'model reported by the CLI');
 
   process.env.FAKE_CLAUDE = 'limit';
   await assert.rejects(askClaude('sys', 'hi'), (e) => e.code === 'LIMIT');

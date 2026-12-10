@@ -51,6 +51,11 @@ test('coach plan and gym workout (mock)', async () => {
   const w = await waitJob((await call('POST', '/coach/workout', {})).body.job);
   const s = (await call('GET', `/coach/sessions/${w.result.session_id}`)).body;
   assert.ok(s.details.exercises.length > 0);
+  // discarding a one-off coach workout removes it; planned sessions stay
+  assert.equal((await call('DELETE', `/coach/sessions/${w.result.session_id}`)).body.deleted, true);
+  assert.equal((await call('GET', `/coach/sessions/${w.result.session_id}`)).status, 404);
+  const planned = (await call('GET', '/coach/plan')).body.sessions[0];
+  assert.equal((await call('DELETE', `/coach/sessions/${planned.id}`)).body.deleted, false);
 });
 
 test('private activities are hidden from others', async () => {

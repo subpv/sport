@@ -18,6 +18,7 @@ const state = {
   limited_until: null, // ISO time; set when a call was refused because a limit is reached
   updated_at: null,
   source: null,
+  model: null, // model id the CLI reported for the last answer
 };
 let lastFetch = 0, inflight = null, fetchError = null;
 
@@ -142,6 +143,9 @@ export function mockTick() {
   touch('mock');
 }
 
+/** The CLI reports which model answered (stream-json init event). */
+export function setModel(m) { if (m && typeof m === 'string') state.model = m; }
+
 /** Current limits as sent to the app. */
 export function limits() {
   if (state.limited_until && Date.parse(state.limited_until) <= Date.now()) state.limited_until = null;
@@ -149,7 +153,7 @@ export function limits() {
     const w = state[key];
     if (w.resets_at && Date.parse(w.resets_at) <= Date.now()) state[key] = { pct: 0, resets_at: null, status: 'allowed' };
   }
-  const known = state.five_hour.pct != null || state.seven_day.pct != null || !!state.limited_until;
+  const known = [state.five_hour, state.seven_day].some((w) => w.pct != null || w.status || w.resets_at) || !!state.limited_until;
   return {
     known,
     limited: !!state.limited_until,
@@ -158,12 +162,14 @@ export function limits() {
     seven_day: state.seven_day,
     updated_at: state.updated_at,
     source: state.source,
+    model: state.model || (config.coachMode === 'mock' ? 'mock' : config.claudeModel || null),
     error: known ? null : fetchError,
+    usage_error: fetchError, // why exact percentages are missing, if they are
   };
 }
 
 /** Test helper. */
 export function resetLimits() {
-  state.five_hour = empty(); state.seven_day = empty(); state.limited_until = null; state.updated_at = null; state.source = null;
+  state.five_hour = empty(); state.seven_day = empty(); state.limited_until = null; state.updated_at = null; state.source = null; state.model = null;
   lastFetch = 0; fetchError = null; mockCalls = 0;
 }

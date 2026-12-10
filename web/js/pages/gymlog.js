@@ -1,7 +1,7 @@
 // Gym logger: shows the coach's prescription (weights, sets, reps, rest) and lets you
 // tick off each set with what you actually did. The effort rating per exercise tells the
 // coach whether to add weight next time.
-import { get, post, tz, waitForJob } from '../api.js';
+import { get, post, del, tz, waitForJob } from '../api.js';
 import { $, esc, icon, logo, duration, toast, confirmBox } from '../ui.js';
 import { saveScreen } from './record.js';
 import { loadLimits, limitsLine, currentLimits } from '../limits.js';
@@ -87,7 +87,7 @@ export async function gymLogger(view, { session = null }) {
   function bind() {
     $('#start')?.addEventListener('click', () => { st.startedAt = Date.now(); save(); draw(); });
     $('#finish')?.addEventListener('click', finish);
-    $('#discard').onclick = async () => { if (await confirmBox('Discard this gym session?', 'Discard')) { localStorage.removeItem(STORE); restEl?.remove(); location.hash = '#/'; } };
+    $('#discard').onclick = async () => { if (await confirmBox('Discard this gym session?', 'Discard')) await discard(); };
     const add = () => {
       const name = $('#newEx').value.trim();
       if (!name) return;
@@ -138,6 +138,17 @@ export async function gymLogger(view, { session = null }) {
     get('/stats').then((s) => { if ($('#exList')) $('#exList').innerHTML = s.lifts.map((l) => `<option value="${esc(l.name)}">`).join(''); }).catch(() => {});
   }
 
+  // Throw away the local log and, if the coach built it just now, the workout on the server too
+  // (otherwise it keeps showing up as today's session).
+  async function discard() {
+    const id = st.sessionId;
+    localStorage.removeItem(STORE);
+    restEnd = null; restEl?.remove(); restEl = null;
+    if (id) await del(`/coach/sessions/${id}`).catch(() => {});
+    toast('Gym session discarded');
+    location.hash = '#/';
+  }
+
   async function finish() {
     const done = st.exercises.filter((e) => e.sets.some((s) => s.done));
     if (!st.exercises.length) { toast('Add at least one exercise', 'error'); return; }
@@ -149,7 +160,7 @@ export async function gymLogger(view, { session = null }) {
     saveScreen(view, {
       sport: 'gym', title: st.title, start_time: new Date(startedAt).toISOString(),
       elapsed_s: Math.round((Date.now() - startedAt) / 1000), gym: { exercises }, plan_session_id: st.sessionId,
-    }, () => localStorage.removeItem(STORE), () => draw());
+    }, () => localStorage.removeItem(STORE), () => draw(), discard);
   }
 
   draw();

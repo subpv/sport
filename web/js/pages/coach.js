@@ -1,7 +1,7 @@
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal } from '../ui.js';
 import { sessionCard } from './home.js';
-import { loadLimits, bindLimits, limitsLine } from '../limits.js';
+import { loadLimits, bindLimits, limitsLine, poweredBy } from '../limits.js';
 
 const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Chat'], ['profile', 'user-round', 'Profile']];
 
@@ -10,7 +10,7 @@ export async function render(view, { params }) {
   const tab = TABS.some(([t]) => t === params[0]) ? params[0] : profile ? 'plan' : 'profile';
 
   view.innerHTML = `
-    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted">${icon('sparkles')} Powered by Claude</div></div><div id="limits" class="lim-wrap"></div></div>
+    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap"></div></div>
     <div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div>
     <div id="pane"></div>`;
   const pane = $('#pane');
@@ -23,9 +23,10 @@ export async function render(view, { params }) {
   };
   $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   const unbind = bindLimits($('#limits'));
+  const unbindP = bindLimits($('#powered'), (l) => `${icon('sparkles')} ${poweredBy(l)}`);
   loadLimits(true);
   show(tab);
-  return unbind;
+  return () => { unbind(); unbindP(); };
 }
 
 // ---------------------------------------------------------------------------
