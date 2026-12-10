@@ -126,6 +126,7 @@ answer that is being written at that moment is lost).
 | Coach says *"Claude is not logged in"* | Token missing or expired: run `claude setup-token` again and update `CLAUDE_CODE_OAUTH_TOKEN`. |
 | Coach is slow | A plan takes about 30–90 s. Requests are queued one at a time. The coach uses Opus by default; set `CLAUDE_MODEL: sonnet` for speed. |
 | Coach hits a limit | Coach calls share your Claude usage limits. The coach screen shows the 5-hour and weekly usage and when they reset. |
+| 5h bar shows only "OK", no % | The setup token can't read Claude's usage page. Log in once inside the container: `sudo docker exec -it sport claude`, type `/login`, open the link, paste the code, then Ctrl+C. The login is kept in the data folder. |
 | Limits show nothing | The usage bars appear after the first coach call, or when the server can reach `api.anthropic.com` with `CLAUDE_CODE_OAUTH_TOKEN`. |
 | Garmin: *Wrong email or password* although it is right | Too many attempts make Garmin block logins for a while: wait an hour. Log in once on connect.garmin.com to clear any prompts there. |
 | Garmin: *Login expired* | Garmin revoked the saved token (password change, or about a year passed). Press *Connect again* in Settings. |

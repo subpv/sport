@@ -500,3 +500,4 @@ a.card:active, .list-row:active, .sport-pick button:active, .quick a:active, .ch
 .switch:checked::after { transform: translateX(18px); }
 
 .lim-bar.unknown i { opacity: .35; }
+.lim-wrap { cursor: pointer; }

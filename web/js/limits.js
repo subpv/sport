@@ -1,7 +1,7 @@
 // Claude subscription limits (5-hour window + weekly), shared by everyone on the server.
 // The server attaches them to every coach answer; widgets here update live.
 import { get } from './api.js';
-import { icon, esc } from './ui.js';
+import { icon, esc, modal } from './ui.js';
 
 let last = null;
 const EVT = 'sport:limits';
@@ -57,6 +57,20 @@ export function limitsHtml(l = last) {
   if (!l || !l.known) return '';
   if (l.limited) return `<div class="lim-out" title="Claude usage limit reached">${icon('battery-low')}<div><b>No tokens</b><span>${icon('rotate-ccw')} ${esc(resetLabel(l.limited_until))}</span></div></div>`;
   return `<div class="lims">${bar('clock', '5h', l.five_hour)}${bar('calendar', 'Week', l.seven_day)}</div>`;
+}
+
+/** Details on tap: both windows with reset times, and why exact numbers are missing (if they are). */
+export function limitsModal(l = last) {
+  const row = (ic, label, w) => `<div class="row nowrap" style="gap:10px;margin:10px 0">${icon(ic)}<b class="grow">${label}</b>
+    <span>${w?.pct != null ? Math.round(w.pct) + '% used' : /allowed/.test(w?.status || '') ? 'Available' : 'Unknown'}</span>
+    <span class="muted small">${w?.resets_at ? `${icon('rotate-ccw')} ${esc(resetLabel(w.resets_at))}` : ''}</span></div>`;
+  const missing = l && [l.five_hour, l.seven_day].some((w) => w?.pct == null);
+  modal(`<h2>${icon('gauge')} Claude usage</h2>
+    <p class="small muted" style="margin-top:0">Shared by everyone on this server. ${poweredBy(l)}.</p>
+    ${l?.limited ? `<p style="color:#ff6b70">${icon('battery-low')} Limit reached, back ${esc(resetLabel(l.limited_until))}</p>` : ''}
+    ${row('clock', '5-hour window', l?.five_hour)}${row('calendar', 'Week', l?.seven_day)}
+    ${missing ? `<div class="plan-hint">${icon('info')}<span>Exact percentages come from Claude's usage page, which the server could not read${l?.usage_error ? ` (${esc(l.usage_error)})` : ''}.
+      The server owner can fix this once: in the TrueNAS shell run <code>sudo docker exec -it sport claude</code>, type <code>/login</code>, follow the link, then close it with Ctrl+C.</span></div>` : ''}`);
 }
 
 /** One-line version for small spots (gym logger, chat). */

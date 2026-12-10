@@ -6,6 +6,9 @@
 //  2. The same usage endpoint Claude Code's /usage screen reads, called with
 //     CLAUDE_CODE_OAUTH_TOKEN. Gives exact percentages for both windows.
 // Plus: when a call fails because a limit was hit, the error text is parsed for the reset time.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { config } from '../config.js';
 
 const USAGE_URL = process.env.CLAUDE_USAGE_URL || 'https://api.anthropic.com/api/oauth/usage';
@@ -105,23 +108,42 @@ export function applyError(msg) {
 
 function touch(source) { state.updated_at = new Date().toISOString(); state.source = source; }
 
-async function fetchUsage() {
-  const tok = process.env.CLAUDE_CODE_OAUTH_TOKEN;
-  if (!tok) return;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+/** Tokens to try for the usage endpoint: a full `claude` login (has the profile scope) first, then the setup token. */
+function usageTokens() {
+  const out = [];
   try {
-    const r = await fetch(USAGE_URL, {
-      headers: { authorization: `Bearer ${tok}`, 'anthropic-beta': 'oauth-2025-04-20', accept: 'application/json', 'user-agent': 'sport-coach' },
-      signal: ctrl.signal,
-    });
-    if (!r.ok) throw new Error(`usage endpoint answered ${r.status}`);
-    applyUsage(await r.json());
-    fetchError = null;
-  } catch (e) {
-    if (fetchError !== e.message) console.warn('[coach] could not read Claude usage:', e.message);
-    fetchError = e.message;
-  } finally { clearTimeout(timer); }
+    const f = join(process.env.HOME || homedir(), '.claude', '.credentials.json');
+    const oauth = JSON.parse(readFileSync(f, 'utf8'))?.claudeAiOauth;
+    if (oauth?.accessToken && (!oauth.expiresAt || oauth.expiresAt > Date.now())) out.push(oauth.accessToken);
+  } catch { /* no interactive login on this server */ }
+  if (process.env.CLAUDE_CODE_OAUTH_TOKEN) out.push(process.env.CLAUDE_CODE_OAUTH_TOKEN);
+  return out;
+}
+
+async function fetchUsage() {
+  const tokens = usageTokens();
+  if (!tokens.length) return;
+  let err = null;
+  for (const tok of tokens) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const r = await fetch(USAGE_URL, {
+        headers: { authorization: `Bearer ${tok}`, 'anthropic-beta': 'oauth-2025-04-20', accept: 'application/json', 'user-agent': 'sport-coach' },
+        signal: ctrl.signal,
+      });
+      if (!r.ok) {
+        const body = (await r.text().catch(() => '')).slice(0, 200);
+        throw new Error(`usage endpoint answered ${r.status}${/scope|permission/i.test(body) ? ' (token lacks permission)' : ''}`);
+      }
+      applyUsage(await r.json());
+      fetchError = null;
+      return;
+    } catch (e) { err = e.name === 'AbortError' ? new Error('usage endpoint timed out') : e; }
+    finally { clearTimeout(timer); }
+  }
+  if (fetchError !== err.message) console.warn('[coach] could not read Claude usage:', err.message);
+  fetchError = err.message;
 }
 
 /** Refresh from the usage endpoint (cached for a minute unless force). */

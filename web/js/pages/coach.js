@@ -1,7 +1,7 @@
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal } from '../ui.js';
 import { sessionCard } from './home.js';
-import { loadLimits, bindLimits, limitsLine, poweredBy } from '../limits.js';
+import { loadLimits, bindLimits, limitsLine, poweredBy, limitsModal } from '../limits.js';
 
 const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Chat'], ['profile', 'user-round', 'Profile']];
 
@@ -23,6 +23,7 @@ export async function render(view, { params }) {
   };
   $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
   const unbind = bindLimits($('#limits'));
+  $('#limits').onclick = () => limitsModal();
   const unbindP = bindLimits($('#powered'), (l) => `${icon('sparkles')} ${poweredBy(l)}`);
   loadLimits(true);
   show(tab);

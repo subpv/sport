@@ -4,7 +4,7 @@
 import { esc, km, duration, paceLabel } from './ui.js';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/fiord'; // dark blue-grey, fits the app
-const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const TERRAIN_TILES = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
 const ATTRIB = '© OpenFreeMap © OpenStreetMap';
 const ACCENT = '#f76707';
 
@@ -29,15 +29,17 @@ function shotRenderer() {
 const idle = (map, ms) => new Promise((r) => { const t = setTimeout(r, ms); map.once('idle', () => { clearTimeout(t); r(); }); });
 
 /** JPEG of the base map at Web-Mercator (256px) zoom z, centred on pixel (cx, cy), W×H CSS px. */
-function mapShot(W, H, z, cx, cy) {
-  const key = `${W}x${H}/${z}/${Math.round(cx)}/${Math.round(cy)}`;
+function mapShot(W, H, z, cx, cy, ratio = devicePixelRatio || 1) {
+  const key = `${W}x${H}@${ratio}/${z}/${Math.round(cx)}/${Math.round(cy)}`;
   if (shots.has(key)) return shots.get(key);
   const job = shotQueue.then(async () => {
     if (typeof maplibregl === 'undefined') return null;
     const r = shotRenderer();
     await Promise.race([r.ready, new Promise((ok) => setTimeout(ok, 10000))]);
     if (!r.map.isStyleLoaded()) return null;
-    r.box.style.width = W + 'px'; r.box.style.height = H + 'px'; r.map.resize();
+    r.box.style.width = W + 'px'; r.box.style.height = H + 'px';
+    if (r.map.getPixelRatio() !== ratio) r.map.setPixelRatio(ratio);
+    r.map.resize();
     const world = 256 * 2 ** z, lng = (cx / world) * 360 - 180;
     const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * cy) / world))) * 180) / Math.PI;
     r.map.jumpTo({ center: [lng, lat], zoom: z - 1 }); // MapLibre counts zoom in 512px tiles
@@ -51,6 +53,35 @@ function mapShot(W, H, z, cx, cy) {
 }
 
 // ---- Web Mercator helpers ---------------------------------------------------
+const lon2x0 = (lon) => ((lon + 180) / 360) * 256;
+const lat2y0 = (lat) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256; };
+
+/**
+ * Canvas (W×H CSS px at `ratio`) with the base map and the route drawn on top, fitted with padding.
+ * Used for share cards. Falls back to a plain dark background when the map can't load.
+ */
+export async function routeCanvas(route, W, H, { ratio = 2, pad = 36, line = 5 } = {}) {
+  const lats = route.map((p) => p[0]), lons = route.map((p) => p[1]);
+  const x0 = lon2x0(Math.min(...lons)), x1 = lon2x0(Math.max(...lons)), y0 = lat2y0(Math.max(...lats)), y1 = lat2y0(Math.min(...lats));
+  const z = Math.min(17, Math.log2(Math.min((W - 2 * pad) / Math.max(x1 - x0, 1e-9), (H - 2 * pad) / Math.max(y1 - y0, 1e-9))));
+  const k = 2 ** z, cx = ((x0 + x1) / 2) * k, cy = ((y0 + y1) / 2) * k;
+  const c = document.createElement('canvas'); c.width = W * ratio; c.height = H * ratio;
+  const g = c.getContext('2d');
+  g.fillStyle = '#45516e'; g.fillRect(0, 0, c.width, c.height);
+  const url = await mapShot(W, H, z, cx, cy, ratio);
+  if (url) await new Promise((ok) => { const im = new Image(); im.onload = () => { g.drawImage(im, 0, 0, c.width, c.height); ok(); }; im.onerror = ok; im.src = url; });
+  const pts = route.map((p) => [((lon2x0(p[1]) * k - cx) + W / 2) * ratio, ((lat2y0(p[0]) * k - cy) + H / 2) * ratio]);
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const path = () => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); };
+  g.shadowColor = 'rgba(247,103,7,.8)'; g.shadowBlur = 18 * ratio; // glow
+  path(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = (line + 3) * ratio; g.stroke();
+  g.shadowBlur = 0;
+  path(); g.strokeStyle = ACCENT; g.lineWidth = line * ratio; g.stroke();
+  const dot = ([x, y], col) => { g.beginPath(); g.arc(x, y, 7 * ratio, 0, Math.PI * 2); g.fillStyle = col; g.fill(); g.lineWidth = 3 * ratio; g.strokeStyle = '#fff'; g.stroke(); };
+  dot(pts[0], '#22c55e'); dot(pts.at(-1), '#ef4444');
+  return c;
+}
+
 const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
 const lat2y = (lat, z) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
 
@@ -204,6 +235,7 @@ export function flyover(container, activity) {
     attributionControl: { compact: true }, pitch: 0, maxPitch: 80,
     canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,
   });
+  container._map = map; // handy for debugging in the browser console
   const overlay = document.createElement('div');
   overlay.className = 'fly-overlay';
   container.append(overlay);
