@@ -1,4 +1,6 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { clientIp, blockedFor, fail, reset } from '../lib/ratelimit.js';
 import { db } from '../db.js';
 import { config } from '../config.js';
@@ -66,10 +68,37 @@ r.patch('/me', (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- profile picture: the app crops and shrinks it to a 512 px JPEG before upload ----
+const avatarDir = join(config.dataDir, 'avatars');
+mkdirSync(avatarDir, { recursive: true });
+const avatarFile = (id) => join(avatarDir, `${Number(id)}.jpg`);
+
+r.put('/me/avatar', express.raw({ type: () => true, limit: '3mb' }), (req, res) => {
+  const b = req.body;
+  if (!Buffer.isBuffer(b) || b.length < 100 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return res.status(400).json({ error: 'Send a JPEG picture' });
+  writeFileSync(avatarFile(req.user.id), b);
+  const v = Date.now();
+  db.prepare('UPDATE users SET avatar_v = ? WHERE id = ?').run(v, req.user.id);
+  res.json({ avatar_v: v });
+});
+
+r.delete('/me/avatar', (req, res) => {
+  rmSync(avatarFile(req.user.id), { force: true });
+  db.prepare('UPDATE users SET avatar_v = NULL WHERE id = ?').run(req.user.id);
+  res.json({ avatar_v: null });
+});
+
+r.get('/avatars/:id', (req, res) => {
+  const f = avatarFile(req.params.id);
+  if (!existsSync(f)) return res.status(404).json({ error: 'No picture' });
+  // the URL carries ?v=<version>, so it can be cached for good
+  res.set('Cache-Control', 'private, max-age=31536000, immutable').type('image/jpeg').sendFile(f);
+});
+
 /** Everyone on the server with their streaks: used for the "friends" strip + leaderboard. */
 r.get('/users', (req, res) => {
   const tz = Number(req.query.tz || 0);
-  const users = db.prepare('SELECT id, username, display_name, avatar_color FROM users ORDER BY display_name').all();
+  const users = db.prepare('SELECT id, username, display_name, avatar_color, avatar_v FROM users ORDER BY display_name').all();
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
   const weekly = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(distance_m),0) d, COALESCE(SUM(CASE WHEN moving_s > 0 THEN moving_s ELSE elapsed_s END),0) t
                              FROM activities WHERE user_id = ? AND start_time >= ?`);
@@ -77,7 +106,7 @@ r.get('/users', (req, res) => {
 });
 
 r.get('/users/:id', (req, res) => {
-  const u = db.prepare('SELECT id, username, display_name, avatar_color, created_at FROM users WHERE id = ?').get(req.params.id);
+  const u = db.prepare('SELECT id, username, display_name, avatar_color, avatar_v, created_at FROM users WHERE id = ?').get(req.params.id);
   if (!u) return res.status(404).json({ error: 'Not found' });
   const trophies = listTrophies(u.id).filter((t) => t.unlocked_at);
   res.json({ ...u, streaks: computeStreaks(u.id, Number(req.query.tz || 0)), trophies });

@@ -137,7 +137,7 @@ const mediaHtml = (a) => a.media.map((m) => `<div class="m">${m.mime.startsWith(
   ? `<video src="${mediaUrl(m.id)}" controls playsinline preload="metadata"></video>` : `<a href="${mediaUrl(m.id)}" target="_blank"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`}
   ${m.kind === 'flyover' ? `<span class="tag">${icon('clapperboard')} 3D</span>` : ''}${a.mine ? `<button class="icon-btn" data-del-media="${m.id}">${icon('x')}</button>` : ''}</div>`).join('');
 
-const commentsHtml = (list) => list.map((c) => `<div class="comment">${avatar({ display_name: c.display_name, avatar_color: c.avatar_color }, 32)}
+const commentsHtml = (list) => list.map((c) => `<div class="comment">${avatar({ id: c.user_id, display_name: c.display_name, avatar_color: c.avatar_color, avatar_v: c.avatar_v }, 32)}
   <div class="bubble"><b class="small">${esc(c.display_name)}</b> <span class="muted small">${when(sqlDate(c.created_at))}</span>
   ${c.user_id !== state.me?.id ? '' : `<button class="icon-btn" style="position:absolute;top:2px;right:2px;padding:4px" data-del-comment="${c.id}" title="Delete">${icon('x')}</button>`}<div>${esc(c.text)}</div></div></div>`).join('');
 

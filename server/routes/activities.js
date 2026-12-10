@@ -52,7 +52,7 @@ export function present(a, viewerId, full = false) {
     bests: json(a.bests, {}),
     gym,
     route: track.length > 1 ? downsample(track, full ? 400 : 120) : null,
-    user: { id: a.user_id, display_name: a.display_name, username: a.username, avatar_color: a.avatar_color },
+    user: { id: a.user_id, display_name: a.display_name, username: a.username, avatar_color: a.avatar_color, avatar_v: a.avatar_v },
     kudos: db.prepare('SELECT COUNT(*) n FROM kudos WHERE activity_id = ?').get(a.id).n,
     kudoed: !!db.prepare('SELECT 1 FROM kudos WHERE activity_id = ? AND user_id = ?').get(a.id, viewerId),
     comment_count: db.prepare('SELECT COUNT(*) n FROM comments WHERE activity_id = ?').get(a.id).n,
@@ -62,14 +62,14 @@ export function present(a, viewerId, full = false) {
   if (full) {
     out.track = track;
     out.splits = a.sport === 'run' || a.sport === 'walk' || a.sport === 'hike' ? splits(track, 1000) : a.sport === 'ride' ? splits(track, 5000) : [];
-    out.comments = db.prepare(`SELECT c.id, c.text, c.created_at, u.id user_id, u.display_name, u.avatar_color
+    out.comments = db.prepare(`SELECT c.id, c.text, c.created_at, u.id user_id, u.display_name, u.avatar_color, u.avatar_v
                                FROM comments c JOIN users u ON u.id = c.user_id WHERE c.activity_id = ? ORDER BY c.id`).all(a.id);
-    out.kudos_by = db.prepare('SELECT u.id, u.display_name, u.avatar_color FROM kudos k JOIN users u ON u.id = k.user_id WHERE k.activity_id = ?').all(a.id);
+    out.kudos_by = db.prepare('SELECT u.id, u.display_name, u.avatar_color, u.avatar_v FROM kudos k JOIN users u ON u.id = k.user_id WHERE k.activity_id = ?').all(a.id);
   }
   return out;
 }
 
-const SELECT = `SELECT a.*, u.display_name, u.username, u.avatar_color FROM activities a JOIN users u ON u.id = a.user_id`;
+const SELECT = `SELECT a.*, u.display_name, u.username, u.avatar_color, u.avatar_v FROM activities a JOIN users u ON u.id = a.user_id`;
 
 function loadVisible(id, viewerId) {
   const a = db.prepare(`${SELECT} WHERE a.id = ?`).get(id);

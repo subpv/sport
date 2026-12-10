@@ -1,4 +1,4 @@
-import { get, put, patch, post, del, setToken, serverUrl, isNative, outbox } from '../api.js';
+import { get, put, patch, post, del, setToken, serverUrl, token, isNative, outbox } from '../api.js';
 import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
 import { $, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
@@ -10,9 +10,13 @@ export async function render(view) {
   view.innerHTML = `
     <h1>Settings</h1>
     <form class="card" id="pf">
-      <div class="row nowrap" style="margin-bottom:6px"><span id="av">${avatar(me, 56)}</span><div class="grow"><b>@${esc(me.username)}</b>${me.is_admin ? ` <span class="pill">${icon('crown')} admin</span>` : ''}</div></div>
+      <div class="row nowrap" style="margin-bottom:6px"><label class="av-edit" title="Change profile picture"><span id="av">${avatar(me, 64)}</span><span class="cam">${icon('camera')}</span>
+        <input type="file" id="avFile" accept="image/*" hidden></label>
+        <div class="grow"><b>@${esc(me.username)}</b>${me.is_admin ? ` <span class="pill">${icon('crown')} admin</span>` : ''}
+        <div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn sm ghost" id="avPick">${icon('camera')} Photo</button>
+        <button type="button" class="btn sm ghost" id="avDel" ${me.avatar_v ? '' : 'hidden'}>${icon('trash-2')} Remove</button></div></div></div>
       <label>${icon('user-round')} Name</label><input name="display_name" value="${esc(me.display_name)}" required>
-      <label>${icon('smile')} Colour</label><div class="chips" id="colors">${COLORS.map((c) => `<span class="chip ${me.avatar_color === c ? 'on' : ''}" data-c="${c}" style="background:${c};width:36px;height:36px;padding:0;border-width:3px"></span>`).join('')}</div>
+      <div id="colorBox" ${me.avatar_v ? 'hidden' : ''}><label>${icon('smile')} Colour</label><div class="chips" id="colors">${COLORS.map((c) => `<span class="chip ${me.avatar_color === c ? 'on' : ''}" data-c="${c}" style="background:${c};width:36px;height:36px;padding:0;border-width:3px"></span>`).join('')}</div></div>
       <label>${icon('lock')} New password</label><input name="password" type="password" autocomplete="new-password" placeholder="Leave empty to keep" minlength="6">
       <button class="btn primary block" style="margin-top:14px">${icon('check')} Save</button></form>
     <div class="card" id="garmin"></div>
@@ -28,7 +32,7 @@ export async function render(view) {
     const c = e.target.dataset.c; if (!c) return;
     color = c;
     [...$('#colors').children].forEach((x) => x.classList.toggle('on', x.dataset.c === c));
-    $('#av').innerHTML = avatar({ ...me, avatar_color: c }, 56);
+    $('#av').innerHTML = avatar({ ...me, avatar_color: c }, 64);
   };
   $('#pf').onsubmit = async (e) => {
     e.preventDefault();
@@ -39,6 +43,19 @@ export async function render(view) {
       toast('Saved', 'ok');
       e.target.password.value = '';
     } catch (err) { toast(err.message, 'error'); }
+  };
+  const showAvatar = () => {
+    $('#av').innerHTML = avatar(me, 64);
+    $('#avDel').hidden = !me.avatar_v; $('#colorBox').hidden = !!me.avatar_v;
+  };
+  $('#avPick').onclick = () => $('#avFile').click();
+  $('#avFile').onchange = (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (file) cropModal(file, (v) => { me.avatar_v = v; showAvatar(); });
+  };
+  $('#avDel').onclick = async () => {
+    if (!(await confirmBox('Remove your profile picture?', 'Remove'))) return;
+    try { await del('/me/avatar'); me.avatar_v = null; showAvatar(); } catch (err) { toast(err.message, 'error'); }
   };
   garminCard($('#garmin'));
   linkCard($('#strava'), 'strava');
@@ -56,6 +73,69 @@ export async function render(view) {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
     await post('/logout').catch(() => {}); setToken(''); state.me = null; location.hash = '#/login';
   };
+}
+
+// ---- profile picture: drag to move, slider or pinch/wheel to zoom, saved as a 512 px JPEG ----
+function cropModal(file, onSaved) {
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  img.onerror = () => { URL.revokeObjectURL(url); toast('This picture can\'t be opened. Try a JPEG or PNG.', 'error'); };
+  img.onload = () => modal(`<h2>${icon('camera')} Profile picture</h2>
+    <div class="crop" id="crop"><canvas width="560" height="560"></canvas></div>
+    <div class="zoom-row">${icon('minus', 'muted')}<input type="range" id="zoom" min="1" max="4" step="0.01" value="1">${icon('plus', 'muted')}</div>
+    <p class="small muted" style="text-align:center;margin:8px 0 0">Drag to move</p>
+    <button class="btn primary big block" style="margin-top:14px" id="cropSave">${icon('check')} Use this picture</button>`, {
+    onClose: () => URL.revokeObjectURL(url),
+    onMount: (m, close) => {
+      const cv = $('canvas', m), ctx = cv.getContext('2d'), S = cv.width;
+      const base = Math.max(S / img.naturalWidth, S / img.naturalHeight); // cover the square
+      let zoom = 1, cx = img.naturalWidth / 2, cy = img.naturalHeight / 2; // image point at the centre
+      const clamp = () => {
+        const half = S / 2 / (base * zoom);
+        cx = Math.min(Math.max(cx, half), img.naturalWidth - half);
+        cy = Math.min(Math.max(cy, half), img.naturalHeight - half);
+      };
+      const draw = (c = ctx, size = S) => {
+        const k = (base * zoom * size) / S;
+        c.fillStyle = '#000'; c.fillRect(0, 0, size, size);
+        c.drawImage(img, size / 2 - cx * k, size / 2 - cy * k, img.naturalWidth * k, img.naturalHeight * k);
+      };
+      const setZoom = (z) => { zoom = Math.min(4, Math.max(1, z)); $('#zoom', m).value = zoom; clamp(); draw(); };
+      draw();
+      $('#zoom', m).oninput = (e) => setZoom(Number(e.target.value));
+      const box = $('#crop', m), pts = new Map();
+      let pinch = 0;
+      box.addEventListener('pointerdown', (e) => { box.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
+      box.addEventListener('pointermove', (e) => {
+        const prev = pts.get(e.pointerId); if (!prev) return;
+        const scale = (base * zoom * box.clientWidth) / S; // screen px per image px
+        if (pts.size === 1) { cx -= (e.clientX - prev[0]) / scale; cy -= (e.clientY - prev[1]) / scale; }
+        pts.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pts.size === 2) {
+          const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+          if (pinch) setZoom(zoom * (d / pinch));
+          pinch = d;
+        }
+        clamp(); draw();
+      });
+      const up = (e) => { pts.delete(e.pointerId); pinch = 0; };
+      box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+      box.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
+      $('#cropSave', m).onclick = async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try {
+          const out = document.createElement('canvas'); out.width = out.height = 512;
+          draw(out.getContext('2d'), 512);
+          const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.88));
+          const r = await fetch(`${serverUrl()}/api/me/avatar`, { method: 'PUT', headers: { authorization: `Bearer ${token()}`, 'content-type': 'image/jpeg' }, body: blob });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.error || 'Upload failed');
+          onSaved(j.avatar_v); close(); toast('Profile picture saved', 'ok');
+        } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+      };
+    },
+  });
+  img.src = url;
 }
 
 // ---- Garmin Connect / Strava --------------------------------------------------------------------

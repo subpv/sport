@@ -214,6 +214,7 @@ CREATE TABLE IF NOT EXISTS strava_links (
 // Small migrations for databases created by older versions.
 const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
 if (!hasColumn('activities', 'source')) db.exec('ALTER TABLE activities ADD COLUMN source TEXT');
+if (!hasColumn('users', 'avatar_v')) db.exec('ALTER TABLE users ADD COLUMN avatar_v INTEGER'); // photo version, NULL = colour only
 if (!hasColumn('garmin_links', 'auto')) db.exec('ALTER TABLE garmin_links ADD COLUMN auto INTEGER NOT NULL DEFAULT 1');
 
 /** Run fn inside a transaction. */

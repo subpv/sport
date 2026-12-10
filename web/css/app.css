@@ -21,6 +21,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; -webkit-tap-highlight-color: transparent;
   font-feature-settings: "cv11", "ss03"; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 ::selection { background: #f7670755; }
@@ -120,7 +121,16 @@ label.check input { width: auto; }
 .tabs button { flex: 1; border: 0; background: none; color: var(--muted); padding: 8px 6px; border-radius: 999px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: .9rem; }
 .tabs button.on { background: var(--card2); color: var(--text); }
 
-.avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #0b0d10; font-weight: 800; flex: none; }
+.avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #0b0d10; font-weight: 800; flex: none; position: relative; overflow: hidden; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.av-edit { position: relative; display: inline-block; cursor: pointer; border-radius: 50%; }
+.av-edit .cam { position: absolute; right: -2px; bottom: -2px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; border: 2px solid var(--card); }
+.av-edit .cam svg { width: 14px; height: 14px; }
+.crop { position: relative; width: min(280px, 72vw); aspect-ratio: 1; margin: 6px auto 12px; border-radius: 18px; overflow: hidden; touch-action: none; cursor: grab; background: #000; }
+.crop canvas { width: 100%; height: 100%; display: block; }
+.crop::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0,0,0,.55); pointer-events: none; outline: 2px solid rgba(255,255,255,.7); outline-offset: -2px; }
+.zoom-row { display: flex; align-items: center; gap: 10px; }
+.zoom-row input { flex: 1; accent-color: var(--accent); }
 .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 30px 0; justify-content: center; }
 .spinner { width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; flex: none; }
 .spinner.sm { width: 13px; height: 13px; }

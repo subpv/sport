@@ -61,6 +61,25 @@ test('private activities are hidden from others', async () => {
   token = mine;
 });
 
+test('profile picture upload, shown to others, removed', async () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 7)]);
+  const put = (body, type = 'image/jpeg') => fetch(B + '/me/avatar', { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': type }, body });
+  assert.equal((await put(Buffer.from('<svg onload=alert(1)>'.repeat(10)), 'image/svg+xml')).status, 400, 'only JPEG');
+  const r = await put(jpeg);
+  assert.equal(r.status, 200);
+  const { avatar_v } = await r.json();
+  assert.ok(avatar_v > 0);
+  const me = (await call('GET', '/me')).body.user;
+  assert.equal(me.avatar_v, avatar_v);
+  assert.ok((await call('GET', '/users')).body.find((u) => u.id === me.id).avatar_v);
+  const img = await fetch(`${B}/avatars/${me.id}?v=${avatar_v}&token=${token}`);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.equal(Buffer.from(await img.arrayBuffer()).length, jpeg.length);
+  assert.equal((await fetch(`${B}/avatars/${me.id}`)).status, 401, 'needs login');
+  assert.equal((await call('DELETE', '/me/avatar')).body.avatar_v, null);
+  assert.equal((await fetch(`${B}/avatars/${me.id}?token=${token}`)).status, 404);
+});
+
 // keep last: it locks out 127.0.0.1
 test('password guessing is slowed down', async () => {
   for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/login', { username: 'alice', password: 'nope' + i })).status, 401);

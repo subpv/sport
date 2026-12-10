@@ -20,7 +20,7 @@ export function createToken(userId, device) {
 }
 
 const findToken = db.prepare(`
-  SELECT u.id, u.username, u.display_name, u.is_admin, u.avatar_color
+  SELECT u.id, u.username, u.display_name, u.is_admin, u.avatar_color, u.avatar_v
   FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.token = ?`);
 const touchToken = db.prepare(`UPDATE tokens SET last_used = datetime('now') WHERE token = ?`);
 

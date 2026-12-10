@@ -1,5 +1,6 @@
 // Small UI helpers: icons, escaping, formatting, toasts and modals.
 import ICONS from './icon-data.js';
+import { serverUrl, token } from './api.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -77,8 +78,13 @@ export const niceDate = (s) => new Date(s + 'T12:00:00').toLocaleDateString([], 
 /** SQLite "YYYY-MM-DD HH:MM:SS" (UTC) -> Date */
 export const sqlDate = (s) => new Date(String(s).replace(' ', 'T') + (String(s).endsWith('Z') ? '' : 'Z'));
 
-export const avatar = (u, size = 36) =>
-  `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${size * 0.42}px;background:${esc(u?.avatar_color || '#4caf98')}">${esc((u?.display_name || '?').slice(0, 1).toUpperCase())}</span>`;
+export const avatarUrl = (id, v) => `${serverUrl()}/api/avatars/${id}?v=${v}&token=${encodeURIComponent(token())}`;
+/** Profile picture if the user has one, else their initial on their colour (also shown while the photo loads). */
+export const avatar = (u, size = 36) => {
+  const id = u?.id ?? u?.user_id;
+  const img = u?.avatar_v && id ? `<img src="${esc(avatarUrl(id, u.avatar_v))}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : '';
+  return `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${size * 0.42}px;background:${esc(u?.avatar_color || '#4caf98')}">${esc((u?.display_name || '?').slice(0, 1).toUpperCase())}${img}</span>`;
+};
 
 export const logo = (size = 36) => `<img class="logo" src="icons/logo.svg" width="${size}" height="${size}" alt="">`;
 
