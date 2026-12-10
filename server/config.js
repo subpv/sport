@@ -16,5 +16,11 @@ export const config = {
   claudeTimeoutMs: Number(env.CLAUDE_TIMEOUT_MS || 5 * 60 * 1000),
   // Minutes between automatic Garmin Connect syncs (0 = off; "Sync now" still works).
   garminSyncMin: Number(env.GARMIN_SYNC_MIN ?? 15),
+  // Strava: create your own API app at strava.com/settings/api (free) and paste its id + secret.
+  stravaClientId: env.STRAVA_CLIENT_ID || '',
+  stravaClientSecret: env.STRAVA_CLIENT_SECRET || '',
+  // Public address of this server (e.g. https://sport.example.com), for Strava's login redirect.
+  // Empty = taken from the request (works behind Cloudflare / a reverse proxy).
+  publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
   maxUploadMb: Number(env.MAX_UPLOAD_MB || 300),
 };

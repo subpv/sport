@@ -10,6 +10,7 @@ import stats from './routes/stats.js';
 import gyms from './routes/gyms.js';
 import coach from './routes/coach.js';
 import garmin from './routes/garmin.js';
+import strava, { stravaCallback } from './routes/strava.js';
 import { startGarminSync } from './garmin/sync.js';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -31,8 +32,9 @@ app.use('/api', (req, res, next) => {
 app.use(express.json({ limit: '20mb' })); // long GPS tracks
 
 app.get('/api/health', (req, res) => res.json({ ok: true, name: config.appName }));
+app.get('/api/strava/callback', stravaCallback); // public: Strava sends the browser here
 app.use('/api', users);
-app.use('/api', authenticate, activities, stats, gyms, coach, garmin);
+app.use('/api', authenticate, activities, stats, gyms, coach, garmin, strava);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Android app updates (public, no login): the app compares its version with latest.json and downloads

@@ -1,6 +1,6 @@
 // Garmin Connect link for the signed-in user.
 import { Router } from 'express';
-import { status, link, mfa, unlink, syncSoon } from '../garmin/sync.js';
+import { status, link, mfa, unlink, syncSoon, setAuto } from '../garmin/sync.js';
 
 const r = Router();
 const fail = (res, e) => {
@@ -12,8 +12,8 @@ const fail = (res, e) => {
 r.get('/garmin', (req, res) => res.json(status(req.user.id)));
 
 r.post('/garmin/link', async (req, res) => {
-  const { email, password, days } = req.body || {};
-  try { res.json({ ...(await link(req.user.id, email, password, days)), status: status(req.user.id) }); } catch (e) { fail(res, e); }
+  const { email, password, days, auto } = req.body || {};
+  try { res.json({ ...(await link(req.user.id, email, password, days, auto !== false)), status: status(req.user.id) }); } catch (e) { fail(res, e); }
 });
 
 r.post('/garmin/mfa', async (req, res) => {
@@ -23,6 +23,8 @@ r.post('/garmin/mfa', async (req, res) => {
 r.post('/garmin/sync', async (req, res) => {
   try { res.json({ ...(await syncSoon(req.user.id)), status: status(req.user.id) }); } catch (e) { fail(res, e); }
 });
+
+r.put('/garmin', (req, res) => { setAuto(req.user.id, req.body?.auto !== false); res.json(status(req.user.id)); });
 
 r.delete('/garmin', (req, res) => { unlink(req.user.id); res.json(status(req.user.id)); });
 

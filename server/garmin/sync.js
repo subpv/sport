@@ -5,6 +5,7 @@ import { seal, unseal } from '../lib/secret.js';
 import { parseGpx } from '../lib/gpx.js';
 import { createActivity } from '../routes/activities.js';
 import { login, finishMfa, apiClient, GarminError } from './client.js';
+import { syncUser as stravaSync, dueUsers as stravaDue } from '../strava/sync.js';
 
 const pendingMfa = new Map(); // userId -> { session, days, expires }
 const running = new Set();
@@ -28,19 +29,19 @@ const LOOKBACK_DAYS = 30; // after a full sync, later syncs only look this far b
 const gmt = (s) => (s ? Date.parse(String(s).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')) : NaN);
 
 export function status(userId) {
-  const l = db.prepare('SELECT garmin_user, status, error, last_sync, imported, import_from, created_at FROM garmin_links WHERE user_id = ?').get(userId);
-  return { linked: !!l, mfaPending: pendingMfa.has(userId), syncing: running.has(userId), autoMinutes: config.garminSyncMin, ...(l || {}) };
+  const l = db.prepare('SELECT garmin_user, auto, status, error, last_sync, imported, import_from, created_at FROM garmin_links WHERE user_id = ?').get(userId);
+  return { linked: !!l, mfaPending: pendingMfa.has(userId), syncing: running.has(userId), autoMinutes: config.garminSyncMin, ...(l || {}), auto: l ? !!l.auto : true };
 }
 
 /** Link with email + password. Returns { mfa: true } when Garmin wants a code. */
-export async function link(userId, email, password, days = 7) {
+export async function link(userId, email, password, days = 7, auto = true) {
   if (!email || !password) throw new GarminError('Enter your Garmin email and password', 'credentials');
   const res = await login(String(email).trim(), String(password));
   if (res.mfa) {
-    pendingMfa.set(userId, { session: res.mfa, days, expires: Date.now() + 10 * 60000 });
+    pendingMfa.set(userId, { session: res.mfa, days, auto, expires: Date.now() + 10 * 60000 });
     return { mfa: true };
   }
-  return saveLink(userId, res.tokens, days);
+  return saveLink(userId, res.tokens, days, auto);
 }
 
 export async function mfa(userId, code) {
@@ -48,19 +49,23 @@ export async function mfa(userId, code) {
   if (!p || p.expires < Date.now()) { pendingMfa.delete(userId); throw new GarminError('The code request expired. Start again.', 'mfa'); }
   const tokens = await finishMfa(p.session, code);
   pendingMfa.delete(userId);
-  return saveLink(userId, tokens, p.days);
+  return saveLink(userId, tokens, p.days, p.auto);
 }
 
-async function saveLink(userId, tokens, days) {
+async function saveLink(userId, tokens, days, auto = true) {
   let name = null;
   try { const pr = await apiClient(tokens).profile(); name = pr?.fullName || pr?.displayName || pr?.userName || null; } catch { /* optional */ }
   // days < 0 = everything Garmin has
   const from = Number(days) < 0 ? ALL_FROM : new Date(Date.now() - Math.max(0, Math.min(3650, Number(days) || 0)) * 86400000).toISOString();
-  db.prepare(`INSERT INTO garmin_links (user_id, garmin_user, tokens, status, error, import_from) VALUES (?, ?, ?, 'ok', NULL, ?)
-              ON CONFLICT(user_id) DO UPDATE SET garmin_user = excluded.garmin_user, tokens = excluded.tokens, status = 'ok', error = NULL, import_from = excluded.import_from`)
-    .run(userId, name, seal(tokens), from);
+  db.prepare(`INSERT INTO garmin_links (user_id, garmin_user, tokens, auto, status, error, import_from) VALUES (?, ?, ?, ?, 'ok', NULL, ?)
+              ON CONFLICT(user_id) DO UPDATE SET garmin_user = excluded.garmin_user, tokens = excluded.tokens, auto = excluded.auto, status = 'ok', error = NULL, import_from = excluded.import_from`)
+    .run(userId, name, seal(tokens), auto === false ? 0 : 1, from);
   const result = await syncSoon(userId).catch((e) => ({ error: e.message }));
   return { linked: true, ...result };
+}
+
+export function setAuto(userId, auto) {
+  db.prepare('UPDATE garmin_links SET auto = ? WHERE user_id = ?').run(auto ? 1 : 0, userId);
 }
 
 export function unlink(userId) {
@@ -151,12 +156,18 @@ export async function syncUser(userId) {
 export function startGarminSync() {
   if (!config.garminSyncMin) return;
   const tick = async () => {
-    const users = db.prepare(`SELECT user_id FROM garmin_links WHERE status != 'relink'`).all();
+    const users = db.prepare(`SELECT user_id FROM garmin_links WHERE status != 'relink' AND auto = 1`).all();
     for (const { user_id } of users) {
       try {
         const r = await syncUser(user_id);
         if (r.imported) console.log(`[garmin] user ${user_id}: imported ${r.imported}`);
       } catch (e) { console.warn(`[garmin] user ${user_id}: ${e.message}`); }
+    }
+    for (const { user_id } of stravaDue()) {
+      try {
+        const r = await stravaSync(user_id);
+        if (r.imported) console.log(`[strava] user ${user_id}: imported ${r.imported}`);
+      } catch (e) { console.warn(`[strava] user ${user_id}: ${e.message}`); }
     }
   };
   setTimeout(tick, 30000).unref();

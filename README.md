@@ -44,6 +44,17 @@ login token that stays valid for about a year, and the server stores only that t
 Because this is an unofficial login, Garmin can change it at any time; if linking suddenly fails for everyone,
 update the app. Garmin also limits login attempts: after several wrong passwords, wait an hour.
 
+## Strava import
+
+Settings → **Strava → Connect** opens Strava's own login page; Sport only asks for read access to activities.
+Choose how far back to import (None, 7 days, 30 days, 1 year or All) and whether to **keep syncing** new
+activities. Switched off, Strava is imported once and then left alone (the *Sync now* button still works).
+The same switch exists for Garmin. Activities that are already in Sport (recorded on the phone or imported from
+Garmin, starting within 10 minutes of each other) are not imported twice.
+
+Strava allows about 100 API requests per 15 minutes, so a long history comes in over a few hours: the import
+pauses at the limit and carries on by itself. Server setup (once): see *Strava* in [docs/TRUENAS.md](docs/TRUENAS.md).
+
 ## Install
 
 * **Server on TrueNAS SCALE:** follow [docs/TRUENAS.md](docs/TRUENAS.md) (paste a YAML file into *Install via YAML*).

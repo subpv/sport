@@ -18,7 +18,7 @@ export async function render(view, { params }) {
 
   view.innerHTML = `
     <div class="row nowrap" style="margin-bottom:12px"><button class="icon-btn" id="back" title="Back">${icon('arrow-left')}</button>
-      <a href="#/athlete/${a.user.id}" class="row nowrap grow" style="gap:10px">${avatar(a.user, 40)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div></a>
+      <a href="#/athlete/${a.user.id}" class="row nowrap grow" style="gap:10px">${avatar(a.user, 40)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : a.source === 'strava' ? ` · <span title="Imported from Strava" style="color:#fc4c02">${icon('route')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div></a>
       ${a.mine ? `<button class="icon-btn" id="edit" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="del" title="Delete">${icon('trash-2')}</button>` : ''}</div>
     <div class="row nowrap" style="margin-bottom:8px">${sportBadge(a.sport, 40)}<h1 style="margin:0" class="grow">${esc(a.title)}</h1></div>
     ${a.description ? `<div class="md muted">${md(a.description)}</div>` : ''}

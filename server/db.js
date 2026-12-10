@@ -195,11 +195,26 @@ CREATE TABLE IF NOT EXISTS garmin_links (
   import_from   TEXT NOT NULL,               -- ISO time: activities before this are not imported
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS strava_links (
+  user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  athlete       TEXT,                        -- name from Strava, for the settings page
+  tokens        TEXT NOT NULL,               -- AES-GCM encrypted {access_token, refresh_token, expires_at}
+  auto          INTEGER NOT NULL DEFAULT 1,  -- 1 = keep importing new activities, 0 = imported once
+  status        TEXT NOT NULL DEFAULT 'ok',  -- ok | error | limited | relink
+  error         TEXT,
+  last_sync     TEXT,
+  imported      INTEGER NOT NULL DEFAULT 0,
+  import_from   TEXT NOT NULL,
+  done          INTEGER NOT NULL DEFAULT 0,  -- 1 once the chosen history is fully imported
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
 
 // Small migrations for databases created by older versions.
 const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
 if (!hasColumn('activities', 'source')) db.exec('ALTER TABLE activities ADD COLUMN source TEXT');
+if (!hasColumn('garmin_links', 'auto')) db.exec('ALTER TABLE garmin_links ADD COLUMN auto INTEGER NOT NULL DEFAULT 1');
 
 /** Run fn inside a transaction. */
 export function tx(fn) {

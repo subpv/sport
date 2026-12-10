@@ -46,6 +46,29 @@ while you're away, the phone needs to reach the server:
 
 Don't expose port 30080 directly to the internet without HTTPS in front of it.
 
+## 5. Strava import (optional)
+
+Strava only lets apps in that the owner registered, so you create your own (free) Strava API app once:
+
+1. Go to **strava.com/settings/api** (logged in as you) and create an app:
+   * **Application Name:** Sport · **Category:** Training · **Website:** `https://sport.maidev.dk` (your address)
+   * **Authorization Callback Domain:** `sport.maidev.dk`: only the domain, no `https://`, no path.
+   * Upload any icon (the pigeon from `web/icons/icon-512.png` works).
+2. Copy **Client ID** and **Client Secret** into the YAML and save (the app restarts):
+   ```yaml
+         STRAVA_CLIENT_ID: "123456"
+         STRAVA_CLIENT_SECRET: paste-secret-here
+         PUBLIC_URL: https://sport.maidev.dk
+   ```
+3. In Sport: Settings → **Strava → Connect**.
+
+`PUBLIC_URL` must be the address you open Sport with from outside, and its domain must match the callback
+domain in step 1, or Strava refuses the login with *redirect_uri invalid*.
+
+**Friends:** a new Strava API app accepts only **one** athlete, you. For friends to connect too, ask Strava to
+raise the app's athlete limit (the form is linked on the strava.com/settings/api page). Until then a friend sees
+*Limit of connected athletes exceeded* on Strava's page.
+
 ## Updating
 
 Every push to the repository's default branch builds a new `ghcr.io/subpv/sport:latest` (the tests run first).

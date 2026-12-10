@@ -28,7 +28,7 @@ export function feedCard(a) {
   <article class="card act" data-id="${a.id}">
     <div class="act-head">
       <a href="#/athlete/${a.user.id}">${avatar(a.user, 40)}</a>
-      <div class="grow"><a class="who" href="#/athlete/${a.user.id}">${esc(a.user.display_name)}</a><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div>
+      <div class="grow"><a class="who" href="#/athlete/${a.user.id}">${esc(a.user.display_name)}</a><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : a.source === 'strava' ? ` · <span title="Imported from Strava" style="color:#fc4c02">${icon('route')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div>
       ${sportBadge(a.sport, 36)}
     </div>
     <a class="act-body" href="#/activity/${a.id}">
