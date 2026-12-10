@@ -12,14 +12,17 @@ mkdirSync(workDir, { recursive: true });
 
 let chain = Promise.resolve();
 
-/** Queue a Claude call. Resolves with the reply text. */
-export function askClaude(systemPrompt, userPrompt) {
-  const run = chain.then(() => callOnce(systemPrompt, userPrompt));
+/**
+ * Queue a Claude call. Resolves with the reply text.
+ * attachments: [{ mime, data: Buffer }] images or PDFs sent along with the prompt (no file access needed).
+ */
+export function askClaude(systemPrompt, userPrompt, attachments = []) {
+  const run = chain.then(() => callOnce(systemPrompt, userPrompt, attachments));
   chain = run.catch(() => {});
   return run;
 }
 
-function callOnce(systemPrompt, userPrompt) {
+function callOnce(systemPrompt, userPrompt, attachments = []) {
   // Already known to be out of tokens: fail fast instead of waiting on the CLI.
   const l = limits();
   if (l.limited) return Promise.reject(limitError(l.limited_until));
@@ -34,6 +37,7 @@ function callOnce(systemPrompt, userPrompt) {
       '--system-prompt', systemPrompt,
     ];
     if (config.claudeModel) args.push('--model', config.claudeModel);
+    if (attachments.length) args.push('--input-format', 'stream-json'); // the message goes in as content blocks
 
     const child = spawn(config.claudeBin, args, {
       cwd: workDir,
@@ -58,8 +62,18 @@ function callOnce(systemPrompt, userPrompt) {
       if (/log ?in|auth|token|credential|401/i.test(msg)) return reject(new Error(`Claude is not logged in: set CLAUDE_CODE_OAUTH_TOKEN (run "claude setup-token" on your PC). Details: ${msg.slice(0, 300)}`));
       reject(new Error(msg.slice(0, 500)));
     });
-    child.stdin.end(userPrompt);
+    child.stdin.end(attachments.length ? userMessage(userPrompt, attachments) : userPrompt);
   });
+}
+
+/** One stream-json user message: the attachments as image/document blocks, then the text. */
+export function userMessage(text, attachments) {
+  const content = attachments.map(({ mime, data }) => ({
+    type: mime === 'application/pdf' ? 'document' : 'image',
+    source: { type: 'base64', media_type: mime, data: Buffer.from(data).toString('base64') },
+  }));
+  content.push({ type: 'text', text });
+  return JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n';
 }
 
 /** Parses stream-json (or plain json) output: applies rate-limit events, returns the result event. */

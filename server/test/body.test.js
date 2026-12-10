@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'sport-body-'));
+const { cleanValues, bodyText } = await import('../lib/body.js');
+const { userMessage } = await import('../coach/claude.js');
+
+test('scan values are cleaned: units, commas, implausible numbers dropped', () => {
+  assert.deepEqual(cleanValues({ weight_kg: '78,44', fat_pct: 160, muscle_kg: null, foo: 3, segments: { trunk: 29.6, nose: 1 } }), { weight_kg: 78.44, segments: { trunk: 29.6 } });
+});
+
+test('images and PDFs go to Claude as content blocks', () => {
+  const m = JSON.parse(userMessage('read it', [{ mime: 'image/jpeg', data: Buffer.from('hi') }, { mime: 'application/pdf', data: Buffer.from('pdf') }]));
+  assert.equal(m.type, 'user');
+  assert.deepEqual(m.message.content.map((c) => c.type), ['image', 'document', 'text']);
+  assert.equal(m.message.content[0].source.data, Buffer.from('hi').toString('base64'));
+});
+
+test('coach sees latest values and the trend', () => {
+  const t = bodyText([
+    { measured_at: '2026-01-01', data: { weight_kg: 80, muscle_kg: 35, fat_pct: 19 } },
+    { measured_at: '2026-03-01', data: { weight_kg: 79, muscle_kg: 36.2, fat_pct: 17.5 } },
+  ]);
+  assert.match(t, /Latest \(2026-03-01\)/);
+  assert.match(t, /Skeletal muscle mass \+1\.2/);
+  assert.match(t, /Body fat -1\.5/);
+});

@@ -8,6 +8,9 @@ Principles:
 - For the gym you may ONLY prescribe exercises that the listed equipment allows. Weights must be achievable on that
   equipment (respect min/max and weight steps; barbell weights include the bar). If there is no strength history for an
   exercise, prescribe a conservative starting weight and say it is a calibration set.
+- If body composition scans are listed, use them: latest bodyweight for loads and fuelling, muscle and fat trends to judge
+  whether a goal (build muscle, lose fat) is working, and big left/right differences in segmental lean mass for
+  unilateral work. Scans vary with hydration, so judge trends, not single readings.
 - Use metric units. Keep language short, concrete and motivating. No medical diagnoses.`;
 
 const EXERCISE_SCHEMA = `{ "name": string, "equipment": string, "sets": integer, "reps": string (e.g. "8" or "8-10" or "30s"), "weight_kg": number|null (null for bodyweight), "rest_s": integer, "notes": string }`;

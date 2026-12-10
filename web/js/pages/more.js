@@ -1,7 +1,7 @@
 import { icon, avatar, esc } from '../ui.js';
 import { state } from '../state.js';
 
-const ITEMS = [['#/trophies', 'trophy', 'Trophies', '#f2a541'], ['#/friends', 'users', 'Friends', '#4f9dff'], ['#/gym', 'dumbbell', 'Gyms', '#8065ab'], ['#/settings', 'settings', 'Settings', '#8d96a7']];
+const ITEMS = [['#/trophies', 'trophy', 'Trophies', '#f2a541'], ['#/friends', 'users', 'Friends', '#4f9dff'], ['#/gym', 'dumbbell', 'Gyms', '#8065ab'], ['#/body', 'scale', 'Body', '#a48be0'], ['#/settings', 'settings', 'Settings', '#8d96a7']];
 
 export async function render(view) {
   view.innerHTML = `

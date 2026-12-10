@@ -1,6 +1,7 @@
 import { db, json } from '../db.js';
 import { computeStreaks, localDate, todayLocal } from '../lib/streaks.js';
 import { userStats } from '../lib/stats.js';
+import { bodyText } from '../lib/body.js';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const weekday = (ymd) => WEEKDAYS[new Date(ymd + 'T00:00:00Z').getUTCDay()];
@@ -113,6 +114,9 @@ ${liftsText(userId)}
 
 ACTIVITIES, LAST 6 WEEKS
 ${recentActivities(userId)}
+
+BODY COMPOSITION (from gym body scans)
+${bodyText(db.prepare('SELECT * FROM body_scans WHERE user_id = ? AND status = \'ok\' ORDER BY measured_at, id').all(userId).map((r) => ({ ...r, data: json(r.data, {}) })))}
 
 CURRENT PLAN (±7 days)
 ${planText(userId, today)}`;

@@ -209,6 +209,22 @@ CREATE TABLE IF NOT EXISTS strava_links (
   done          INTEGER NOT NULL DEFAULT 0,  -- 1 once the chosen history is fully imported
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Body composition measurements (InBody, Tanita, smart scales, ...). Private to their owner.
+CREATE TABLE IF NOT EXISTS body_scans (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  measured_at   TEXT NOT NULL,               -- YYYY-MM-DD
+  data          TEXT NOT NULL DEFAULT '{}',  -- {weight_kg, muscle_kg, fat_pct, ...}
+  device        TEXT,
+  notes         TEXT,
+  file          TEXT,                        -- uploaded printout/photo in media/body
+  mime          TEXT,
+  status        TEXT NOT NULL DEFAULT 'ok',  -- ok | reading | error
+  error         TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS body_scans_user ON body_scans(user_id, measured_at);
 `);
 
 // Small migrations for databases created by older versions.

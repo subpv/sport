@@ -8,6 +8,9 @@ import { limits, mockTick } from './limits.js';
 import { buildCoachContext, getProfile } from './context.js';
 import { COACH_SYSTEM, planPrompt, workoutPrompt, chatPrompt, feedbackPrompt } from './prompts.js';
 import { todayLocal } from '../lib/streaks.js';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { SCAN_SYSTEM, scanPrompt, cleanValues, cleanDate, syncProfileWeight } from '../lib/body.js';
 
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
 
@@ -118,6 +121,28 @@ const HANDLERS = {
     const reply = (await ask('chat', chatPrompt(buildCoachContext(userId, tz), history, message))).trim();
     db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, reply);
     return { reply };
+  },
+
+  async bodyscan(userId, { scan_id }) {
+    const s = db.prepare('SELECT * FROM body_scans WHERE id = ? AND user_id = ?').get(scan_id, userId);
+    if (!s?.file) throw new Error('Scan not found');
+    const fail = (msg) => { db.prepare(`UPDATE body_scans SET status = 'error', error = ? WHERE id = ?`).run(msg.slice(0, 300), s.id); return new Error(msg); };
+    let reply;
+    try {
+      if (config.coachMode === 'mock') { mockTick(); reply = await mockReply('bodyscan'); }
+      else reply = await askClaude(SCAN_SYSTEM, scanPrompt(), [{ mime: s.mime, data: await readFile(join(config.dataDir, 'media', 'body', s.file)) }]);
+    } catch (e) { throw fail(e.message); }
+    let v;
+    try { v = extractJson(reply); } catch { throw fail('Could not read the numbers on this scan. Enter them by hand or try a sharper photo.'); }
+    if (v.error) throw fail(`The coach says: ${String(v.error).slice(0, 120)}`);
+    const data = cleanValues(v);
+    if (!Object.keys(data).length) throw fail('No values found on this scan. Enter them by hand or try a sharper photo.');
+    const today = s.measured_at;
+    const measured = cleanDate(v.measured_at, today);
+    db.prepare(`UPDATE body_scans SET status = 'ok', error = NULL, data = ?, measured_at = ?, device = COALESCE(?, device), notes = COALESCE(notes, ?) WHERE id = ?`)
+      .run(JSON.stringify(data), measured > today ? today : measured, v.device ? String(v.device).slice(0, 80) : null, v.notes ? String(v.notes).slice(0, 500) : null, s.id);
+    syncProfileWeight(userId);
+    return { scan_id: s.id, data };
   },
 
   async feedback(userId, { activity_id }) {

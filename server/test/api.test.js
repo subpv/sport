@@ -89,6 +89,44 @@ test('profile picture upload, shown to others, removed', async () => {
 });
 
 // keep last: it locks out 127.0.0.1
+test('body scans: upload is read by the coach, manual entry, private, delete', async () => {
+  if (!(await call('GET', '/coach/profile')).body) await call('PUT', '/coach/profile', { sports: ['run'] });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  const fd = new FormData();
+  fd.append('file', new Blob([png], { type: 'image/png' }), 'scan.png');
+  const up = await fetch(B + '/body/scan', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: fd });
+  assert.equal(up.status, 201);
+  const { scan, job } = await up.json();
+  assert.equal(scan.status, 'reading');
+  assert.equal((await waitJob(job)).status, 'done');
+  let list = (await call('GET', '/body')).body;
+  const read = list.find((s) => s.id === scan.id);
+  assert.equal(read.status, 'ok');
+  assert.equal(read.data.muscle_kg, 36.1);
+  assert.equal(read.data.segments.trunk, 29.6);
+  assert.equal((await call('GET', '/coach/profile')).body.weight_kg, 78.4); // the coach uses the newest weight
+
+  const bad = await call('POST', '/body', { data: { weight_kg: 'x', fat_pct: 400 } });
+  assert.equal(bad.status, 400); // nothing plausible to save
+  const man = await call('POST', '/body', { measured_at: '2026-01-05', data: { weight_kg: 80.2, fat_pct: '18,5' } });
+  assert.equal(man.status, 201);
+  assert.equal(man.body.data.fat_pct, 18.5);
+  const ed = await call('PATCH', `/body/${man.body.id}`, { data: { weight_kg: 81 } });
+  assert.deepEqual(ed.body.data, { weight_kg: 81 });
+
+  const file = await fetch(`${B}/body/${scan.id}/file?token=${token}`);
+  assert.equal(file.status, 200);
+  // nobody else can see or read them
+  const other = (await call('POST', '/register', { username: 'body' + Date.now(), password: 'secret1', invite: 'secret' })).body.token;
+  const asOther = (path) => fetch(B + path, { headers: { authorization: `Bearer ${other}` } });
+  assert.deepEqual(await (await asOther('/body')).json(), []);
+  assert.equal((await asOther(`/body/${scan.id}/file`)).status, 404);
+
+  assert.equal((await call('DELETE', `/body/${man.body.id}`)).body.ok, true);
+  list = (await call('GET', '/body')).body;
+  assert.equal(list.length, 1);
+});
+
 test('password guessing is slowed down', async () => {
   for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/login', { username: 'alice', password: 'nope' + i })).status, 401);
   const r = await call('POST', '/login', { username: 'alice', password: 'secret1' });

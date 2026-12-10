@@ -1,0 +1,95 @@
+// Body composition scans: upload a photo/PDF of the printout and the coach reads the numbers,
+// or type them in. Only the owner can see their scans.
+import { Router } from 'express';
+import multer from 'multer';
+import { join, extname } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { unlink } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { db, json } from '../db.js';
+import { config } from '../config.js';
+import { cleanValues, cleanDate, syncProfileWeight } from '../lib/body.js';
+import { createJob } from '../coach/jobs.js';
+import { todayLocal } from '../lib/streaks.js';
+
+export const bodyDir = join(config.dataDir, 'media', 'body');
+mkdirSync(bodyDir, { recursive: true });
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: bodyDir,
+    filename: (req, file, cb) => cb(null, randomBytes(12).toString('hex') + (extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '') || '')),
+  }),
+  limits: { fileSize: 25 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype) || file.mimetype === 'application/pdf'),
+});
+
+const r = Router();
+
+const present = (s) => ({
+  id: s.id, measured_at: s.measured_at, data: json(s.data, {}), device: s.device, notes: s.notes,
+  has_file: !!s.file, mime: s.mime, status: s.status, error: s.error, created_at: s.created_at,
+});
+const own = (id, userId) => db.prepare('SELECT * FROM body_scans WHERE id = ? AND user_id = ?').get(id, userId);
+
+r.get('/body', (req, res) => {
+  const rows = db.prepare('SELECT * FROM body_scans WHERE user_id = ? ORDER BY measured_at, id').all(req.user.id);
+  res.json(rows.map(present));
+});
+
+/** Manual entry (values typed in). */
+r.post('/body', (req, res) => {
+  const b = req.body || {};
+  const data = cleanValues(b.data || b);
+  if (!Object.keys(data).length) return res.status(400).json({ error: 'Enter at least one value' });
+  const info = db.prepare('INSERT INTO body_scans (user_id, measured_at, data, device, notes) VALUES (?, ?, ?, ?, ?)')
+    .run(req.user.id, cleanDate(b.measured_at, todayLocal(Number(b.tz) || 0)), JSON.stringify(data), b.device ? String(b.device).slice(0, 80) : null, b.notes ? String(b.notes).slice(0, 500) : null);
+  syncProfileWeight(req.user.id);
+  res.status(201).json(present(own(Number(info.lastInsertRowid), req.user.id)));
+});
+
+/** Upload a printout or screenshot: stored, then read by the coach in the background. */
+r.post('/body/scan', upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Upload a photo (JPG/PNG) or PDF of the scan' });
+  const day = todayLocal(Number(req.body?.tz) || 0);
+  const info = db.prepare(`INSERT INTO body_scans (user_id, measured_at, file, mime, status) VALUES (?, ?, ?, ?, 'reading')`)
+    .run(req.user.id, day, req.file.filename, req.file.mimetype);
+  const id = Number(info.lastInsertRowid);
+  const job = createJob(req.user.id, 'bodyscan', { scan_id: id });
+  res.status(201).json({ scan: present(own(id, req.user.id)), job });
+});
+
+/** Read the file again (e.g. after a limit error). */
+r.post('/body/:id/read', (req, res) => {
+  const s = own(req.params.id, req.user.id);
+  if (!s?.file) return res.status(404).json({ error: 'Not found' });
+  db.prepare(`UPDATE body_scans SET status = 'reading', error = NULL WHERE id = ?`).run(s.id);
+  res.json({ job: createJob(req.user.id, 'bodyscan', { scan_id: s.id }) });
+});
+
+r.patch('/body/:id', (req, res) => {
+  const s = own(req.params.id, req.user.id);
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  const b = req.body || {};
+  const data = b.data ? cleanValues(b.data) : json(s.data, {});
+  db.prepare(`UPDATE body_scans SET measured_at = ?, data = ?, device = ?, notes = ?, status = CASE status WHEN 'reading' THEN 'reading' ELSE 'ok' END WHERE id = ?`)
+    .run(cleanDate(b.measured_at, s.measured_at), JSON.stringify(data), b.device !== undefined ? (b.device ? String(b.device).slice(0, 80) : null) : s.device, b.notes !== undefined ? (b.notes ? String(b.notes).slice(0, 500) : null) : s.notes, s.id);
+  syncProfileWeight(req.user.id);
+  res.json(present(own(s.id, req.user.id)));
+});
+
+r.delete('/body/:id', async (req, res) => {
+  const s = own(req.params.id, req.user.id);
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  db.prepare('DELETE FROM body_scans WHERE id = ?').run(s.id);
+  if (s.file) await unlink(join(bodyDir, s.file)).catch(() => {});
+  res.json({ ok: true });
+});
+
+r.get('/body/:id/file', (req, res) => {
+  const s = own(req.params.id, req.user.id);
+  if (!s?.file) return res.status(404).json({ error: 'Not found' });
+  res.type(s.mime).sendFile(join(bodyDir, s.file), { headers: { 'Cache-Control': 'private, max-age=86400' } });
+});
+
+export default r;

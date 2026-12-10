@@ -7,7 +7,7 @@ const NAV = [
   ['home', '#/', 'house', 'Home'], ['stats', '#/stats', 'chart-column', 'Stats'], ['record', '#/record', 'plus', 'Record'],
   ['coach', '#/coach', 'sparkles', 'Coach'], ['more', '#/more', 'menu', 'More'],
 ];
-const EXTRA = [['trophies', '#/trophies', 'trophy', 'Trophies'], ['gym', '#/gym', 'dumbbell', 'Gym'], ['friends', '#/friends', 'users', 'Friends'], ['settings', '#/settings', 'settings', 'Settings']];
+const EXTRA = [['trophies', '#/trophies', 'trophy', 'Trophies'], ['gym', '#/gym', 'dumbbell', 'Gym'], ['body', '#/body', 'scale', 'Body'], ['friends', '#/friends', 'users', 'Friends'], ['settings', '#/settings', 'settings', 'Settings']];
 $('#nav').innerHTML = `<div class="brand">${logo(34)}<span>Sport</span></div>`
   + NAV.map(([k, h, i, l]) => `<a href="${h}" data-nav="${k}" ${k === 'record' ? 'class="record-btn"' : ''}>${icon(i)}<em>${l}</em></a>`).join('')
   + `<div class="nav-extra">${EXTRA.map(([k, h, i, l]) => `<a href="${h}" data-nav="${k}">${icon(i)}<em>${l}</em></a>`).join('')}</div>`;
@@ -30,6 +30,7 @@ const routes = [
   [/^#\/athlete\/(\d+)$/, 'athlete', null],
   [/^#\/settings$/, 'settings', null],
   [/^#\/more$/, 'more', null],
+  [/^#\/body$/, 'body', null],
 ];
 
 let cleanup = null;
@@ -54,7 +55,7 @@ async function route() {
   $('#nav').classList.toggle('hidden', !!isPublic);
   const raw = hash.split('/')[1] || 'home';
   const section = { activity: 'home', athlete: 'friends' }[raw] || raw;
-  const inMore = ['trophies', 'gym', 'friends', 'settings'].includes(section);
+  const inMore = ['trophies', 'gym', 'friends', 'settings', 'body'].includes(section);
   $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === section || (a.dataset.nav === 'more' && inMore && innerWidth < 900)));
 
   // A fresh container per page: a slow page that finishes after you navigated away

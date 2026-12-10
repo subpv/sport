@@ -565,3 +565,17 @@ a.card:active, .list-row:active, .sport-pick button:active, .quick a:active, .ch
 @keyframes celeFlicker { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.15, .92) rotate(-4deg); } 60% { transform: scale(.94, 1.1) rotate(3deg); } }
 @keyframes celeShine { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .cele * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* ---- body composition ---- */
+.delta { font-weight: 700; margin-left: 4px; text-transform: none; letter-spacing: 0; }
+.delta.good { color: #4caf98; }
+.delta.bad { color: #ef6b6b; }
+.seg { display: grid; grid-template-columns: 78px 1fr 62px; gap: 10px; align-items: center; font-size: .85rem; margin: 5px 0; }
+.seg span { color: var(--muted); }
+.seg i { height: 8px; border-radius: 99px; background: var(--bg2); overflow: hidden; }
+.seg em { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #8065ab, #a48be0); }
+.seg b { text-align: right; font-variant-numeric: tabular-nums; }
+.scan-file { display: block; margin: 8px 0 0; border-radius: 12px; overflow: hidden; background: var(--bg2); max-height: 220px; }
+.scan-file img { width: 100%; max-height: 220px; object-fit: cover; object-position: top; display: block; }
+a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items: center; }
+.reading { border-color: #8065ab55; }
