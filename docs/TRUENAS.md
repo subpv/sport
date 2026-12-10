@@ -48,8 +48,25 @@ Don't expose port 30080 directly to the internet without HTTPS in front of it.
 
 ## Updating
 
-New versions are built automatically when code is pushed to `main`. In TrueNAS: *Apps → sport → Update*
-(or edit the app and save, which pulls `latest` again).
+Every push to the repository's default branch builds a new `ghcr.io/subpv/sport:latest` (the tests run first).
+By hand: *Apps → sport → Update* (or edit the app and save, which pulls `latest` again).
+
+### Automatic updates (nightly)
+
+*System → Advanced Settings → Cron Jobs → Add*:
+
+* Description: `Update Sport`
+* Command (one line):
+  ```bash
+  docker pull -q ghcr.io/subpv/sport:latest >/dev/null && [ "$(docker image inspect -f '{{.Id}}' ghcr.io/subpv/sport:latest)" != "$(docker inspect -f '{{.Image}}' sport)" ] && midclt call -job app.redeploy sport
+  ```
+* Run As User: `root`
+* Schedule: *Custom*, e.g. minute `30`, hour `4` (every night at 04:30)
+
+It downloads the newest image and restarts the app **only if the image changed** (a few seconds of downtime;
+a coach answer that is being written at that moment is lost). Your data stays in the dataset.
+Press **Run Now** once after saving: if the app is already up to date it does nothing; if it updates, the app
+restarts. If you see an error about `app.redeploy`, open *Apps → sport* and use *Update* by hand, and report it.
 
 ## Troubleshooting
 
