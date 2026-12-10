@@ -22,6 +22,7 @@ function shotRenderer() {
     container: box, style: STYLE_URL, interactive: false, attributionControl: false, fadeDuration: 0,
     canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
   });
+  collapseAttribution(map);
   shotMap = { map, box, ready: new Promise((r) => map.once('load', r)) };
   return shotMap;
 }
@@ -129,6 +130,14 @@ export function bounds(route) {
   return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
 }
 
+/** MapLibre opens the "©" box on load and only closes it at the first drag: start it closed, so it never covers buttons. */
+function collapseAttribution(map) {
+  const close = () => map.getContainer().querySelectorAll('.maplibregl-compact-show').forEach((el) => el.classList.remove('maplibregl-compact-show'));
+  map.once('load', close);
+  map.once('idle', close);
+  return map;
+}
+
 function addTerrain(map, exaggeration = 1.4) {
   if (!map.getSource('dem')) {
     map.addSource('dem', { type: 'raster-dem', tiles: [TERRAIN_TILES], encoding: 'terrarium', tileSize: 256, maxzoom: 14 });
@@ -143,6 +152,7 @@ export function routeMap(container, route, { interactive = true, terrain = false
     interactive, attributionControl: { compact: true },
     canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
   });
+  collapseAttribution(map);
   map.on('load', () => {
     if (terrain) addTerrain(map);
     map.addSource('route', { type: 'geojson', data: geo(lngLat(route)) });
@@ -183,6 +193,7 @@ export function routeSvg(route, w = 600, h = 340) {
 /** Map used while recording: shows the track so far and follows the athlete. */
 export function liveMap(container) {
   const map = new maplibregl.Map({ container, style: STYLE_URL, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
+  collapseAttribution(map);
   let ready = false, pending = null, first = true;
   map.on('load', () => {
     map.addSource('route', { type: 'geojson', data: geo([]) });
@@ -236,6 +247,7 @@ export function flyover(container, activity) {
     attributionControl: { compact: true }, pitch: 0, maxPitch: 80,
     canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,
   });
+  collapseAttribution(map);
   const overlay = document.createElement('div');
   overlay.className = 'fly-overlay';
   container.append(overlay);

@@ -1,0 +1,345 @@
+// Languages: English (default) and German. The UI is written in English; in German mode every
+// text that appears on screen is swapped for its translation as it is inserted (text nodes,
+// placeholders, titles), so pages need no changes. t() is for text drawn on canvases, spoken or
+// sent to native code. Dates follow the language too, and the coach answers in it.
+
+const KEY = 'lang';
+export const LANGS = [['en', 'English'], ['de', 'Deutsch']];
+export function lang() {
+  const s = localStorage.getItem(KEY);
+  if (s) return s;
+  return /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
+}
+export const isGerman = () => lang() === 'de';
+export function setLang(l) { localStorage.setItem(KEY, l); }
+/** Locale for dates and numbers: the device's own in English mode, German in German mode. */
+export const loc = () => (isGerman() ? 'de-DE' : undefined);
+
+const DE = {
+  // navigation & common
+  'Home': 'Start', 'Stats': 'Statistik', 'Record': 'Aufnehmen', 'Coach': 'Coach', 'More': 'Mehr', 'Trophies': 'Trophäen',
+  'Body': 'Körper', 'Friends': 'Freunde', 'Settings': 'Einstellungen', 'Gym': 'Gym', 'Gyms': 'Gyms', 'Feed': 'Feed',
+  'Cancel': 'Abbrechen', 'Save': 'Speichern', 'Delete': 'Löschen', 'Edit': 'Bearbeiten', 'Close': 'Schließen', 'Back': 'Zurück',
+  'Continue': 'Weiter', 'Next': 'Weiter', 'Done': 'Fertig', 'Finish': 'Fertig', 'Add': 'Hinzufügen', 'Remove': 'Entfernen',
+  'Send': 'Senden', 'Share': 'Teilen', 'Post': 'Posten', 'Update': 'Aktualisieren', 'Later': 'Später', 'Retry': 'Nochmal',
+  'Try again': 'Nochmal versuchen', 'Loading': 'Lädt', 'Saved': 'Gespeichert', 'Optional': 'Optional', 'None': 'Keins',
+  'Skip': 'Überspringen', 'Unskip': 'Doch machen', 'Start': 'Starten', 'View': 'Ansehen', 'Build': 'Erstellen', 'Clear': 'Leeren',
+  'Today': 'Heute', 'Yesterday': 'Gestern', 'This week': 'Diese Woche', 'Week': 'Woche', 'Month': 'Monat', 'Year': 'Jahr', 'All': 'Alle',
+  'Name': 'Name', 'Type': 'Typ', 'Date': 'Datum', 'Notes': 'Notizen', 'Title': 'Titel', 'Message': 'Nachricht', 'Count': 'Anzahl',
+  'Other': 'Andere', 'Unknown': 'Unbekannt', 'Available': 'Verfügbar', 'High': 'Hoch', 'OK': 'OK', 'Connected': 'Verbunden',
+  'Locked': 'Gesperrt', 'Manual': 'Manuell', 'Photo': 'Foto', 'Colour': 'Farbe', 'Device': 'Gerät', 'History': 'Verlauf',
+  'Hi': 'Hi', 'Comment': 'Kommentieren', 'Comments': 'Kommentare', 'Kudos': 'Kudos', 'Media': 'Medien', 'Profile': 'Profil',
+  'Plan': 'Plan', 'Chat': 'Chat', 'Enter': 'Eingeben', 'Resume': 'Fortsetzen', 'Pause': 'Pause', 'Discard': 'Verwerfen',
+  'Save anyway': 'Trotzdem speichern', 'Start new': 'Neu starten', 'Saving…': 'Speichert…', 'Uploading': 'Lädt hoch', 'Uploaded': 'Hochgeladen',
+  'Go!': 'Los!',
+
+  // sports & feelings
+  'Run': 'Lauf', 'Ride': 'Radfahrt', 'Walk': 'Spaziergang', 'Hike': 'Wanderung', 'Swim': 'Schwimmen', 'Workout': 'Training',
+  'Activity': 'Aktivität', 'Activities': 'Aktivitäten', 'Gym session': 'Gym-Session', 'Gym Session': 'Gym-Session',
+  'Awful': 'Mies', 'Bad': 'Schlecht', 'Good': 'Gut', 'Great': 'Super', 'Easy': 'Leicht', 'Hard': 'Schwer', 'Fail': 'Nicht geschafft',
+
+  // stats words
+  'Time': 'Zeit', 'Distance': 'Distanz', 'Pace': 'Pace', 'Speed': 'Tempo', 'Elevation': 'Höhenmeter', 'Elev': 'Höhe',
+  'Moving': 'In Bewegung', 'Elapsed': 'Gesamt', 'Feeling': 'Gefühl', 'Exercises': 'Übungen', 'Volume': 'Volumen', 'Sets': 'Sätze',
+  'Splits': 'Splits', 'Best efforts': 'Bestleistungen', 'Records': 'Rekorde', 'Strength': 'Kraft', 'Estimated 1 rep max': 'Geschätztes 1RM',
+  'Sessions': 'Einheiten', 'Tonnes': 'Tonnen', 'Workouts': 'Workouts', 'Streak': 'Serie', 'Day streak': 'Tage-Serie',
+  'Week streak': 'Wochen-Serie', 'Best days': 'Beste Tage', 'Best weeks': 'Beste Wochen', 'day streak': 'Tage-Serie',
+  'Last 7 days': 'Letzte 7 Tage', 'Last 26 weeks': 'Letzte 26 Wochen', '12 weeks': '12 Wochen', '/ week': '/ Woche',
+  'active days': 'aktive Tage', 'm climb': 'm Anstieg', 'Half': 'Halbmarathon', 'Marathon': 'Marathon',
+  'Weeks in a row with an activity': 'Wochen in Folge mit Aktivität', 'No streak yet': 'Noch keine Serie',
+  'Stats appear after your first workout.': 'Statistiken gibt es nach deinem ersten Training.',
+  'Nothing yet in this period.': 'In diesem Zeitraum noch nichts.',
+
+  // home & feed
+  'Good night': 'Gute Nacht', 'Good morning': 'Guten Morgen', 'Good afternoon': 'Guten Tag', 'Good evening': 'Guten Abend',
+  'Start training': 'Training starten', 'Ask your coach': 'Frag deinen Coach', 'Plan or gym workout': 'Plan oder Gym-Workout',
+  'Unfinished': 'Unfertig', 'Unfinished gym session': 'Unfertige Gym-Session', 'No activities yet.': 'Noch keine Aktivitäten.',
+  'No activities yet. Hit + and get moving!': 'Noch keine Aktivitäten. Tipp auf + und leg los!',
+  'Synced from Garmin': 'Von Garmin synchronisiert', 'Imported from Strava': 'Von Strava importiert',
+  'Only me': 'Nur ich', 'Everyone': 'Alle',
+
+  // activity page
+  'Flyover': 'Flyover', '3D flyover': '3D-Flyover', 'Replay': 'Nochmal abspielen', 'Save image': 'Bild speichern',
+  'Delete this activity permanently?': 'Diese Aktivität endgültig löschen?', 'Activity deleted': 'Aktivität gelöscht',
+  'Delete this file?': 'Diese Datei löschen?', 'Image saved': 'Bild gespeichert', 'Video saved': 'Video gespeichert',
+  'Flyover posted': 'Flyover gepostet', 'Video recording is not supported on this device': 'Videoaufnahme wird auf diesem Gerät nicht unterstützt',
+  'Write a comment…': 'Kommentar schreiben…', 'Add a comment…': 'Kommentar schreiben…',
+
+  // celebration
+  'New personal record': 'Neuer persönlicher Rekord', 'Trophy unlocked': 'Trophäe freigeschaltet', 'faster than before': 'schneller als vorher',
+  'Streak started': 'Serie gestartet', '-day streak': '-Tage-Serie', '-week streak': '-Wochen-Serie', 'Your very first activity!': 'Deine allererste Aktivität!',
+  'Run saved': 'Lauf gespeichert', 'Ride saved': 'Radfahrt gespeichert', 'Walk saved': 'Spaziergang gespeichert', 'Hike saved': 'Wanderung gespeichert',
+  'Swim saved': 'Schwimmen gespeichert', 'Gym saved': 'Gym-Session gespeichert', 'Workout saved': 'Training gespeichert', 'Activity saved': 'Aktivität gespeichert',
+
+  // auth
+  'I already have an account': 'Ich habe schon ein Konto', 'Create an account': 'Konto erstellen', 'Change server': 'Server ändern',
+  'Your name': 'Dein Name', 'Username': 'Benutzername', 'Password': 'Passwort', 'Invite code': 'Einladungscode',
+  'Your server address': 'Deine Serveradresse', 'Connect': 'Verbinden', 'Create your account': 'Erstelle dein Konto',
+  'Welcome back': 'Willkommen zurück', 'Create account': 'Konto erstellen', 'Log in': 'Anmelden', 'Connecting…': 'Verbinde…',
+  'Create the first account (admin)': 'Erstelle das erste Konto (Admin)',
+  'Could not reach a server at that address.': 'Unter dieser Adresse ist kein Server erreichbar.',
+
+  // record
+  'GPX file': 'GPX-Datei', 'Manual activity': 'Manuelle Aktivität', 'Minutes': 'Minuten', 'Km': 'Km', 'GPS': 'GPS', 'Start': 'Starten',
+  'How did it feel?': 'Wie hat es sich angefühlt?', 'How did it go?': 'Wie lief es?', 'Photos & videos': 'Fotos & Videos',
+  'Import a GPX file from your watch': 'GPX-Datei von deiner Uhr importieren', 'Voice updates every km': 'Sprachansage jeden Kilometer',
+  'Voice updates on': 'Sprachansagen an', 'Waiting for GPS…': 'Warte auf GPS…', 'Recording activity': 'Aktivität wird aufgenommen',
+  'Tracking your route': 'Deine Route wird aufgezeichnet', 'Location permission denied': 'Standortzugriff verweigert',
+  'Location permission denied. Allow "all the time" in Android settings.': 'Standortzugriff verweigert. Erlaube „Immer“ in den Android-Einstellungen.',
+  'Discard the unfinished gym session?': 'Unfertige Gym-Session verwerfen?', 'Discard the unfinished recording?': 'Unfertige Aufnahme verwerfen?',
+  'This is not a valid GPX file': 'Das ist keine gültige GPX-Datei', 'No track points found in this GPX file': 'Keine Trackpunkte in dieser GPX-Datei gefunden',
+  'Saved offline: uploads when you are online': 'Offline gespeichert: wird hochgeladen, sobald du online bist',
+  'Recording resumed': 'Aufnahme fortgesetzt', 'Discard this activity? It will be lost.': 'Aktivität verwerfen? Sie geht verloren.',
+  'No connection: saved on this device, uploads automatically later.': 'Keine Verbindung: auf dem Gerät gespeichert, wird später automatisch hochgeladen.',
+  'Upload failed': 'Hochladen fehlgeschlagen', 'Private': 'Privat', 'Description': 'Beschreibung',
+
+  // gym & workout logger
+  'Gym workout now': 'Gym-Workout jetzt', 'Weights, sets & reps for your gym': 'Gewichte, Sätze & Wiederholungen für dein Gym',
+  'What do you want to train?': 'Was willst du trainieren?', 'The coach picks exercises and weights for your gym.': 'Der Coach wählt Übungen und Gewichte für dein Gym.',
+  'Coach is thinking…': 'Coach denkt nach…', 'Build workout': 'Workout erstellen', 'Add exercise': 'Übung hinzufügen', 'Add set': 'Satz hinzufügen',
+  'You have an unfinished gym session. Discard it and start this one?': 'Du hast eine unfertige Gym-Session. Verwerfen und diese starten?',
+  'Rest over: next set!': 'Pause vorbei: nächster Satz!', 'Discard this gym session?': 'Diese Gym-Session verwerfen?',
+  'Gym session discarded': 'Gym-Session verworfen', 'Add at least one exercise': 'Füge mindestens eine Übung hinzu',
+  'Tip: rate each exercise so the coach knows when to add weight': 'Tipp: Bewerte jede Übung, damit der Coach weiß, wann er Gewicht erhöhen soll',
+  'Legs': 'Beine', 'Push': 'Drücken', 'Pull': 'Ziehen', 'Core': 'Core', 'Full body': 'Ganzkörper', 'Upper': 'Oberkörper', 'Skip rest': 'Pause überspringen',
+  'Typical gym': 'Typisches Gym', 'Min kg': 'Min kg', 'Max kg': 'Max kg', 'Step kg': 'Schritt kg', 'Equipment': 'Geräte',
+  'New gym name': 'Name des neuen Gyms', 'Add gym': 'Gym hinzufügen', 'Name, e.g. Smith machine': 'Name, z. B. Multipresse',
+  'Busy after 17:00, no deadlift platform': 'Nach 17 Uhr voll, keine Kreuzhebe-Plattform', 'Pin-loaded…': 'Steckgewichte…',
+  'Add your gym and its equipment. The coach only picks exercises you can do there.': 'Füge dein Gym und seine Geräte hinzu. Der Coach wählt nur Übungen, die dort möglich sind.',
+  'Squat rack': 'Squat-Rack', 'Flat bench': 'Flachbank', 'Adjustable bench': 'Verstellbare Bank', 'Dumbbells': 'Kurzhanteln',
+  'Kettlebells': 'Kettlebells', 'Lat pulldown': 'Latzug', 'Cable crossover': 'Kabelzug-Station', 'Seated row': 'Rudern sitzend',
+  'Leg press': 'Beinpresse', 'Leg extension': 'Beinstrecker', 'Leg curl': 'Beinbeuger', 'Chest press machine': 'Brustpresse',
+  'Pull-up bar': 'Klimmzugstange', 'Dip station': 'Dip-Station', 'Treadmill': 'Laufband', 'Rowing machine': 'Rudergerät',
+  'Barbells & racks': 'Langhanteln & Racks', 'Plates': 'Hantelscheiben', 'Machines': 'Maschinen', 'Cables': 'Kabelzüge',
+  'Bodyweight': 'Körpergewicht', 'Cardio': 'Cardio', 'Olympic barbell (20 kg)': 'Olympische Langhantel (20 kg)', 'with safety bars': 'mit Sicherheitsablagen',
+
+  // coach
+  'Building your plan…': 'Dein Plan wird erstellt…', "Hi, I'm your coach!": 'Hi, ich bin dein Coach!',
+  'Tell me about you. I use it for every plan and workout.': 'Erzähl mir von dir. Ich nutze es für jeden Plan und jedes Workout.',
+  'Set up profile': 'Profil einrichten', 'Create plan': 'Plan erstellen', 'Weeks': 'Wochen',
+  'Replaces your current plan. Finished sessions stay.': 'Ersetzt deinen aktuellen Plan. Erledigte Einheiten bleiben.',
+  'Sports': 'Sportarten', 'Goals': 'Ziele', 'Level': 'Level', 'Days / week': 'Tage / Woche', 'Min / session': 'Min / Einheit',
+  'Preferred days': 'Bevorzugte Tage', 'Age': 'Alter', 'Sex': 'Geschlecht', 'Weight kg': 'Gewicht kg', 'Height cm': 'Größe cm',
+  'Injuries / limits': 'Verletzungen / Einschränkungen', 'About this plan': 'Über diesen Plan', 'New plan': 'Neuer Plan', 'Stop plan': 'Plan beenden',
+  'Race on 12 April, away in week 2, more upper body…': 'Wettkampf am 12. April, Woche 2 im Urlaub, mehr Oberkörper…',
+  '10K under 50 min by June · bench 100 kg · lose 5 kg': '10 km unter 50 Min bis Juni · 100 kg Bankdrücken · 5 kg abnehmen',
+  'Manage gyms': 'Gyms verwalten', 'Sensitive left knee, no overhead pressing': 'Empfindliches linkes Knie, kein Überkopfdrücken',
+  'Stop this plan? Upcoming sessions are removed.': 'Plan beenden? Kommende Einheiten werden entfernt.', 'Your plan is ready': 'Dein Plan ist fertig',
+  'Clear the whole conversation?': 'Den ganzen Chat löschen?', 'Pick at least one sport': 'Wähle mindestens eine Sportart',
+  'Tell me your sports and goals first.': 'Erzähl mir zuerst deine Sportarten und Ziele.',
+  'No plan yet. I build one from your goals, gym and history.': 'Noch kein Plan. Ich erstelle einen aus deinen Zielen, deinem Gym und deinem Verlauf.',
+  'Rest day': 'Ruhetag', 'Ask me anything about your training.': 'Frag mich alles zu deinem Training.',
+  'How did my week go?': 'Wie lief meine Woche?', 'Make tomorrow easier': 'Mach morgen leichter', 'Swap a session': 'Einheit tauschen',
+  'My legs are sore': 'Ich habe Muskelkater in den Beinen', 'Tips for my next race': 'Tipps für meinen nächsten Wettkampf',
+  'beginner': 'Anfänger', 'intermediate': 'Fortgeschritten', 'advanced': 'Erfahren', 'Beginner': 'Anfänger', 'Intermediate': 'Fortgeschritten', 'Advanced': 'Erfahren',
+  'male': 'männlich', 'female': 'weiblich', 'other': 'divers', 'None (bodyweight)': 'Keins (Körpergewicht)',
+  'easy': 'locker', 'moderate': 'mittel', 'hard': 'hart', 'Warm-up': 'Aufwärmen', 'Cool-down': 'Abwärmen', 'Target': 'Ziel', 'Intervals': 'Intervalle',
+  'Coach failed': 'Coach-Fehler', 'Claude usage': 'Claude-Nutzung', 'Claude usage limit reached': 'Claude-Limit erreicht',
+  'Claude usage: 5-hour window / week': 'Claude-Nutzung: 5-Stunden-Fenster / Woche', 'Shared by everyone on this server.': 'Wird von allen auf diesem Server geteilt.',
+  'No tokens': 'Keine Tokens', 'Exact percentages come from Claude\'s usage page, which the server could not read': 'Genaue Prozentwerte kommen von Claudes Nutzungsseite, die der Server nicht lesen konnte',
+
+  // body
+  'Coach is reading your scan…': 'Coach liest deinen Scan…', 'Usually takes under a minute.': 'Dauert meist unter einer Minute.',
+  'Lean mass per body part': 'Magermasse pro Körperteil', 'More values': 'Weitere Werte',
+  'Only you can see this. The coach uses it for your plans and weights.': 'Nur du siehst das. Der Coach nutzt es für deine Pläne und Gewichte.',
+  'Upload scan': 'Scan hochladen', 'Open PDF': 'PDF öffnen', 'Read by the coach. Check the numbers against the printout.': 'Vom Coach gelesen. Prüf die Zahlen mit dem Ausdruck.',
+  'Left/right differ by more than 6%: the coach adds some one-sided work.': 'Links/rechts unterscheiden sich um mehr als 6 %: der Coach plant einseitige Übungen ein.',
+  'e.g. InBody 570': 'z. B. InBody 570', 'Scan read: check the numbers': 'Scan gelesen: prüf die Zahlen', 'Delete this scan?': 'Diesen Scan löschen?',
+  'Weight': 'Gewicht', 'Muscle': 'Muskeln', 'Body fat': 'Körperfett', 'Fat mass': 'Fettmasse', 'Fat-free mass': 'Fettfreie Masse',
+  'Body water': 'Körperwasser', 'Protein': 'Protein', 'Minerals': 'Mineralien', 'Visceral fat': 'Viszeralfett', 'BMR': 'Grundumsatz',
+  'BMI': 'BMI', 'Score': 'Score', 'Metabolic age': 'Stoffwechselalter', 'Right arm': 'Rechter Arm', 'Left arm': 'Linker Arm', 'Trunk': 'Rumpf',
+  'Right leg': 'Rechtes Bein', 'Left leg': 'Linkes Bein', 'No values': 'Keine Werte', 'Body scan': 'Körperscan', 'Enter values': 'Werte eingeben',
+  'Lean mass per body part (kg)': 'Magermasse pro Körperteil (kg)', 'level': 'Stufe', 'years': 'Jahre',
+  'Got a body scan at the gym (InBody, Tanita, …)? Take a photo of the printout or upload the PDF. The coach reads the numbers, you check them, done.':
+    'Körperscan im Gym gemacht (InBody, Tanita, …)? Fotografier den Ausdruck oder lad das PDF hoch. Der Coach liest die Zahlen, du prüfst sie, fertig.',
+
+  // onboarding
+  "Let's go": "Los geht's", 'What do you do?': 'Was machst du?', 'Pick everything you want to train.': 'Wähle alles, was du trainieren willst.',
+  'About you': 'Über dich', 'For training zones, calories and gym weights.': 'Für Trainingszonen, Kalorien und Gewichte im Gym.',
+  'Your training': 'Dein Training', 'Where are you right now?': 'Wo stehst du gerade?', 'Days per week': 'Tage pro Woche',
+  'Time per session': 'Zeit pro Einheit', "What's the goal?": 'Was ist das Ziel?', 'Tap a few, or write your own.': 'Tipp ein paar an oder schreib dein eigenes.',
+  "You're all set!": 'Alles bereit!', 'Your coach knows you now. Want a plan for the next weeks?': 'Dein Coach kennt dich jetzt. Willst du einen Plan für die nächsten Wochen?',
+  'Only you and your coach see this.': 'Nur du und dein Coach sehen das.', 'Injuries or limits': 'Verletzungen oder Einschränkungen',
+  'Make my plan': 'Plan erstellen', 'Go to the app': 'Zur App', 'Add a profile picture': 'Profilbild hinzufügen', 'Add a photo (optional)': 'Foto hinzufügen (optional)',
+  'e.g. 10K under 50 min by June, bench 100 kg': 'z. B. 10 km unter 50 Min bis Juni, 100 kg Bankdrücken', 'e.g. sensitive left knee': 'z. B. empfindliches linkes Knie',
+  'Just starting': 'Fange gerade an', 'Train regularly': 'Trainiere regelmäßig', 'Experienced': 'Erfahren', 'Male': 'Männlich', 'Female': 'Weiblich',
+  'Run a 5K': '5 km laufen', 'Run a 10K': '10 km laufen', 'Half marathon': 'Halbmarathon', 'Build muscle': 'Muskeln aufbauen',
+  'Get stronger': 'Stärker werden', 'Lose fat': 'Fett verlieren', 'Get fitter': 'Fitter werden', 'Ride further': 'Weiter Rad fahren',
+  'Stay consistent': 'Dranbleiben', 'Height': 'Größe', 'Takes about a minute.': 'Dauert etwa eine Minute.',
+  "Let's set you up so your coach can plan around you. Takes about a minute.": 'Lass uns alles einrichten, damit dein Coach rund um dich planen kann. Dauert etwa eine Minute.',
+
+  // settings
+  'App': 'App', 'Language': 'Sprache', 'Drag to move': 'Ziehen zum Verschieben', 'Importing…': 'Importiere…', 'New password': 'Neues Passwort',
+  'Check for updates': 'Nach Updates suchen', 'waiting to upload': 'wartet auf Upload', 'Log out': 'Abmelden', 'Profile picture': 'Profilbild',
+  'Use this picture': 'Dieses Bild verwenden', 'Keep syncing new activities': 'Neue Aktivitäten weiter synchronisieren', 'Imported once': 'Einmal importiert',
+  'Connect again': 'Erneut verbinden', 'Import past': 'Vergangene importieren', 'Continue to Strava': 'Weiter zu Strava', 'Garmin email': 'Garmin-E-Mail',
+  'Verify': 'Bestätigen', 'Change profile picture': 'Profilbild ändern', 'Leave empty to keep': 'Leer lassen zum Beibehalten', 'How to set up': 'So richtest du es ein',
+  'Sync now': 'Jetzt synchronisieren', 'Disconnect': 'Trennen', 'Remove your profile picture?': 'Profilbild entfernen?',
+  'You have the newest version': 'Du hast die neueste Version', 'Your server has no app update yet': 'Dein Server hat noch kein App-Update',
+  'Log out on this device?': 'Auf diesem Gerät abmelden?', 'Profile picture saved': 'Profilbild gespeichert', 'Auto-import from your watch': 'Automatischer Import von deiner Uhr',
+  'Import your Strava activities': 'Deine Strava-Aktivitäten importieren', 'Not set up on this server yet': 'Auf diesem Server noch nicht eingerichtet',
+  'Login expired': 'Login abgelaufen', 'Sync failed': 'Synchronisierung fehlgeschlagen', 'Auto-sync on': 'Auto-Sync an',
+  'Auto-sync off: only “Sync now” imports': 'Auto-Sync aus: nur „Jetzt synchronisieren“ importiert', 'Importing in the background': 'Importiert im Hintergrund',
+  'Up to date': 'Aktuell', 'Garmin connected, importing your history': 'Garmin verbunden, dein Verlauf wird importiert', 'Garmin connected': 'Garmin verbunden',
+  'Garmin sent you a verification code.': 'Garmin hat dir einen Bestätigungscode geschickt.',
+  'Imports your whole history in the background. Years of activities can take a while.': 'Importiert deinen ganzen Verlauf im Hintergrund. Jahre an Aktivitäten können etwas dauern.',
+  'Your password is only used once to log in. The server keeps Garmin\'s login token, encrypted.': 'Dein Passwort wird nur einmal zum Anmelden benutzt. Der Server speichert nur Garmins Login-Token, verschlüsselt.',
+  "You log in on Strava's own page. Sport only gets read access to your activities.": 'Du meldest dich auf Stravas eigener Seite an. Sport bekommt nur Lesezugriff auf deine Aktivitäten.',
+  'Strava allows about 100 activities per 15 minutes, so a long history comes in over a few hours. It carries on by itself.': 'Strava erlaubt etwa 100 Aktivitäten pro 15 Minuten, ein langer Verlauf kommt also über ein paar Stunden. Das läuft von selbst weiter.',
+  'New version': 'Neue Version', 'Update needs the newest app: download it once from your server': 'Das Update braucht die neueste App: lad sie einmal von deinem Server',
+  'Allow Sport to install updates, then tap Update again': 'Erlaube Sport, Updates zu installieren, und tippe dann nochmal auf Aktualisieren',
+  'Maps © OpenStreetMap · OpenFreeMap · Icons: Lucide': 'Karten © OpenStreetMap · OpenFreeMap · Icons: Lucide',
+
+  // friends & trophies
+  'Leaderboard': 'Rangliste', 'This week, km': 'Diese Woche, km',
+  'First Step': 'Erster Schritt', 'Record your first activity': 'Nimm deine erste Aktivität auf', 'Off and Running': 'Losgelaufen',
+  'Complete your first run': 'Absolviere deinen ersten Lauf', 'Iron Initiation': 'Eisen-Einweihung', 'Log your first gym session': 'Trag deine erste Gym-Session ein',
+  'Two Wheels': 'Zwei Räder', 'Complete your first ride': 'Absolviere deine erste Radfahrt', 'All-Rounder': 'Allrounder', 'Do 3 different sports': 'Mach 3 verschiedene Sportarten',
+  '5K Finisher': '5-km-Finisher', 'Run 5 km in one go': 'Lauf 5 km am Stück', '10K Finisher': '10-km-Finisher', 'Run 10 km in one go': 'Lauf 10 km am Stück',
+  'Half Marathoner': 'Halbmarathoni', 'Run 21.1 km in one go': 'Lauf 21,1 km am Stück', 'Marathoner': 'Marathoni', 'Run 42.2 km in one go': 'Lauf 42,2 km am Stück',
+  'Sub-30 5K': '5 km unter 30', 'Run 5 km in under 30 minutes': 'Lauf 5 km unter 30 Minuten', 'Sub-25 5K': '5 km unter 25', 'Run 5 km in under 25 minutes': 'Lauf 5 km unter 25 Minuten',
+  'Sub-20 5K': '5 km unter 20', 'Run 5 km in under 20 minutes': 'Lauf 5 km unter 20 Minuten', 'Sub-60 10K': '10 km unter 60', 'Run 10 km in under an hour': 'Lauf 10 km unter einer Stunde',
+  'Sub-50 10K': '10 km unter 50', 'Run 10 km in under 50 minutes': 'Lauf 10 km unter 50 Minuten', '50 km Club': '50-km-Club', 'Run 50 km in total': 'Lauf insgesamt 50 km',
+  '250 km Club': '250-km-Club', 'Run 250 km in total': 'Lauf insgesamt 250 km', '1000 km Club': '1000-km-Club', 'Run 1000 km in total': 'Lauf insgesamt 1000 km',
+  'Road Warrior': 'Straßenkrieger', 'Ride 500 km in total': 'Fahr insgesamt 500 km Rad', 'Climber': 'Kletterer', 'Climb 1000 m in total': 'Sammle insgesamt 1000 Höhenmeter',
+  'Everesting': 'Everesting', 'Climb 8849 m in total': 'Sammle insgesamt 8849 Höhenmeter', 'Getting Going': 'In Fahrt', 'Record 10 activities': 'Nimm 10 Aktivitäten auf',
+  'Regular': 'Stammgast', 'Record 25 activities': 'Nimm 25 Aktivitäten auf', 'Half Century': 'Halbes Hundert', 'Record 50 activities': 'Nimm 50 Aktivitäten auf',
+  'Centurion': 'Zenturio', 'Record 100 activities': 'Nimm 100 Aktivitäten auf', 'Double Century': 'Doppeltes Hundert', 'Record 200 activities': 'Nimm 200 Aktivitäten auf',
+  'Spartan': 'Spartaner', 'Record 300 activities': 'Nimm 300 Aktivitäten auf', 'Five Hundred': 'Fünfhundert', 'Record 500 activities': 'Nimm 500 Aktivitäten auf',
+  'Relentless': 'Unaufhaltsam', 'Record 750 activities': 'Nimm 750 Aktivitäten auf', 'Legend': 'Legende', 'Record 1000 activities': 'Nimm 1000 Aktivitäten auf',
+  'Gym Regular': 'Gym-Stammgast', 'Log 10 gym sessions': 'Trag 10 Gym-Sessions ein', 'Gym Rat': 'Gym-Ratte', 'Log 50 gym sessions': 'Trag 50 Gym-Sessions ein',
+  '10 Tonnes': '10 Tonnen', 'Lift 10,000 kg total volume': 'Heb insgesamt 10.000 kg', '100 Tonnes': '100 Tonnen', 'Lift 100,000 kg total volume': 'Heb insgesamt 100.000 kg',
+  'Megaton': 'Megatonne', 'Lift 1,000,000 kg total volume': 'Heb insgesamt 1.000.000 kg', 'Bodyweight Bench': 'Körpergewicht-Bankdrücken',
+  'Bench press your own bodyweight': 'Drück dein eigenes Körpergewicht auf der Bank', 'On Fire': 'Am Brennen', '3-day streak': '3-Tage-Serie',
+  'Week Warrior': 'Wochenkrieger', '7-day streak': '7-Tage-Serie', 'Unstoppable': 'Nicht zu stoppen', '30-day streak': '30-Tage-Serie',
+  'Month of Motion': 'Monat in Bewegung', '4-week streak': '4-Wochen-Serie', 'Quarter Strong': 'Starkes Quartal', '12-week streak': '12-Wochen-Serie',
+  'Year-Rounder': 'Ganzjährig', '52-week streak': '52-Wochen-Serie', 'Early Bird': 'Frühaufsteher', 'Start an activity before 6:00': 'Starte eine Aktivität vor 6:00',
+  'Night Owl': 'Nachteule', 'Start an activity after 22:00': 'Starte eine Aktivität nach 22:00', 'Long Haul': 'Langstrecke', 'One activity lasting 2+ hours': 'Eine Aktivität über 2 Stunden',
+  'Coachable': 'Coachbar', 'Complete 5 coach-planned sessions': 'Absolviere 5 vom Coach geplante Einheiten', 'Crowd Pleaser': 'Publikumsliebling', 'Receive 10 kudos': 'Bekomme 10 Kudos',
+
+
+  // found by crawling the app in German
+  'workouts': 'Workouts', 'sets': 'Sätze', 'km / week': 'km / Woche', 'admin': 'Admin', 'you': 'du', 'pace': 'Pace', 'avg': 'Ø',
+  'kg lifted': 'kg gehoben', '(level)': '(Stufe)', '(years)': '(Jahre)', '(kcal)': '(kcal)', '5-hour window': '5-Stunden-Fenster',
+  '7 days': '7 Tage', '30 days': '30 Tage', '1 year': '1 Jahr', 'No equipment yet. Tap': 'Noch keine Geräte. Tipp auf',
+  "and remove what yours doesn't have.": 'und entferne, was deins nicht hat.', 'Toggle attribution': 'Quellenangaben anzeigen', 'Map marker': 'Kartenmarkierung',
+  "Coach's Favourite": 'Liebling des Coachs', 'Complete 25 coach-planned sessions': 'Absolviere 25 vom Coach geplante Einheiten',
+  'test mode': 'Testmodus', 'Data from': 'Daten von',
+
+  // server errors
+  'Activity not found': 'Aktivität nicht gefunden', 'Empty comment': 'Leerer Kommentar', 'Empty message': 'Leere Nachricht',
+  'Enter at least one value': 'Gib mindestens einen Wert ein', 'Fill in your coach profile first': 'Füll zuerst dein Coach-Profil aus',
+  'Gym not found': 'Gym nicht gefunden', 'Name required': 'Name erforderlich', 'Not found': 'Nicht gefunden', 'Not logged in': 'Nicht angemeldet',
+  'Password must be at least 6 characters': 'Das Passwort braucht mindestens 6 Zeichen', 'Session expired, please log in again': 'Sitzung abgelaufen, bitte melde dich neu an',
+  'Upload a photo (JPG/PNG) or PDF of the scan': 'Lad ein Foto (JPG/PNG) oder PDF des Scans hoch', 'Username taken': 'Benutzername vergeben',
+  'Username: 2-32 letters, numbers, _ . -': 'Benutzername: 2–32 Buchstaben, Zahlen, _ . -', 'Wrong invite code': 'Falscher Einladungscode',
+  'Wrong username or password': 'Falscher Benutzername oder falsches Passwort', 'Coach timed out': 'Coach hat zu lange gebraucht',
+  'The coach returned a plan without any sessions. Try again.': 'Der Coach hat einen Plan ohne Einheiten geliefert. Versuch es nochmal.',
+};
+
+// Texts with numbers or names inside.
+const PART = { Night: 'Nacht', Morning: 'Morgen', Lunch: 'Mittags', Afternoon: 'Nachmittags', Evening: 'Abend' };
+const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wanderung', Swim: 'schwimmen', 'Gym Session': '-Gym-Session', Workout: 'training' };
+const PATTERNS = [
+  [/^Good (morning|afternoon|evening|night), (.+)$/, (m, p, n) => `${DE['Good ' + p]}, ${n}`],
+  [/^(\d+) day streak$/, (m, n) => `${n}-Tage-Serie`],
+  [/^(\d+) active days$/, (m, n) => `${n} aktive Tage`],
+  [/^(Run|Ride|Walk|Hike|Swim) bests$/, (m, sp) => `Bestleistungen ${DE[sp]}`],
+  [/^(5h|Week) · resets (.+)$/, (m, w, d) => `${w === 'Week' ? 'Woche' : '5h'} · neu ab ${d}`],
+  [/^Week (\d+)$/, (m, n) => `Woche ${n}`],
+  [/^(.+) · (\d+) items$/, (m, g, n) => `${g} · ${n} Geräte`],
+  [/^(\d+)% used$/, (m, n) => `${n} % verbraucht`],
+  [/^Shared by everyone on this server\. (.+)$/, (m, rest) => `Wird von allen auf diesem Server geteilt. ${rest.replace('test mode', 'Testmodus')}`],
+  [/^Powered by Claude · test mode$/, () => 'Powered by Claude · Testmodus'],
+  [/^(Night|Morning|Lunch|Afternoon|Evening) (Run|Ride|Walk|Hike|Swim|Gym Session|Workout)$/, (m, p, n) => `${PART[p]}${NOUN[n]}`],
+  [/^Your (\d+)(?:st|nd|rd|th) activity$/, (m, n) => `Deine ${n}. Aktivität`],
+  [/^(\d+)-day streak$/, (m, n) => `${n}-Tage-Serie`],
+  [/^(\d+)-week streak$/, (m, n) => `${n}-Wochen-Serie`],
+  [/^(.+) saved$/, (m, s) => (DE[s] ? `${DE[s]} gespeichert` : null)],
+  [/^Hi (.+)!$/, (m, n) => `Hi ${n}!`],
+  [/^Latest · (.+)$/, (m, d) => `Neuester · ${d}`],
+  [/^Couldn't read the scan from (.+)$/, (m, d) => `Scan vom ${d} konnte nicht gelesen werden`],
+  [/^Too many attempts\. Try again in (\d+) min\.$/, (m, n) => `Zu viele Versuche. Versuch es in ${n} Min nochmal.`],
+  [/^(\d+) min$/, (m, n) => `${n} Min`],
+  [/^(\d+) (?:sessions|activities)$/, (m, n) => `${n} Einheiten`],
+  [/^Upload failed: (.+)$/, (m, e) => `Hochladen fehlgeschlagen: ${DE[e] || e}`],
+  [/^Uploaded (\d+) activit(?:y|ies) recorded offline$/, (m, n) => `${n} offline aufgenommene Aktivität${n === '1' ? '' : 'en'} hochgeladen`],
+];
+
+/** Translates one string (exact text, then patterns). Unknown text is returned unchanged. */
+export function t(s) {
+  if (!isGerman() || s == null) return s;
+  const str = String(s);
+  const core = str.trim();
+  if (!core) return str;
+  let out = DE[core];
+  if (out == null) {
+    for (const [re, fn] of PATTERNS) { const m = core.match(re); if (m) { out = fn(...m); if (out != null) break; } }
+  }
+  if (out == null) { missing(core); return str; }
+  return str.replace(core, out);
+}
+/** Default activity titles ("Morning Run") in the current language. */
+export const tTitle = (s) => t(s);
+
+const seen = new Set();
+let OUT;
+function missing(s) {
+  OUT ||= new Set(Object.values(DE));
+  if (!/[a-z]{3}/.test(s) || seen.has(s) || OUT.has(s)) return;
+  seen.add(s);
+  (window.__i18nMissing ||= []).push(s);
+}
+
+// ---- DOM translation -------------------------------------------------------------------------------
+const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE']);
+const skipEl = (el) => !el || SKIP.has(el.nodeName) || el.closest?.('[data-noi18n], .md, .msg, .bubble, [contenteditable]');
+
+function translateNode(node) {
+  if (node.nodeType === 3) {
+    const p = node.parentElement;
+    if (skipEl(p)) return;
+    const v = node.nodeValue;
+    if (!/[A-Za-z]/.test(v)) return;
+    const n = t(v);
+    if (n !== v) node.nodeValue = n;
+    return;
+  }
+  if (node.nodeType !== 1 || skipEl(node)) return;
+  for (const a of ['placeholder', 'title', 'aria-label']) {
+    if (node.hasAttribute?.(a)) { const v = node.getAttribute(a), n = t(v); if (n !== v) node.setAttribute(a, n); }
+  }
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let cur = walker.nextNode();
+  while (cur) {
+    if (cur.nodeType === 1) {
+      if (skipEl(cur)) { cur = nextOutside(walker, cur); continue; }
+      for (const a of ['placeholder', 'title', 'aria-label']) {
+        if (cur.hasAttribute(a)) { const v = cur.getAttribute(a), n = t(v); if (n !== v) cur.setAttribute(a, n); }
+      }
+    } else translateNode(cur);
+    cur = walker.nextNode();
+  }
+}
+function nextOutside(walker, el) {
+  // skip the subtree of el
+  let n = el;
+  while (n && !n.nextSibling) { n = n.parentNode; if (!n || n === walker.root) return null; }
+  if (!n) return null;
+  walker.currentNode = n.nextSibling;
+  return walker.currentNode;
+}
+
+/** Starts translating everything shown on the page (German mode only). */
+export function startI18n() {
+  document.documentElement.lang = lang();
+  if (!isGerman()) return;
+  translateNode(document.body);
+  new MutationObserver((list) => {
+    for (const m of list) {
+      if (m.type === 'characterData') translateNode(m.target);
+      else if (m.type === 'attributes') translateNode(m.target);
+      else m.addedNodes.forEach(translateNode);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+}

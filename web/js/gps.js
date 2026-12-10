@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // GPS tracking. In the Android app we use the background-geolocation plugin, which runs a
 // foreground service so tracking continues with the screen off. In a browser we fall back to
 // navigator.geolocation + a screen wake lock (keep the screen on while recording).
@@ -48,7 +49,7 @@ export class Recorder {
       // Android 13+: the "recording" notification of the GPS service needs notification permission
       try { await window.Capacitor.registerPlugin('LocalNotifications').requestPermissions(); } catch { /* optional */ }
       this.watchId = await plugin.addWatcher({
-        backgroundTitle: 'Recording activity', backgroundMessage: 'Tracking your route', requestPermissions: true, stale: false, distanceFilter: 2,
+        backgroundTitle: t('Recording activity'), backgroundMessage: t('Tracking your route'), requestPermissions: true, stale: false, distanceFilter: 2,
       }, (loc, err) => {
         if (err) { this.onUpdate?.({ error: err.code === 'NOT_AUTHORIZED' ? 'Location permission denied. Allow "all the time" in Android settings.' : err.message }); return; }
         this.onFix(loc.latitude, loc.longitude, loc.altitude, loc.accuracy, loc.time || Date.now());

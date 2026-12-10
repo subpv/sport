@@ -1,9 +1,10 @@
+import { loc, isGerman } from '../i18n.js';
 import { get, tz } from '../api.js';
 import { state, refreshMe } from '../state.js';
 import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, durationWords } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
 
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /** Streak hero: flame with the day streak, last 7 days, week streak. */
 export function streakCard(s, week = null) {
@@ -13,7 +14,7 @@ export function streakCard(s, week = null) {
     <div class="flame ${s.day.current ? '' : 'cold'}" title="Day streak">${icon('flame')}<b>${s.day.current}</b></div>
     <div class="grow">
       <div class="top"><b>${s.day.current ? `${s.day.current} day streak` : 'No streak yet'}</b>
-        <span class="pill" title="Weeks in a row with an activity">${icon('calendar')} ${s.week.current} wk</span></div>
+        <span class="pill" title="Weeks in a row with an activity">${icon('calendar')} ${s.week.current} ${isGerman() ? 'Wo' : 'wk'}</span></div>
       <div class="dots">${s.last7.map((on, i) => `<span class="${on ? 'on' : ''} ${i === 6 ? 'today' : ''}">${on ? icon('check') : labels[i]}</span>`).join('')}</div>
       ${week ? `<div class="week-row">${stat('route', km(week.distance_m, 1), 'km', 'This week')}${stat('clock', durationWords(week.moving_s), '', 'This week')}${stat('activity', week.count, week.count === 1 ? 'workout' : 'workouts', 'This week')}</div>` : ''}
     </div></div>`;
@@ -46,7 +47,7 @@ export async function render(view) {
   const me = state.me;
   view.innerHTML = `
     <div class="topbar"><div class="brandline">${logo(34)}Sport</div>
-      <div class="greet"><b>${greeting()}, ${esc(me.display_name.split(' ')[0])}</b><small>${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
+      <div class="greet"><b>${greeting()}, ${esc(me.display_name.split(' ')[0])}</b><small>${new Date().toLocaleDateString(loc(), { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
       <a href="#/settings">${avatar(me, 38)}</a></div>
     <div class="home-grid"><aside class="home-side">
       <div id="streak">${streakCard(state.streaks)}</div>

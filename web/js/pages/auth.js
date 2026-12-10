@@ -1,6 +1,7 @@
 import { api, get, post, setToken, setServerUrl, serverUrl, isNative } from '../api.js';
 import { state } from '../state.js';
 import { $, esc, icon, logo } from '../ui.js';
+import { lang, setLang, isGerman } from '../i18n.js';
 
 export async function render(view, { mode }) {
   if (mode === 'server') return serverSetup(view);
@@ -26,11 +27,13 @@ export async function render(view, { mode }) {
     </form>
     <p style="text-align:center">${info.firstUser ? '' : register ? `<a href="#/login" class="muted">I already have an account</a>` : `<a href="#/register" class="muted">Create an account</a>`}</p>
     ${isNative() ? `<p style="text-align:center" class="small"><a href="#/server" class="muted">${icon('server')} ${esc(serverUrl())}</a></p>` : ''}
+    <p style="text-align:center" class="small" data-noi18n><button type="button" class="btn ghost sm" id="langSw">${icon('languages')} ${isGerman() ? 'English' : 'Deutsch'}</button></p>
   </div>`;
+  $('#langSw').onclick = () => { setLang(isGerman() ? 'en' : 'de'); location.reload(); };
 
   $('#f').onsubmit = async (e) => {
     e.preventDefault();
-    const body = Object.fromEntries(new FormData(e.target));
+    const body = { ...Object.fromEntries(new FormData(e.target)), lang: lang() };
     $('#err').textContent = '';
     try {
       const { token } = await post(register ? '/register' : '/login', body);

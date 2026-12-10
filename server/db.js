@@ -233,6 +233,7 @@ if (!hasColumn('activities', 'source')) db.exec('ALTER TABLE activities ADD COLU
 if (!hasColumn('users', 'avatar_v')) db.exec('ALTER TABLE users ADD COLUMN avatar_v INTEGER'); // photo version, NULL = colour only
 // Metric only: drop the old mile best effort from activities saved by earlier versions.
 db.exec(`UPDATE activities SET bests = json_remove(bests, '$."1609"') WHERE bests LIKE '%"1609"%'`);
+if (!hasColumn('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT'); // en | de, for the coach's replies
 if (!hasColumn('garmin_links', 'auto')) db.exec('ALTER TABLE garmin_links ADD COLUMN auto INTEGER NOT NULL DEFAULT 1');
 
 /** Run fn inside a transaction. */

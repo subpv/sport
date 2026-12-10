@@ -1,3 +1,4 @@
+import { loc, t } from './i18n.js';
 // Small UI helpers: icons, escaping, formatting, toasts and modals.
 import ICONS from './icon-data.js';
 import { serverUrl, token } from './api.js';
@@ -66,15 +67,15 @@ export const distLabel = (d) => ({ 400: '400 m', 1000: '1K', 5000: '5K', 10000: 
 export function when(iso) {
   const d = new Date(iso);
   const now = new Date();
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
   const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
-  if (days === 0) return `Today ${time}`;
-  if (days === 1) return `Yesterday ${time}`;
-  if (days < 7) return `${d.toLocaleDateString([], { weekday: 'long' })} ${time}`;
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined });
+  if (days === 0) return `${t('Today')} ${time}`;
+  if (days === 1) return `${t('Yesterday')} ${time}`;
+  if (days < 7) return `${d.toLocaleDateString(loc(), { weekday: 'long' })} ${time}`;
+  return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined });
 }
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-export const niceDate = (s) => new Date(s + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+export const niceDate = (s) => new Date(s + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' });
 /** SQLite "YYYY-MM-DD HH:MM:SS" (UTC) -> Date */
 export const sqlDate = (s) => new Date(String(s).replace(' ', 'T') + (String(s).endsWith('Z') ? '' : 'Z'));
 

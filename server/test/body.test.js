@@ -28,3 +28,12 @@ test('coach sees latest values and the trend', () => {
   assert.match(t, /Skeletal muscle mass \+1\.2/);
   assert.match(t, /Body fat -1\.5/);
 });
+
+test('German users get coach answers in German', async () => {
+  const { db } = await import('../db.js');
+  const { buildCoachContext } = await import('../coach/context.js');
+  const id = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash, lang) VALUES ('de1', 'Lena', 'x', 'de')`).run().lastInsertRowid);
+  assert.match(buildCoachContext(id), /LANGUAGE: .*German/);
+  db.prepare(`UPDATE users SET lang = 'en' WHERE id = ?`).run(id);
+  assert.doesNotMatch(buildCoachContext(id), /LANGUAGE:/);
+});

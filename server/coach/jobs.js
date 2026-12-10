@@ -158,7 +158,7 @@ const HANDLERS = {
     ].filter(Boolean).join('\n');
     const planned = ps ? `${ps.title}: ${JSON.stringify(json(ps.details, {}))}` : null;
     const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned))).trim();
-    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**About "${a.title}"**\n\n${reply}`);
+    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${db.prepare('SELECT lang FROM users WHERE id = ?').get(userId)?.lang === 'de' ? `Zu „${a.title}“` : `About "${a.title}"`}**\n\n${reply}`);
     return { reply };
   },
 };

@@ -1,3 +1,4 @@
+import { loc, t } from '../i18n.js';
 // Body composition: gym body scans (InBody, Tanita, Boditrax...) read by the coach from a photo or PDF,
 // or typed in. Trends over time, and the coach uses them for plans. Private to you.
 import { get, post, patch, del, api, waitForJob, tz, serverUrl, token } from '../api.js';
@@ -21,7 +22,7 @@ const METRICS = [
 const SEGMENTS = [['right_arm', 'Right arm'], ['left_arm', 'Left arm'], ['trunk', 'Trunk'], ['right_leg', 'Right leg'], ['left_leg', 'Left leg']];
 const M = Object.fromEntries(METRICS.map((m) => [m[0], m]));
 const fmt = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
-const dateLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+const dateLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
 const fileUrl = (s) => `${serverUrl()}/api/body/${s.id}/file?token=${encodeURIComponent(token())}`;
 
 let chartKey = 'weight_kg';
@@ -66,7 +67,7 @@ export async function render(view) {
     ${keys.length ? `<div class="card"><div class="chips" id="chartKeys">${keys.map((k) => `<button class="chip ${k === chartKey ? 'on' : ''}" data-k="${k}">${M[k][1]}</button>`).join('')}</div><div id="bchart"></div></div>` : ''}
     ${ok.length || failed.length ? `<h2>History</h2>${[...scans].reverse().filter((s) => s.status !== 'reading').map((s) => `<button class="card list-row" data-edit="${s.id}" style="width:100%;text-align:left">
       <span class="badge" style="--c:#8065ab;width:40px;height:40px">${icon(s.has_file ? 'file-up' : 'pencil')}</span>
-      <div class="grow"><b>${dateLabel(s.measured_at)}</b><div class="small muted">${['weight_kg', 'muscle_kg', 'fat_pct'].filter((k) => s.data[k] != null).map((k) => `${M[k][1]} ${fmt(s.data[k])}${M[k][2] === '%' ? '%' : ' ' + M[k][2]}`).join(' · ') || esc(s.error || 'No values')}</div></div>
+      <div class="grow"><b>${dateLabel(s.measured_at)}</b><div class="small muted">${['weight_kg', 'muscle_kg', 'fat_pct'].filter((k) => s.data[k] != null).map((k) => `${t(M[k][1])} ${fmt(s.data[k])}${M[k][2] === '%' ? '%' : ' ' + M[k][2]}`).join(' · ') || esc(s.error || 'No values')}</div></div>
       <span class="chev">${icon('chevron-right')}</span></button>`).join('')}` : ''}`;
 
   if (keys.length) drawChart(ok);

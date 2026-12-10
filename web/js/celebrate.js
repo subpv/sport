@@ -2,6 +2,7 @@
 // with haptics timed to each beat. Returns a Promise that resolves when the user taps Continue.
 import { esc, icon, duration, distLabel, SPORTS, onBack } from './ui.js';
 import { cardStats } from './share.js';
+import { isGerman } from './i18n.js';
 
 const native = () => window.Capacitor?.isNativePlatform?.() && window.Capacitor.registerPlugin?.('Haptics');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -113,7 +114,7 @@ export async function celebrateSave(a, res = {}) {
       <div class="cele-stats">${stats.map(([label, value, unit]) => `<div><b data-v="${esc(value)}">${/\d/.test(value) ? '0' : esc(value)}</b>${unit ? `<small>${esc(unit)}</small>` : ''}<span>${esc(label)}</span></div>`).join('')}</div>
       ${c.streak ? `<div class="cele-pill streak">${icon('flame')}<span>${streakLine(c.streak)}</span></div>` : ''}
       <div class="cele-extra">
-        ${prs.map((p) => `<div class="cele-card pr">${icon('zap')}<div><small>New personal record</small><b>${distLabel(p.distance_m)} in ${duration(p.time_s)}</b><span>${duration(p.previous_s - p.time_s)} faster than before</span></div></div>`).join('')}
+        ${prs.map((p) => `<div class="cele-card pr">${icon('zap')}<div><small>New personal record</small><b>${distLabel(p.distance_m)} in ${duration(p.time_s)}</b><span>${isGerman() ? `${duration(p.previous_s - p.time_s)} schneller als vorher` : `${duration(p.previous_s - p.time_s)} faster than before`}</span></div></div>`).join('')}
         ${trophies.map((t) => `<div class="cele-card trophy"><span class="medal ${esc(t.tier)}">${esc(t.icon)}</span><div><small>Trophy unlocked</small><b>${esc(t.name)}</b>${t.description ? `<span>${esc(t.description)}</span>` : ''}</div></div>`).join('')}
       </div>
     </div>

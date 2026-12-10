@@ -1,3 +1,4 @@
+import { loc, t } from './i18n.js';
 // Talks to the server. In the browser / desktop app the UI is served by the server itself,
 // so the API is on the same origin. In the Android app the UI is bundled, so the user
 // enters the server address once (stored in localStorage).
@@ -60,7 +61,7 @@ export async function waitForJob(jobId, onTick) {
     if (j.status === 'done') return j.result;
     if (j.status === 'error') {
       if (j.limits?.limited) {
-        const t = j.limits.limited_until ? new Date(j.limits.limited_until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'later';
+        const t = j.limits.limited_until ? new Date(j.limits.limited_until).toLocaleString(loc(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'later';
         throw new ApiError(`Coach is out of Claude tokens. Back ${t}.`, 429);
       }
       throw new ApiError(j.error || 'Coach failed', 500);

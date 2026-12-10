@@ -1,3 +1,4 @@
+import { loc, isGerman } from '../i18n.js';
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal } from '../ui.js';
 import { sessionCard } from './home.js';
@@ -58,7 +59,7 @@ async function planTab(pane, show) {
 
   pane.innerHTML = `
     <div class="card">
-      <div class="row nowrap"><div class="grow"><b style="font-size:1.1rem">${esc(plan.name)}</b><div class="small muted">${icon('calendar')} ${plan.weeks} wk · ${niceDate(plan.start_date)}</div></div>
+      <div class="row nowrap"><div class="grow"><b style="font-size:1.1rem">${esc(plan.name)}</b><div class="small muted">${icon('calendar')} ${plan.weeks} ${isGerman() ? 'Wo' : 'wk'} · ${niceDate(plan.start_date)}</div></div>
         <button class="icon-btn" id="info" title="About this plan">${icon('info')}</button><button class="icon-btn" id="new" title="New plan">${icon('refresh-cw')}</button><button class="icon-btn" id="endPlan" title="Stop plan">${icon('trash-2')}</button></div>
       <div class="row between small" style="margin-top:12px"><span>${icon('circle-check', 'green')} ${done}/${plan.sessions.length}</span><span class="muted ellipsis" id="focus" style="max-width:60%"></span></div>
       <div class="progress" style="margin-top:6px"><div style="width:${plan.sessions.length ? (done / plan.sessions.length) * 100 : 0}%;background:var(--teal)"></div></div>
@@ -79,7 +80,7 @@ async function planTab(pane, show) {
     $('#next').disabled = addDays(week, 7) > planEnd;
     $('#strip').innerHTML = Array.from({ length: 7 }, (_, i) => {
       const d = addDays(week, i), list = byDate[d] || [], dt = new Date(d + 'T12:00:00');
-      return `<div class="wday ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-d="${d}">${dt.toLocaleDateString([], { weekday: 'narrow' })}<b>${dt.getDate()}</b>
+      return `<div class="wday ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-d="${d}">${dt.toLocaleDateString(loc(), { weekday: 'narrow' })}<b>${dt.getDate()}</b>
         ${list.length ? list.slice(0, 2).map((s) => sportBadge(s.sport, 26)).join('') : `<span class="rest">${icon('bed')}</span>`}
         ${list.length ? `<span class="st ${status(list[0])}"></span>` : ''}</div>`;
     }).join('');
@@ -190,7 +191,7 @@ const msgHtml = (m) => m.role === 'coach'
 async function profileTab(pane, show) {
   const [p, gyms] = await Promise.all([get('/coach/profile'), get('/gyms')]);
   const v = p || { sports: ['run'], level: 'beginner', days_per_week: 3, session_min: 45, preferred_days: [] };
-  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const days = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const LEVELS = ['beginner', 'intermediate', 'advanced'];
   pane.innerHTML = `
     ${p ? '' : `<div class="card row nowrap">${logo(44)}<div><b>Hi, I'm your coach!</b><div class="small muted">Tell me about you. I use it for every plan and workout.</div></div></div>`}

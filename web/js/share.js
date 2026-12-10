@@ -1,3 +1,4 @@
+import { loc, t, tTitle } from './i18n.js';
 // Share an activity like Strava: a picture with the map, the route and the key numbers
 // (or the flyover video) to WhatsApp, Element, Signal, Instagram ...
 //  - Android app: native share sheet (Share plugin, file sent in chunks)
@@ -57,15 +58,15 @@ async function logoImg() {
 
 /** The numbers that matter for this sport: [[label, value, unit], ...] (max 3). */
 export function cardStats(a) {
-  const t = a.moving_s || a.elapsed_s || 0, d = a.distance_m || 0;
+  const tm = a.moving_s || a.elapsed_s || 0, d = a.distance_m || 0;
   if (a.sport === 'gym') {
     const ex = a.gym?.exercises || [];
     const sets = ex.reduce((n, e) => n + (e.sets || []).filter((s) => s.done !== false).length, 0);
-    return [['Time', duration(t), ''], ['Exercises', String(ex.length || '–'), ''], a.volume_kg ? ['Volume', Math.round(a.volume_kg).toLocaleString(), 'kg'] : ['Sets', String(sets || '–'), '']];
+    return [[t('Time'), duration(tm), ''], [t('Exercises'), String(ex.length || '–'), ''], a.volume_kg ? [t('Volume'), Math.round(a.volume_kg).toLocaleString(loc()), 'kg'] : [t('Sets'), String(sets || '–'), '']];
   }
-  if (!d) return [['Time', duration(t), '']];
-  const [pv, pu] = splitUnit(paceLabel(a.sport, d, t));
-  return [['Distance', km(d), 'km'], ['Time', duration(t), ''], [a.sport === 'ride' ? 'Speed' : 'Pace', pv, pu]];
+  if (!d) return [[t('Time'), duration(tm), '']];
+  const [pv, pu] = splitUnit(paceLabel(a.sport, d, tm));
+  return [[t('Distance'), km(d), 'km'], [t('Time'), duration(tm), ''], [t(a.sport === 'ride' ? 'Speed' : 'Pace'), pv, pu]];
 }
 const splitUnit = (s) => { const m = String(s).match(/^(\S+)\s*(.*)$/); return m ? [m[1], m[2]] : [String(s), '']; };
 
@@ -110,10 +111,10 @@ export async function shareCard(a) {
   const ic = await iconImg(sp.icon, sp.color, 30);
   if (ic) g.drawImage(ic, 39, y + 11, 30, 30);
   g.fillStyle = '#eef1f5'; g.font = `800 26px ${FONT}`; g.textBaseline = 'alphabetic';
-  g.fillText(fit(g, a.title || sp.label, W - 120), 94, y + 24);
+  g.fillText(fit(g, tTitle(a.title) || t(sp.label), W - 120), 94, y + 24);
   const when = new Date(a.start_time || Date.now());
   g.fillStyle = '#8b94a5'; g.font = `500 15px ${FONT}`;
-  g.fillText(fit(g, [a.user?.display_name, when.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · '), W - 120), 94, y + 47);
+  g.fillText(fit(g, [a.user?.display_name, when.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · '), W - 120), 94, y + 47);
 
   // stats
   y += 84;
@@ -131,7 +132,7 @@ export async function shareCard(a) {
     const up = await iconImg('trending-up', '#8b94a5', 16);
     if (up) g.drawImage(up, 28, y + 70, 16, 16);
     g.fillStyle = '#8b94a5'; g.font = `600 14px ${FONT}`;
-    g.fillText(`${Math.round(a.elev_gain_m)} m climb`, 50, y + 83);
+    g.fillText(`${Math.round(a.elev_gain_m)} ${t('m climb')}`, 50, y + 83);
   }
 
   // footer: logo + name
@@ -142,7 +143,7 @@ export async function shareCard(a) {
   g.fillText('Sport', 70, H - 28);
   g.fillStyle = sp.color; g.beginPath(); g.arc(W - 36, H - 35, 5, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#8b94a5'; g.font = `600 13px ${FONT}`; g.textAlign = 'right';
-  g.fillText(sp.label, W - 48, H - 30); g.textAlign = 'left';
+  g.fillText(t(sp.label), W - 48, H - 30); g.textAlign = 'left';
 
   return new Promise((ok) => c.toBlob(ok, 'image/png'));
 }

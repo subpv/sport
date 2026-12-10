@@ -19,7 +19,7 @@ r.get('/info', (req, res) => {
 const tooMany = (res, min) => res.status(429).json({ error: `Too many attempts. Try again in ${min} min.` });
 
 r.post('/register', (req, res) => {
-  const { username, password, display_name, invite } = req.body || {};
+  const { username, password, display_name, invite, lang } = req.body || {};
   const keys = [[`reg:${clientIp(req)}`, 10]];
   const wait = blockedFor(keys);
   if (wait) return tooMany(res, wait);
@@ -28,8 +28,8 @@ r.post('/register', (req, res) => {
   if (!/^[a-zA-Z0-9_.-]{2,32}$/.test(username || '')) return res.status(400).json({ error: 'Username: 2-32 letters, numbers, _ . -' });
   if (!password || password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Username taken' });
-  const info = db.prepare('INSERT INTO users (username, display_name, password_hash, is_admin, avatar_color) VALUES (?, ?, ?, ?, ?)')
-    .run(username, (display_name || username).slice(0, 60), hashPassword(password), users === 0 ? 1 : 0, COLORS[users % COLORS.length]);
+  const info = db.prepare('INSERT INTO users (username, display_name, password_hash, is_admin, avatar_color, lang) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(username, (display_name || username).slice(0, 60), hashPassword(password), users === 0 ? 1 : 0, COLORS[users % COLORS.length], lang === 'de' ? 'de' : 'en');
   const token = createToken(Number(info.lastInsertRowid), req.get('user-agent'));
   res.json({ token });
 });
@@ -59,7 +59,8 @@ r.get('/me', (req, res) => {
 });
 
 r.patch('/me', (req, res) => {
-  const { display_name, password, avatar_color } = req.body || {};
+  const { display_name, password, avatar_color, lang } = req.body || {};
+  if (lang && ['en', 'de'].includes(lang)) db.prepare('UPDATE users SET lang = ? WHERE id = ?').run(lang, req.user.id);
   if (display_name) db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(String(display_name).slice(0, 60), req.user.id);
   if (avatar_color && /^#[0-9a-f]{6}$/i.test(avatar_color)) db.prepare('UPDATE users SET avatar_color = ? WHERE id = ?').run(avatar_color, req.user.id);
   if (password) {

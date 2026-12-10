@@ -78,7 +78,7 @@ function planText(userId, today) {
 
 /** Everything the coach needs to know, as compact text. */
 export function buildCoachContext(userId, tzOffsetMin = 0) {
-  const user = db.prepare('SELECT display_name FROM users WHERE id = ?').get(userId);
+  const user = db.prepare('SELECT display_name, lang FROM users WHERE id = ?').get(userId);
   const p = getProfile(userId);
   const today = todayLocal(tzOffsetMin);
   const streaks = computeStreaks(userId, tzOffsetMin);
@@ -96,7 +96,10 @@ export function buildCoachContext(userId, tzOffsetMin = 0) {
       ].filter(Boolean).join('\n')
     : `Name: ${user.display_name}\n(No coach profile filled in yet.)`;
 
-  return `TODAY: ${today} (${weekday(today)})
+  const language = user.lang === 'de'
+    ? '\nLANGUAGE: The athlete uses the app in German. Write every text for them (replies, plan names, titles, descriptions, notes, exercise names) in natural German, du-form. JSON keys and enum values stay in English.\n'
+    : '';
+  return `${language}TODAY: ${today} (${weekday(today)})
 
 ATHLETE PROFILE
 ${profile}

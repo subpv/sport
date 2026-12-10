@@ -28,7 +28,7 @@ export async function render(view) {
 
   const steps = [
     () => `<div class="ob-hero">${logo(110)}<h1>Hi ${esc(me.display_name.split(' ')[0])}!</h1>
-        <p>Let's set you up so your coach can plan around <b>you</b>. Takes about a minute.</p>
+        <p>Let's set you up so your coach can plan around you. Takes about a minute.</p>
         <label class="ob-avatar" title="Add a profile picture"><span id="obAv">${avatar(me, 84)}</span><span class="cam">${icon('camera')}</span><input type="file" id="obFile" accept="image/*" hidden></label>
         <span class="small muted">Add a photo (optional)</span></div>`,
     () => `<h2>What do you do?</h2><p class="muted">Pick everything you want to train.</p>

@@ -5,6 +5,7 @@ import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, dura
 import { sessionCard } from './home.js';
 import { gymLogger } from './gymlog.js';
 import { celebrateSave } from '../celebrate.js';
+import { t, isGerman } from '../i18n.js';
 
 let stopActive = null; // cleanup of the GPS recorder currently on screen
 
@@ -116,10 +117,14 @@ function manualEntry() {
 // ---- voice coach: speaks every kilometre ------------------------------------------
 function speak(text) {
   const tts = window.Capacitor?.isNativePlatform?.() && window.Capacitor.registerPlugin?.('TextToSpeech');
-  if (tts) { tts.speak({ text, lang: 'en-US', rate: 1.0 }).catch(() => {}); return; }
-  if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; speechSynthesis.speak(u); }
+  const l = isGerman() ? 'de-DE' : 'en-US';
+  if (tts) { tts.speak({ text, lang: l, rate: 1.0 }).catch(() => {}); return; }
+  if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(text); u.lang = l; speechSynthesis.speak(u); }
 }
-const spokenTime = (s) => { s = Math.round(s); const m = Math.floor(s / 60), x = s % 60; return `${m} minute${m === 1 ? '' : 's'}${x ? ` ${x}` : ''}`; };
+const spokenTime = (s) => {
+  s = Math.round(s); const m = Math.floor(s / 60), x = s % 60;
+  return isGerman() ? `${m} ${m === 1 ? 'Minute' : 'Minuten'}${x ? ` ${x}` : ''}` : `${m} minute${m === 1 ? '' : 's'}${x ? ` ${x}` : ''}`;
+};
 
 // ---------------------------------------------------------------------------
 function gpsRecorder(view, sport, session = null) {
@@ -159,7 +164,7 @@ function gpsRecorder(view, sport, session = null) {
     localStorage.setItem('voice', voice ? 'on' : 'off');
     $('#voice').classList.toggle('on', voice);
     $('#voice').innerHTML = icon(voice ? 'volume-2' : 'volume-x');
-    if (voice) speak('Voice updates on');
+    if (voice) speak(t('Voice updates on'));
   };
 
   function buttons() {
@@ -167,7 +172,7 @@ function gpsRecorder(view, sport, session = null) {
     if (!rec.startedAt) b.innerHTML = `<a class="round back" href="#/record" title="Back">${icon('arrow-left')}</a><button class="round start" id="go" title="Start">${icon('play')}</button><span style="width:60px"></span>`;
     else if (rec.paused) b.innerHTML = `<button class="round resume" id="resume" title="Resume">${icon('play')}</button><button class="round stop" id="finish" title="Finish">${icon('square')}</button>`;
     else b.innerHTML = `<button class="round pause" id="pause" title="Pause">${icon('pause')}</button>`;
-    $('#go')?.addEventListener('click', () => { rec.start(); buttons(); if (voice) speak('Go!'); });
+    $('#go')?.addEventListener('click', () => { rec.start(); buttons(); if (voice) speak(t('Go!')); });
     $('#pause')?.addEventListener('click', () => { rec.pause(); buttons(); });
     $('#resume')?.addEventListener('click', () => { rec.resume(); buttons(); });
     $('#finish')?.addEventListener('click', finish);
@@ -190,9 +195,13 @@ function gpsRecorder(view, sport, session = null) {
     if (u.point && k > lastKm) {
       const split = rec.moving - lastKmTime;
       lastKm = k; lastKmTime = rec.moving;
-      if (voice) speak(sport === 'ride'
-        ? `${k} kilometres. Time ${spokenTime(rec.moving)}. Average ${(rec.distance / rec.moving * 3.6).toFixed(1)} kilometres per hour.`
-        : `${k} kilometre${k > 1 ? 's' : ''}. Time ${spokenTime(rec.moving)}. Last kilometre ${spokenTime(split)}.`);
+      if (voice) speak(isGerman()
+        ? (sport === 'ride'
+          ? `${k} Kilometer. Zeit ${spokenTime(rec.moving)}. Durchschnitt ${(rec.distance / rec.moving * 3.6).toFixed(1).replace('.', ',')} Kilometer pro Stunde.`
+          : `${k} Kilometer. Zeit ${spokenTime(rec.moving)}. Letzter Kilometer ${spokenTime(split)}.`)
+        : sport === 'ride'
+          ? `${k} kilometres. Time ${spokenTime(rec.moving)}. Average ${(rec.distance / rec.moving * 3.6).toFixed(1)} kilometres per hour.`
+          : `${k} kilometre${k > 1 ? 's' : ''}. Time ${spokenTime(rec.moving)}. Last kilometre ${spokenTime(split)}.`);
     }
   }
 
@@ -213,7 +222,7 @@ function gpsRecorder(view, sport, session = null) {
   async function finish() {
     await rec.stop();
     clearInterval(tick);
-    if (voice) speak(`Done. ${km(rec.distance)} kilometres in ${spokenTime(rec.moving)}.`);
+    if (voice) speak(isGerman() ? `Fertig. ${km(rec.distance).replace('.', ',')} Kilometer in ${spokenTime(rec.moving)}.` : `Done. ${km(rec.distance)} kilometres in ${spokenTime(rec.moving)}.`);
     saveScreen(view, {
       sport, start_time: new Date(rec.startedAt).toISOString(), elapsed_s: Math.round(rec.elapsed), moving_s: Math.round(rec.moving),
       track: rec.track, plan_session_id: rec.planSessionId, title: session?.title,

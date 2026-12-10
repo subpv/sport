@@ -1,3 +1,4 @@
+import { loc, t } from './i18n.js';
 // Claude subscription limits (5-hour window + weekly), shared by everyone on the server.
 // The server attaches them to every coach answer; widgets here update live.
 import { get } from './api.js';
@@ -23,10 +24,10 @@ export async function loadLimits(refresh = false) {
 export function resetLabel(isoTime) {
   if (!isoTime) return '';
   const d = new Date(isoTime), now = new Date();
-  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const hm = d.toLocaleTimeString(loc(), { hour: '2-digit', minute: '2-digit' });
   if (d.toDateString() === now.toDateString()) return hm;
-  if (d - now < 6 * 86400e3) return `${d.toLocaleDateString([], { weekday: 'short' })} ${hm}`;
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+  if (d - now < 6 * 86400e3) return `${d.toLocaleDateString(loc(), { weekday: 'short' })} ${hm}`;
+  return d.toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
 }
 
 /** "claude-<family>-5-5" -> "<Family> 5.5"; an alias like "opus" -> "Opus". */

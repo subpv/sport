@@ -1,7 +1,8 @@
 import { get, put, patch, post, del, setToken, serverUrl, token, isNative, outbox } from '../api.js';
 import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
-import { $, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
+import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
+import { LANGS, lang, setLang } from '../i18n.js';
 
 const COLORS = ['#4caf98', '#4f9dff', '#f76707', '#8065ab', '#f2a541', '#e9879a', '#22b8cf', '#a3e635'];
 
@@ -19,6 +20,8 @@ export async function render(view) {
       <div id="colorBox" ${me.avatar_v ? 'hidden' : ''}><label>${icon('smile')} Colour</label><div class="chips" id="colors">${COLORS.map((c) => `<span class="chip ${me.avatar_color === c ? 'on' : ''}" data-c="${c}" style="background:${c};width:36px;height:36px;padding:0;border-width:3px"></span>`).join('')}</div></div>
       <label>${icon('lock')} New password</label><input name="password" type="password" autocomplete="new-password" placeholder="Leave empty to keep" minlength="6">
       <button class="btn primary block" style="margin-top:14px">${icon('check')} Save</button></form>
+    <div class="card"><label style="margin-top:0">${icon('languages')} Language</label>
+      <div class="chips" id="langs" data-noi18n>${LANGS.map(([k, l]) => `<span class="chip ${lang() === k ? 'on' : ''}" data-l="${k}">${l}</span>`).join('')}</div></div>
     <div class="card" id="garmin"></div>
     <div class="card" id="strava"></div>
     <div class="card">
@@ -59,6 +62,12 @@ export async function render(view) {
     if (!(await confirmBox('Remove your profile picture?', 'Remove'))) return;
     try { await del('/me/avatar'); me.avatar_v = null; showAvatar(); } catch (err) { toast(err.message, 'error'); }
   };
+  $$('#langs .chip').forEach((c) => (c.onclick = async () => {
+    if (c.dataset.l === lang()) return;
+    setLang(c.dataset.l);
+    await patch('/me', { lang: c.dataset.l }).catch(() => {}); // so the coach answers in it
+    location.reload();
+  }));
   garminCard($('#garmin'));
   linkCard($('#strava'), 'strava');
   if (isNative()) {

@@ -1,3 +1,4 @@
+import { loc } from '../i18n.js';
 import { get } from '../api.js';
 import { state } from '../state.js';
 import { esc, icon, modal, sqlDate } from '../ui.js';
@@ -24,6 +25,6 @@ export async function render(view, { params }) {
     modal(`<div style="text-align:center"><div class="medal ${t.tier}" style="width:96px;height:96px;font-size:3rem">${t.icon}</div>
       <h2>${esc(t.name)}</h2><p class="muted">${esc(t.desc)}</p>
       <p><span class="pill">${esc(t.tier)}</span></p>
-      ${t.unlocked_at ? `<p class="green">${icon('circle-check')} ${sqlDate(t.unlocked_at).toLocaleDateString()}</p>${t.activity_id ? `<a class="btn" href="#/activity/${t.activity_id}" data-close>${icon('eye')} Activity</a>` : ''}` : `<p class="muted">${icon('lock')} Locked</p>`}</div>`);
+      ${t.unlocked_at ? `<p class="green">${icon('circle-check')} ${sqlDate(t.unlocked_at).toLocaleDateString(loc())}</p>${t.activity_id ? `<a class="btn" href="#/activity/${t.activity_id}" data-close>${icon('eye')} Activity</a>` : ''}` : `<p class="muted">${icon('lock')} Locked</p>`}</div>`);
   };
 }
