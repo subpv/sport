@@ -1,0 +1,62 @@
+# Install on TrueNAS SCALE
+
+You need TrueNAS SCALE 24.10 (Electric Eel) or newer (the versions with Docker-based apps and *Install via YAML*).
+
+## 1. Create the Claude token (on your PC, once)
+
+The coach uses your normal Claude subscription (Pro or Max) through the Claude Code CLI.
+
+1. Install Claude Code on your PC: https://claude.com/claude-code
+2. Run:
+   ```bash
+   claude setup-token
+   ```
+3. Log in in the browser window that opens. The command prints a long token starting with `sk-ant-oat…`.
+   Copy it: this is your `CLAUDE_CODE_OAUTH_TOKEN`. Treat it like a password.
+
+## 2. Create a dataset for the data
+
+*Datasets → Add Dataset* under your apps pool, e.g. `tank/apps/sport`.
+Under *Edit Permissions*, make the user **apps** (uid 568) and group **apps** the owner.
+The database, photos, videos and the Claude config all live here, so include it in your snapshots and backups.
+
+## 3. Install via YAML
+
+1. *Apps → Discover Apps →* **⋮** (top right) *→ Install via YAML*.
+2. Name: `sport`.
+3. Paste [`deploy/truenas-compose.yaml`](../deploy/truenas-compose.yaml) and change:
+   * `TZ`: your time zone
+   * `INVITE_CODE`: any code; friends need it to sign up
+   * `CLAUDE_CODE_OAUTH_TOKEN`: the token from step 1
+   * the volume path `/mnt/tank/apps/sport` → your dataset
+4. Save. TrueNAS pulls `ghcr.io/subpv/sport:latest` and starts it.
+5. Open `http://<truenas-ip>:30080` and create your account. **The first account becomes the admin.**
+
+> If the pull fails with "unauthorized", open the package page on GitHub
+> (your profile → *Packages → sport → Package settings*) and set the visibility to **Public**.
+
+## 4. Use it outside your home (recommended: Tailscale)
+
+GPS runs are recorded on the phone and uploaded when you're back online, but to see the feed or ask the coach
+while you're away, the phone needs to reach the server:
+
+* Install the **Tailscale** app from the TrueNAS app catalog, and Tailscale on your phone and PC.
+* In the apps, use the server's Tailscale address, e.g. `http://truenas:30080` (MagicDNS) or `http://100.x.y.z:30080`.
+* Friends: share the TrueNAS machine with them from the Tailscale admin console.
+
+Don't expose port 30080 directly to the internet without HTTPS in front of it.
+
+## Updating
+
+New versions are built automatically when code is pushed to `main`. In TrueNAS: *Apps → sport → Update*
+(or edit the app and save, which pulls `latest` again).
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Coach says *"Claude is not logged in"* | Token missing or expired: run `claude setup-token` again and update `CLAUDE_CODE_OAUTH_TOKEN`. |
+| Coach is slow | A plan takes about 30–90 s. Requests are queued one at a time. Set `CLAUDE_MODEL: sonnet` for speed. |
+| Coach hits a limit | Coach calls share your Claude usage limits. Wait for the reset, or use the coach less often. |
+| Permission denied on `/data` | The dataset must be owned by `apps` (568), or change `user:` in the YAML to match the owner. |
+| Want to try without Claude | Set `COACH_MODE: mock`. |

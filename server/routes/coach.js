@@ -1,0 +1,103 @@
+import { Router } from 'express';
+import { db, json } from '../db.js';
+import { createJob, getJob } from '../coach/jobs.js';
+import { getProfile } from '../coach/context.js';
+import { todayLocal } from '../lib/streaks.js';
+
+const r = Router();
+const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
+
+r.get('/coach/profile', (req, res) => res.json(getProfile(req.user.id)));
+
+r.put('/coach/profile', (req, res) => {
+  const b = req.body || {};
+  const num = (v, lo, hi) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.min(hi, Math.max(lo, Number(v))));
+  const row = {
+    sports: JSON.stringify((Array.isArray(b.sports) ? b.sports : []).filter((s) => SPORTS.includes(s))),
+    goals: b.goals ? String(b.goals).slice(0, 2000) : null,
+    level: ['beginner', 'intermediate', 'advanced'].includes(b.level) ? b.level : 'beginner',
+    days_per_week: num(b.days_per_week, 1, 14) ?? 3,
+    session_min: num(b.session_min, 10, 300) ?? 45,
+    preferred_days: JSON.stringify((Array.isArray(b.preferred_days) ? b.preferred_days : []).map(Number).filter((d) => d >= 1 && d <= 7)),
+    age: num(b.age, 5, 110), sex: b.sex ? String(b.sex).slice(0, 20) : null,
+    weight_kg: num(b.weight_kg, 20, 400), height_cm: num(b.height_cm, 80, 260),
+    injuries: b.injuries ? String(b.injuries).slice(0, 1000) : null,
+    gym_id: num(b.gym_id, 1, 1e9),
+  };
+  const cols = Object.keys(row);
+  db.prepare(`INSERT INTO coach_profiles (user_id, ${cols.join(',')}) VALUES (?, ${cols.map(() => '?').join(',')})
+              ON CONFLICT(user_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_at = datetime('now')`)
+    .run(req.user.id, ...Object.values(row));
+  res.json(getProfile(req.user.id));
+});
+
+// ---- jobs -----------------------------------------------------------------
+r.post('/coach/plan', (req, res) => {
+  if (!getProfile(req.user.id)) return res.status(400).json({ error: 'Fill in your coach profile first' });
+  const { weeks, start_date, notes, tz } = req.body || {};
+  res.status(202).json({ job: createJob(req.user.id, 'plan', { weeks, start_date, notes: notes ? String(notes).slice(0, 1000) : '', tz: Number(tz) || 0 }) });
+});
+
+r.post('/coach/workout', (req, res) => {
+  const { focus, minutes, notes, tz } = req.body || {};
+  res.status(202).json({ job: createJob(req.user.id, 'workout', { focus: focus ? String(focus).slice(0, 200) : '', minutes: Number(minutes) || 45, notes: notes ? String(notes).slice(0, 500) : '', tz: Number(tz) || 0 }) });
+});
+
+r.post('/coach/chat', (req, res) => {
+  const message = String(req.body?.message || '').trim().slice(0, 2000);
+  if (!message) return res.status(400).json({ error: 'Empty message' });
+  db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'user', ?)`).run(req.user.id, message);
+  res.status(202).json({ job: createJob(req.user.id, 'chat', { message, tz: Number(req.body?.tz) || 0 }) });
+});
+
+r.get('/coach/jobs/:id', (req, res) => {
+  const j = getJob(req.params.id, req.user.id);
+  if (!j) return res.status(404).json({ error: 'Job not found' });
+  res.json(j);
+});
+
+r.get('/coach/messages', (req, res) => {
+  res.json(db.prepare('SELECT id, role, content, created_at FROM coach_messages WHERE user_id = ? ORDER BY id DESC LIMIT 100').all(req.user.id).reverse());
+});
+r.delete('/coach/messages', (req, res) => {
+  db.prepare('DELETE FROM coach_messages WHERE user_id = ?').run(req.user.id);
+  res.json({ ok: true });
+});
+
+// ---- plan & sessions ------------------------------------------------------
+const presentSession = (s) => ({ id: s.id, plan_id: s.plan_id, date: s.date, sport: s.sport, title: s.title, details: json(s.details, {}), activity_id: s.activity_id, skipped: !!s.skipped });
+
+r.get('/coach/plan', (req, res) => {
+  const plan = db.prepare('SELECT id, name, summary, start_date, weeks, raw, created_at FROM plans WHERE user_id = ? AND active = 1 ORDER BY id DESC LIMIT 1').get(req.user.id);
+  const sessions = plan ? db.prepare('SELECT * FROM plan_sessions WHERE plan_id = ? ORDER BY date, id').all(plan.id).map(presentSession) : [];
+  res.json(plan ? { id: plan.id, name: plan.name, summary: plan.summary, start_date: plan.start_date, weeks: plan.weeks, weekly_focus: json(plan.raw, {}).weekly_focus || [], created_at: plan.created_at, sessions } : null);
+});
+
+r.delete('/coach/plan', (req, res) => {
+  db.prepare('UPDATE plans SET active = 0 WHERE user_id = ? AND active = 1').run(req.user.id);
+  db.prepare('DELETE FROM plan_sessions WHERE user_id = ? AND activity_id IS NULL AND date >= ?').run(req.user.id, todayLocal(Number(req.query.tz) || 0));
+  res.json({ ok: true });
+});
+
+/** Sessions for today (planned + one-off workouts) and the next few days. */
+r.get('/coach/upcoming', (req, res) => {
+  const today = todayLocal(Number(req.query.tz) || 0);
+  const rows = db.prepare(`SELECT * FROM plan_sessions WHERE user_id = ? AND date BETWEEN ? AND date(?, '+6 days') ORDER BY date, id`).all(req.user.id, today, today);
+  res.json({ today, sessions: rows.map(presentSession) });
+});
+
+r.get('/coach/sessions/:id', (req, res) => {
+  const s = db.prepare('SELECT * FROM plan_sessions WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!s) return res.status(404).json({ error: 'Session not found' });
+  res.json(presentSession(s));
+});
+
+r.patch('/coach/sessions/:id', (req, res) => {
+  const s = db.prepare('SELECT * FROM plan_sessions WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!s) return res.status(404).json({ error: 'Session not found' });
+  if (req.body?.skipped != null) db.prepare('UPDATE plan_sessions SET skipped = ? WHERE id = ?').run(req.body.skipped ? 1 : 0, s.id);
+  if (req.body?.date && /^\d{4}-\d{2}-\d{2}$/.test(req.body.date)) db.prepare('UPDATE plan_sessions SET date = ? WHERE id = ?').run(req.body.date, s.id);
+  res.json(presentSession(db.prepare('SELECT * FROM plan_sessions WHERE id = ?').get(s.id)));
+});
+
+export default r;

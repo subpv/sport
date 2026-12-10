@@ -1,0 +1,29 @@
+{
+  "name": "sport-desktop",
+  "productName": "Sport",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop app for your self-hosted Sport server",
+  "author": "Sport",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "app.sport.training.desktop",
+    "productName": "Sport",
+    "files": ["main.js", "preload.js", "setup.html", "icon.png"],
+    "icon": "icon.png",
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
+    "linux": { "target": ["rpm", "AppImage"], "category": "Sports", "maintainer": "Sport" },
+    "rpm": { "fpm": ["--rpm-rpmbuild-define", "_build_id_links none"] }
+  }
+}

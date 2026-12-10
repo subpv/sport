@@ -1,0 +1,11 @@
+# Local / generic Docker host. For TrueNAS use deploy/truenas-compose.yaml.
+services:
+  sport:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      INVITE_CODE: ${INVITE_CODE:-}
+      COACH_MODE: ${COACH_MODE:-claude}
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    volumes:
+      - ./data:/data

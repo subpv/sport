@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sport: connect</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src *">
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #0e1013; color: #eef1f4; font: 15px system-ui, sans-serif; }
+  .box { width: 380px; background: #1b2026; border: 1px solid #2b323b; border-radius: 18px; padding: 26px; }
+  img { width: 64px; display: block; margin: 0 auto 10px; }
+  h1 { text-align: center; font-size: 1.4rem; margin: 0 0 6px; }
+  p { color: #9aa4af; text-align: center; margin: 0 0 16px; }
+  input { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 12px; border: 1px solid #2b323b; background: #161a1f; color: inherit; font: inherit; }
+  button { width: 100%; margin-top: 12px; padding: 11px; border: 0; border-radius: 999px; background: #ff5a1f; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  #err { color: #ff8a65; min-height: 1.2em; font-size: .9rem; margin-top: 8px; text-align: center; }
+</style></head>
+<body><form class="box" id="f">
+  <img src="icon.png" alt="">
+  <h1>Connect to your server</h1>
+  <p>For example <b>http://truenas.local:30080</b> or your Tailscale address.</p>
+  <input id="url" placeholder="http://192.168.1.10:30080" autofocus>
+  <button>Connect</button>
+  <div id="err"></div>
+</form>
+<script>
+  const url = document.getElementById('url'), err = document.getElementById('err');
+  window.desktop.getServer().then((u) => (url.value = u));
+  document.getElementById('f').onsubmit = async (e) => {
+    e.preventDefault();
+    let u = url.value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(u)) u = 'http://' + u;
+    err.textContent = 'Connecting…';
+    try {
+      const r = await fetch(u + '/api/health');
+      if (!(await r.json()).ok) throw new Error();
+      window.desktop.setServer(u);
+    } catch { err.textContent = 'No Sport server found at that address.'; }
+  };
+</script></body></html>

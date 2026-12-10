@@ -1,0 +1,194 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { config } from './config.js';
+
+mkdirSync(config.dataDir, { recursive: true });
+mkdirSync(join(config.dataDir, 'media'), { recursive: true });
+// HOME is where the Claude CLI keeps its settings; inside Docker it lives on the data volume.
+try { if (process.env.HOME) mkdirSync(process.env.HOME, { recursive: true }); } catch { /* read-only home is fine outside Docker */ }
+
+export const db = new DatabaseSync(join(config.dataDir, 'sport.db'));
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id            INTEGER PRIMARY KEY,
+  username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  display_name  TEXT NOT NULL,
+  password_hash TEXT NOT NULL,
+  is_admin      INTEGER NOT NULL DEFAULT 0,
+  avatar_color  TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS tokens (
+  token       TEXT PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  device      TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  last_used   TEXT
+);
+
+-- One row per recorded / imported / manual activity (runs, rides, gym sessions ...)
+CREATE TABLE IF NOT EXISTS activities (
+  id            INTEGER PRIMARY KEY,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sport         TEXT NOT NULL,
+  title         TEXT NOT NULL,
+  description   TEXT,
+  start_time    TEXT NOT NULL,              -- ISO 8601 UTC
+  tz_offset_min INTEGER NOT NULL DEFAULT 0, -- minutes east of UTC on the recording device
+  elapsed_s     INTEGER NOT NULL DEFAULT 0,
+  moving_s      INTEGER NOT NULL DEFAULT 0,
+  distance_m    REAL NOT NULL DEFAULT 0,
+  elev_gain_m   REAL NOT NULL DEFAULT 0,
+  track         TEXT,                       -- JSON [[lat, lon, ele, t_s, seg], ...]
+  gym           TEXT,                       -- JSON {exercises:[{name, equipment, sets:[{reps, weight_kg, done}] , effort}]}
+  bests         TEXT,                       -- JSON {"1000": seconds, ...}
+  volume_kg     REAL NOT NULL DEFAULT 0,
+  feeling       INTEGER,                    -- 1..5 how it felt
+  visibility    TEXT NOT NULL DEFAULT 'everyone', -- everyone | private
+  plan_session_id INTEGER,
+  client_uuid   TEXT UNIQUE,                -- for idempotent offline uploads
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_act_user_time ON activities(user_id, start_time DESC);
+CREATE INDEX IF NOT EXISTS idx_act_time ON activities(start_time DESC);
+
+CREATE TABLE IF NOT EXISTS media (
+  id          INTEGER PRIMARY KEY,
+  activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  filename    TEXT NOT NULL,
+  mime        TEXT NOT NULL,
+  kind        TEXT NOT NULL,                -- photo | video | flyover
+  size        INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS kudos (
+  activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (activity_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS comments (
+  id          INTEGER PRIMARY KEY,
+  activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text        TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS trophies (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  trophy_id   TEXT NOT NULL,
+  activity_id INTEGER,
+  unlocked_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, trophy_id)
+);
+
+-- Gyms are shared between everyone on the server, so friends at the same gym
+-- only have to type the equipment list once.
+CREATE TABLE IF NOT EXISTS gyms (
+  id          INTEGER PRIMARY KEY,
+  name        TEXT NOT NULL,
+  notes       TEXT,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS equipment (
+  id          INTEGER PRIMARY KEY,
+  gym_id      INTEGER NOT NULL REFERENCES gyms(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  category    TEXT NOT NULL,                -- barbell | dumbbell | machine | cable | kettlebell | bodyweight | cardio | other
+  min_kg      REAL,
+  max_kg      REAL,
+  step_kg     REAL,
+  count       INTEGER NOT NULL DEFAULT 1,
+  notes       TEXT
+);
+
+CREATE TABLE IF NOT EXISTS coach_profiles (
+  user_id        INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  sports         TEXT NOT NULL DEFAULT '["run"]', -- JSON array
+  goals          TEXT,
+  level          TEXT DEFAULT 'beginner',
+  days_per_week  INTEGER DEFAULT 3,
+  session_min    INTEGER DEFAULT 45,
+  preferred_days TEXT,                     -- JSON array of 1..7 (Mon..Sun)
+  age            INTEGER,
+  sex            TEXT,
+  weight_kg      REAL,
+  height_cm      REAL,
+  injuries       TEXT,
+  gym_id         INTEGER REFERENCES gyms(id) ON DELETE SET NULL,
+  updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS plans (
+  id          INTEGER PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  summary     TEXT,
+  start_date  TEXT NOT NULL,                -- YYYY-MM-DD (a Monday)
+  weeks       INTEGER NOT NULL,
+  raw         TEXT NOT NULL,                -- JSON returned by the coach
+  active      INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS plan_sessions (
+  id          INTEGER PRIMARY KEY,
+  plan_id     INTEGER REFERENCES plans(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  date        TEXT NOT NULL,                -- YYYY-MM-DD
+  sport       TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  details     TEXT NOT NULL,                -- JSON session from the coach
+  activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+  skipped     INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_ps_user_date ON plan_sessions(user_id, date);
+
+CREATE TABLE IF NOT EXISTS coach_messages (
+  id          INTEGER PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role        TEXT NOT NULL,                -- user | coach
+  content     TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS coach_jobs (
+  id          TEXT PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL,                -- plan | workout | chat | feedback
+  status      TEXT NOT NULL DEFAULT 'queued', -- queued | running | done | error
+  input       TEXT,
+  result      TEXT,
+  error       TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  finished_at TEXT
+);
+`);
+
+/** Run fn inside a transaction. */
+export function tx(fn) {
+  db.exec('BEGIN');
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    db.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+export const json = (s, fallback = null) => {
+  if (s == null) return fallback;
+  try { return JSON.parse(s); } catch { return fallback; }
+};

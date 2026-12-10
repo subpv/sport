@@ -1,0 +1,12 @@
+node_modules/
+web/vendor/
+data/
+dist/
+.env
+apps/desktop/node_modules/
+apps/desktop/dist/
+apps/android/node_modules/
+apps/android/android/app/build/
+apps/android/android/.gradle/
+apps/android/android/build/
+*.log

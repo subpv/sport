@@ -1,0 +1,13 @@
+{
+  "appId": "app.sport.training",
+  "appName": "Sport",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "useLegacyBridge": true
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sport</string>
+    <string name="title_activity_main">Sport</string>
+    <string name="package_name">app.sport.training</string>
+    <string name="custom_url_scheme">app.sport.training</string>
+</resources>

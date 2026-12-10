@@ -1,0 +1,246 @@
+// Maps: light-weight static thumbnails for the feed (plain raster tiles + SVG, no WebGL),
+// interactive MapLibre maps for activity details / live recording, and the 3D flyover.
+
+import { esc, km, duration, paceLabel } from './ui.js';
+
+export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const THUMB_TILES = (z, x, y) => `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`;
+const ATTRIB = '© OpenStreetMap contributors © CARTO';
+const ACCENT = '#ff5a1f';
+
+// ---- Web Mercator helpers ---------------------------------------------------
+const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
+const lat2y = (lat, z) => { const s = Math.sin((lat * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
+
+/** Static route thumbnail: tiles as <img> + route as SVG. Cheap enough for long feeds. */
+export function staticMap(route, { height = 180 } = {}) {
+  if (!route || route.length < 2) return '';
+  const id = 'sm' + Math.random().toString(36).slice(2);
+  queueMicrotask(() => {
+    const el = document.getElementById(id);
+    if (el) renderStatic(el, route);
+  });
+  return `<div class="static-map" id="${id}" style="height:${height}px"></div>`;
+}
+
+function renderStatic(el, route) {
+  const W = el.clientWidth || 360, H = el.clientHeight, pad = 24;
+  const lats = route.map((p) => p[0]), lons = route.map((p) => p[1]);
+  const [minLat, maxLat, minLon, maxLon] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  let z = 17;
+  while (z > 2 && (lon2x(maxLon, z) - lon2x(minLon, z) > W - 2 * pad || lat2y(minLat, z) - lat2y(maxLat, z) > H - 2 * pad)) z--;
+  const cx = (lon2x(minLon, z) + lon2x(maxLon, z)) / 2, cy = (lat2y(minLat, z) + lat2y(maxLat, z)) / 2;
+  const ox = cx - W / 2, oy = cy - H / 2;
+  let tiles = '';
+  const n = 2 ** z;
+  for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) {
+    for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++) {
+      if (ty < 0 || ty >= n) continue;
+      tiles += `<img src="${THUMB_TILES(z, ((tx % n) + n) % n, ty)}" style="left:${tx * 256 - ox}px;top:${ty * 256 - oy}px" loading="lazy" alt="">`;
+    }
+  }
+  const pts = route.map((p) => `${(lon2x(p[1], z) - ox).toFixed(1)},${(lat2y(p[0], z) - oy).toFixed(1)}`);
+  const [sx, sy] = pts[0].split(','), [ex, ey] = pts[pts.length - 1].split(',');
+  el.innerHTML = `${tiles}<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+    <polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="${ACCENT}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${sx}" cy="${sy}" r="5" fill="#22c55e" stroke="#fff" stroke-width="2"/>
+    <circle cx="${ex}" cy="${ey}" r="5" fill="#ef4444" stroke="#fff" stroke-width="2"/></svg>
+    <span class="attrib">${ATTRIB}</span>`;
+}
+
+// ---- interactive -----------------------------------------------------------
+const geo = (coords) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: coords }, properties: {} });
+const lngLat = (route) => route.map((p) => [p[1], p[0]]);
+
+export function bounds(route) {
+  const lats = route.map((p) => p[0]), lons = route.map((p) => p[1]);
+  return [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]];
+}
+
+function addTerrain(map, exaggeration = 1.4) {
+  if (!map.getSource('dem')) {
+    map.addSource('dem', { type: 'raster-dem', tiles: [TERRAIN_TILES], encoding: 'terrarium', tileSize: 256, maxzoom: 14 });
+  }
+  map.setTerrain({ source: 'dem', exaggeration });
+  try { map.setSky?.({ 'sky-color': '#8ec5ff', 'horizon-color': '#dbeafe', 'fog-color': '#e2e8f0', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4 }); } catch { /* older maplibre */ }
+}
+
+export function routeMap(container, route, { interactive = true, terrain = false } = {}) {
+  const map = new maplibregl.Map({
+    container, style: STYLE_URL, bounds: bounds(route), fitBoundsOptions: { padding: 40 },
+    interactive, attributionControl: { compact: true },
+    canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
+  });
+  map.on('load', () => {
+    if (terrain) addTerrain(map);
+    map.addSource('route', { type: 'geojson', data: geo(lngLat(route)) });
+    map.addLayer({ id: 'route-casing', type: 'line', source: 'route', paint: { 'line-color': '#fff', 'line-width': 7 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    map.addLayer({ id: 'route', type: 'line', source: 'route', paint: { 'line-color': ACCENT, 'line-width': 4 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    new maplibregl.Marker({ color: '#22c55e', scale: 0.7 }).setLngLat(lngLat(route)[0]).addTo(map);
+    new maplibregl.Marker({ color: '#ef4444', scale: 0.7 }).setLngLat(lngLat(route).at(-1)).addTo(map);
+  });
+  if (interactive) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  return map;
+}
+
+/** Map used while recording: shows the track so far and follows the athlete. */
+export function liveMap(container) {
+  const map = new maplibregl.Map({ container, style: STYLE_URL, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
+  let ready = false, pending = null, first = true;
+  map.on('load', () => {
+    map.addSource('route', { type: 'geojson', data: geo([]) });
+    map.addLayer({ id: 'route', type: 'line', source: 'route', paint: { 'line-color': ACCENT, 'line-width': 5 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'me-halo', type: 'circle', source: 'me', paint: { 'circle-radius': 14, 'circle-color': '#3b82f6', 'circle-opacity': 0.25 } });
+    map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 7, 'circle-color': '#3b82f6', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+    ready = true;
+    if (pending) update(...pending);
+  });
+  function update(track, pos) {
+    if (!ready) { pending = [track, pos]; return; }
+    map.getSource('route').setData(geo(track.map((p) => [p[1], p[0]])));
+    if (pos) {
+      map.getSource('me').setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [pos[1], pos[0]] }, properties: {} });
+      if (first) { map.jumpTo({ center: [pos[1], pos[0]], zoom: 16 }); first = false; }
+      else map.easeTo({ center: [pos[1], pos[0]], duration: 600 });
+    }
+  }
+  return { map, update };
+}
+
+// ---- 3D flyover --------------------------------------------------------------
+const R = 6371008.8, rad = (d) => (d * Math.PI) / 180;
+const hav = (a, b) => { const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]); const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(s))); };
+const bearing = (a, b) => { const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0])); const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1])); return (Math.atan2(y, x) * 180) / Math.PI; };
+
+function prepare(track) {
+  const pts = track.filter((p, i) => i === 0 || hav(track[i - 1], p) > 1);
+  const d = [0];
+  for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + (pts[i][4] === pts[i - 1][4] ? hav(pts[i - 1], pts[i]) : 0));
+  return { pts, d, total: d.at(-1) };
+}
+
+function at({ pts, d }, dist) {
+  let lo = 0, hi = d.length - 1;
+  while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (d[mid] <= dist) lo = mid; else hi = mid; }
+  const f = d[hi] > d[lo] ? (dist - d[lo]) / (d[hi] - d[lo]) : 0;
+  const a = pts[lo], b = pts[hi];
+  return { lat: a[0] + (b[0] - a[0]) * f, lon: a[1] + (b[1] - a[1]) * f, t: a[3] + (b[3] - a[3]) * f, i: lo };
+}
+
+/**
+ * Animated 3D replay of a route. Returns { play(record) -> Promise<Blob|null>, destroy() }.
+ * When record is true the map canvas plus a stats overlay is captured to a video file.
+ */
+export function flyover(container, activity) {
+  const prep = prepare(activity.track);
+  const map = new maplibregl.Map({
+    container, style: STYLE_URL, bounds: bounds(activity.track), fitBoundsOptions: { padding: 60 },
+    attributionControl: { compact: true }, pitch: 0, maxPitch: 80,
+    canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,
+  });
+  const overlay = document.createElement('div');
+  overlay.className = 'fly-overlay';
+  container.append(overlay);
+
+  const loaded = new Promise((res) => map.on('load', () => {
+    addTerrain(map, 1.5);
+    map.addSource('full', { type: 'geojson', data: geo(lngLat(prep.pts)) });
+    map.addLayer({ id: 'full', type: 'line', source: 'full', paint: { 'line-color': '#ffffff', 'line-width': 4, 'line-opacity': 0.6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    map.addSource('done', { type: 'geojson', data: geo([]) });
+    map.addLayer({ id: 'done', type: 'line', source: 'done', paint: { 'line-color': ACCENT, 'line-width': 6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    map.addSource('head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 9, 'circle-color': ACCENT, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+    map.once('idle', res);
+  }));
+
+  let stopped = false;
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const waitIdle = (max = 4000) => Promise.race([new Promise((r) => map.once('idle', r)), wait(max)]);
+
+  function drawOverlay(ctx, w, h, s) {
+    const scale = w / 800;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, h - 160 * scale, 0, h);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.75)');
+    ctx.fillStyle = g; ctx.fillRect(0, h - 160 * scale, w, 160 * scale);
+    ctx.fillStyle = '#fff'; ctx.font = `700 ${28 * scale}px system-ui, sans-serif`;
+    ctx.fillText(activity.title, 24 * scale, h - 92 * scale);
+    ctx.font = `600 ${22 * scale}px system-ui, sans-serif`;
+    const stats = [`${km(s.dist)} km`, duration(s.t), paceLabel(activity.sport, s.dist, s.t)];
+    stats.forEach((txt, i) => ctx.fillText(txt, 24 * scale + i * 200 * scale, h - 44 * scale));
+    ctx.font = `500 ${15 * scale}px system-ui, sans-serif`; ctx.globalAlpha = 0.8;
+    ctx.fillText(`${activity.user?.display_name || ''}`, 24 * scale, h - 16 * scale);
+    ctx.restore();
+  }
+
+  async function play(record = false) {
+    await loaded;
+    stopped = false;
+    const canvas = map.getCanvas();
+    let rec = null, chunks = [], comp = null, cctx = null;
+    if (record) {
+      comp = document.createElement('canvas');
+      comp.width = canvas.width; comp.height = canvas.height;
+      cctx = comp.getContext('2d');
+      const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder?.isTypeSupported(m));
+      if (!mime) throw new Error('Video recording is not supported on this device');
+      rec = new MediaRecorder(comp.captureStream(30), { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.start(500);
+    }
+    let state = { dist: 0, t: 0 };
+    const frame = () => {
+      overlay.innerHTML = `<strong>${esc(activity.title)}</strong><span>${km(state.dist)} km · ${duration(state.t)} · ${paceLabel(activity.sport, state.dist, state.t)}</span>`;
+      if (cctx) { cctx.drawImage(canvas, 0, 0); drawOverlay(cctx, comp.width, comp.height, state); }
+    };
+    map.on('render', frame);
+
+    // intro: overview, then swoop down to the start
+    map.fitBounds(bounds(prep.pts), { padding: 60, pitch: 30, duration: 1500 });
+    await wait(1700);
+    const start = at(prep, 0), ahead = at(prep, Math.min(prep.total, 250));
+    let camBearing = bearing([start.lat, start.lon], [ahead.lat, ahead.lon]);
+    map.flyTo({ center: [start.lon, start.lat], zoom: 15.5, pitch: 62, bearing: camBearing, duration: 2500 });
+    await wait(2600);
+    await waitIdle(2500);
+
+    const seconds = Math.min(45, Math.max(16, 10 + (prep.total / 1000) * 2.2));
+    const t0 = performance.now();
+    await new Promise((resolve) => {
+      const step = (now) => {
+        if (stopped) return resolve();
+        const p = Math.min(1, (now - t0) / (seconds * 1000));
+        const eased = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+        const dist = eased * prep.total;
+        const cur = at(prep, dist);
+        const look = at(prep, Math.min(prep.total, dist + Math.max(150, prep.total * 0.03)));
+        let target = bearing([cur.lat, cur.lon], [look.lat, look.lon]);
+        let diff = ((target - camBearing + 540) % 360) - 180;
+        camBearing += diff * 0.04;
+        map.jumpTo({ center: [cur.lon, cur.lat], bearing: camBearing, pitch: 62, zoom: 15.5 });
+        map.getSource('done').setData(geo([...lngLat(prep.pts.slice(0, cur.i + 1)), [cur.lon, cur.lat]]));
+        map.getSource('head').setData({ type: 'Feature', geometry: { type: 'Point', coordinates: [cur.lon, cur.lat] }, properties: {} });
+        state = { dist, t: cur.t - prep.pts[0][3] };
+        if (p < 1) requestAnimationFrame(step); else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+
+    // outro: pull back to show the whole route
+    if (!stopped) {
+      state = { dist: prep.total, t: activity.moving_s || activity.elapsed_s };
+      map.fitBounds(bounds(prep.pts), { padding: 60, pitch: 45, bearing: camBearing, duration: 2500 });
+      await wait(3200);
+    }
+    map.off('render', frame);
+    if (!rec) return null;
+    await new Promise((r) => { rec.onstop = r; rec.stop(); });
+    return new Blob(chunks, { type: rec.mimeType.split(';')[0] });
+  }
+
+  return { map, play, stop: () => (stopped = true), destroy: () => { stopped = true; map.remove(); } };
+}

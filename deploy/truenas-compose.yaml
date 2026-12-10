@@ -1,0 +1,19 @@
+# TrueNAS SCALE: Apps → Discover Apps → ⋮ (top right) → Install via YAML
+# Paste this file, change the three marked values, and click Save.
+services:
+  sport:
+    image: ghcr.io/subpv/sport:latest
+    container_name: sport
+    restart: unless-stopped
+    user: "568:568"                     # TrueNAS "apps" user; it must own the data folder below
+    ports:
+      - "30080:8080"                    # open http://<truenas-ip>:30080
+    environment:
+      TZ: Europe/Amsterdam              # CHANGE: your time zone
+      APP_NAME: Sport
+      INVITE_CODE: change-me            # CHANGE: friends need this code to create an account
+      COACH_MODE: claude
+      CLAUDE_CODE_OAUTH_TOKEN: paste-token-here   # CHANGE: output of `claude setup-token` on your PC
+      # CLAUDE_MODEL: sonnet            # optional: sonnet (default-ish, fast) or opus (smarter, uses more of your limit)
+    volumes:
+      - /mnt/tank/apps/sport:/data      # CHANGE "tank" to your pool; create the dataset first

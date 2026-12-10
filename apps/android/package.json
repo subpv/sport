@@ -1,0 +1,22 @@
+{
+  "name": "sport-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android app: wraps the web UI with Capacitor and adds background GPS",
+  "scripts": {
+    "copy-web": "node -e \"const fs=require('fs');fs.rmSync('www',{recursive:true,force:true});fs.cpSync('../../web','www',{recursive:true})\"",
+    "sync": "npm run copy-web && npx cap sync android",
+    "build:debug": "npm run sync && cd android && ./gradlew assembleDebug",
+    "build:release": "npm run sync && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "^2.0.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/local-notifications": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

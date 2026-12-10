@@ -1,0 +1,20 @@
+{
+  "name": "sport",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted training app with social feed, streaks, stats, trophies and a Claude-powered coach",
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "COACH_MODE=mock node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "vendor": "node scripts/vendor.js",
+    "postinstall": "node scripts/vendor.js",
+    "test": "node --disable-warning=ExperimentalWarning --test server/test/*.test.js"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": {
+    "express": "^5.1.0",
+    "maplibre-gl": "^5.6.0",
+    "multer": "^2.0.0"
+  }
+}

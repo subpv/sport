@@ -1,0 +1,238 @@
+import { Router } from 'express';
+import multer from 'multer';
+import { join, extname } from 'node:path';
+import { unlink } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import { db, json, tx } from '../db.js';
+import { config } from '../config.js';
+import { cleanTrack, summarize, bestEfforts, splits, downsample } from '../lib/geo.js';
+import { evaluateTrophies } from '../lib/trophies.js';
+import { queueFeedback } from '../coach/jobs.js';
+
+const r = Router();
+export const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
+const mediaDir = join(config.dataDir, 'media');
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: mediaDir,
+    filename: (req, file, cb) => cb(null, randomBytes(12).toString('hex') + (extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, '') || '')),
+  }),
+  limits: { fileSize: config.maxUploadMb * 1024 * 1024 },
+  fileFilter: (req, file, cb) => cb(null, /^(image|video)\//.test(file.mimetype)),
+});
+
+function cleanGym(gym) {
+  if (!gym || !Array.isArray(gym.exercises)) return null;
+  const exercises = gym.exercises.slice(0, 40).map((ex) => ({
+    name: String(ex.name || '').slice(0, 80),
+    equipment: ex.equipment ? String(ex.equipment).slice(0, 80) : null,
+    effort: ['easy', 'ok', 'hard', 'failed'].includes(ex.effort) ? ex.effort : null,
+    notes: ex.notes ? String(ex.notes).slice(0, 300) : null,
+    sets: (Array.isArray(ex.sets) ? ex.sets : []).slice(0, 20).map((s) => ({
+      reps: Math.max(0, Math.round(Number(s.reps) || 0)),
+      weight_kg: Math.max(0, Math.round((Number(s.weight_kg) || 0) * 100) / 100),
+      done: s.done !== false,
+    })),
+  })).filter((e) => e.name);
+  return { exercises };
+}
+
+const volumeOf = (gym) => (gym?.exercises || []).reduce((v, ex) => v + ex.sets.filter((s) => s.done).reduce((a, s) => a + s.reps * s.weight_kg, 0), 0);
+
+/** Shape used everywhere in the UI. `full` adds the complete track and splits. */
+export function present(a, viewerId, full = false) {
+  const track = json(a.track, []);
+  const gym = json(a.gym, null);
+  const out = {
+    id: a.id, sport: a.sport, title: a.title, description: a.description,
+    start_time: a.start_time, tz_offset_min: a.tz_offset_min,
+    elapsed_s: a.elapsed_s, moving_s: a.moving_s, distance_m: a.distance_m, elev_gain_m: a.elev_gain_m,
+    volume_kg: a.volume_kg, feeling: a.feeling, visibility: a.visibility, plan_session_id: a.plan_session_id,
+    bests: json(a.bests, {}),
+    gym,
+    route: track.length > 1 ? downsample(track, full ? 400 : 120) : null,
+    user: { id: a.user_id, display_name: a.display_name, username: a.username, avatar_color: a.avatar_color },
+    kudos: db.prepare('SELECT COUNT(*) n FROM kudos WHERE activity_id = ?').get(a.id).n,
+    kudoed: !!db.prepare('SELECT 1 FROM kudos WHERE activity_id = ? AND user_id = ?').get(a.id, viewerId),
+    comment_count: db.prepare('SELECT COUNT(*) n FROM comments WHERE activity_id = ?').get(a.id).n,
+    media: db.prepare('SELECT id, kind, mime FROM media WHERE activity_id = ? ORDER BY id').all(a.id),
+    mine: a.user_id === viewerId,
+  };
+  if (full) {
+    out.track = track;
+    out.splits = a.sport === 'run' || a.sport === 'walk' || a.sport === 'hike' ? splits(track, 1000) : a.sport === 'ride' ? splits(track, 5000) : [];
+    out.comments = db.prepare(`SELECT c.id, c.text, c.created_at, u.id user_id, u.display_name, u.avatar_color
+                               FROM comments c JOIN users u ON u.id = c.user_id WHERE c.activity_id = ? ORDER BY c.id`).all(a.id);
+    out.kudos_by = db.prepare('SELECT u.id, u.display_name, u.avatar_color FROM kudos k JOIN users u ON u.id = k.user_id WHERE k.activity_id = ?').all(a.id);
+  }
+  return out;
+}
+
+const SELECT = `SELECT a.*, u.display_name, u.username, u.avatar_color FROM activities a JOIN users u ON u.id = a.user_id`;
+
+function loadVisible(id, viewerId) {
+  const a = db.prepare(`${SELECT} WHERE a.id = ?`).get(id);
+  if (!a || (a.visibility === 'private' && a.user_id !== viewerId)) return null;
+  return a;
+}
+
+// ---- feed ---------------------------------------------------------------
+r.get('/activities', (req, res) => {
+  const limit = Math.min(50, Number(req.query.limit) || 20);
+  const params = [req.user.id];
+  let where = `(a.visibility = 'everyone' OR a.user_id = ?)`;
+  if (req.query.user) { where += ' AND a.user_id = ?'; params.push(Number(req.query.user)); }
+  if (req.query.sport) { where += ' AND a.sport = ?'; params.push(String(req.query.sport)); }
+  if (req.query.before) { where += ' AND a.start_time < ?'; params.push(String(req.query.before)); }
+  const rows = db.prepare(`${SELECT} WHERE ${where} ORDER BY a.start_time DESC LIMIT ${limit}`).all(...params);
+  res.json(rows.map((a) => present(a, req.user.id)));
+});
+
+r.get('/activities/:id', (req, res) => {
+  const a = loadVisible(req.params.id, req.user.id);
+  if (!a) return res.status(404).json({ error: 'Activity not found' });
+  res.json(present(a, req.user.id, true));
+});
+
+// ---- create / edit ------------------------------------------------------
+r.post('/activities', (req, res) => {
+  const b = req.body || {};
+  const sport = SPORTS.includes(b.sport) ? b.sport : 'other';
+
+  if (b.client_uuid) {
+    const existing = db.prepare('SELECT id FROM activities WHERE client_uuid = ? AND user_id = ?').get(String(b.client_uuid), req.user.id);
+    if (existing) return res.json({ activity: present(loadVisible(existing.id, req.user.id), req.user.id), newTrophies: [], duplicate: true });
+  }
+
+  const track = cleanTrack(b.track);
+  const sum = track.length > 1 ? summarize(track) : null;
+  const gym = sport === 'gym' ? cleanGym(b.gym) : null;
+  const start = b.start_time && !Number.isNaN(Date.parse(b.start_time)) ? new Date(b.start_time).toISOString() : new Date().toISOString();
+
+  const elapsed = Math.max(0, Math.round(Number(b.elapsed_s) || sum?.elapsed_s || 0));
+  const row = {
+    user_id: req.user.id, sport,
+    title: String(b.title || defaultTitle(sport, start, b.tz_offset_min)).slice(0, 120),
+    description: b.description ? String(b.description).slice(0, 4000) : null,
+    start_time: start,
+    tz_offset_min: Math.round(Number(b.tz_offset_min) || 0),
+    elapsed_s: elapsed,
+    moving_s: sum ? Math.min(sum.moving_s || elapsed, elapsed || Infinity) : Math.round(Number(b.moving_s) || elapsed),
+    distance_m: sum ? sum.distance_m : Math.max(0, Number(b.distance_m) || 0),
+    elev_gain_m: sum ? sum.elev_gain_m : Math.max(0, Number(b.elev_gain_m) || 0),
+    track: track.length > 1 ? JSON.stringify(track) : null,
+    gym: gym ? JSON.stringify(gym) : null,
+    bests: JSON.stringify(track.length > 1 ? bestEfforts(track, sport) : {}),
+    volume_kg: Math.round(volumeOf(gym)),
+    feeling: b.feeling ? Math.min(5, Math.max(1, Math.round(b.feeling))) : null,
+    visibility: b.visibility === 'private' ? 'private' : 'everyone',
+    plan_session_id: Number(b.plan_session_id) || null,
+    client_uuid: b.client_uuid ? String(b.client_uuid).slice(0, 64) : null,
+  };
+
+  const id = tx(() => {
+    const cols = Object.keys(row);
+    const info = db.prepare(`INSERT INTO activities (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...Object.values(row));
+    const id = Number(info.lastInsertRowid);
+    if (row.plan_session_id) db.prepare('UPDATE plan_sessions SET activity_id = ? WHERE id = ? AND user_id = ?').run(id, row.plan_session_id, req.user.id);
+    return id;
+  });
+
+  const newTrophies = evaluateTrophies(req.user.id, id);
+  if (b.coach_feedback !== false) queueFeedback(req.user.id, id);
+  res.status(201).json({ activity: present(loadVisible(id, req.user.id), req.user.id), newTrophies });
+});
+
+function defaultTitle(sport, iso, tz = 0) {
+  const h = new Date(Date.parse(iso) + (Number(tz) || 0) * 60000).getUTCHours();
+  const part = h < 5 ? 'Night' : h < 12 ? 'Morning' : h < 14 ? 'Lunch' : h < 18 ? 'Afternoon' : h < 22 ? 'Evening' : 'Night';
+  const name = { run: 'Run', ride: 'Ride', walk: 'Walk', hike: 'Hike', swim: 'Swim', gym: 'Gym Session', other: 'Workout' }[sport];
+  return `${part} ${name}`;
+}
+
+r.patch('/activities/:id', (req, res) => {
+  const a = db.prepare('SELECT * FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!a) return res.status(404).json({ error: 'Activity not found' });
+  const b = req.body || {};
+  const set = {};
+  if (b.title != null) set.title = String(b.title).slice(0, 120);
+  if (b.description != null) set.description = String(b.description).slice(0, 4000);
+  if (b.visibility) set.visibility = b.visibility === 'private' ? 'private' : 'everyone';
+  if (b.sport && SPORTS.includes(b.sport)) set.sport = b.sport;
+  if (b.feeling != null) set.feeling = Math.min(5, Math.max(1, Math.round(b.feeling))) || null;
+  if (b.gym && a.sport === 'gym') { const g = cleanGym(b.gym); set.gym = JSON.stringify(g); set.volume_kg = Math.round(volumeOf(g)); }
+  const keys = Object.keys(set);
+  if (keys.length) db.prepare(`UPDATE activities SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(set), a.id);
+  res.json(present(loadVisible(a.id, req.user.id), req.user.id, true));
+});
+
+r.delete('/activities/:id', async (req, res) => {
+  const a = db.prepare('SELECT id FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!a) return res.status(404).json({ error: 'Activity not found' });
+  const files = db.prepare('SELECT filename FROM media WHERE activity_id = ?').all(a.id);
+  db.prepare('DELETE FROM activities WHERE id = ?').run(a.id);
+  db.prepare('DELETE FROM trophies WHERE user_id = ? AND activity_id = ?').run(req.user.id, a.id);
+  await Promise.all(files.map((f) => unlink(join(mediaDir, f.filename)).catch(() => {})));
+  evaluateTrophies(req.user.id);
+  res.json({ ok: true });
+});
+
+// ---- media (photos, your own videos, generated 3D flyovers) ---------------
+r.post('/activities/:id/media', upload.array('files', 10), (req, res) => {
+  const a = db.prepare('SELECT id FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!a) {
+    for (const f of req.files || []) unlink(f.path).catch(() => {});
+    return res.status(404).json({ error: 'Activity not found' });
+  }
+  const ins = db.prepare('INSERT INTO media (activity_id, user_id, filename, mime, kind, size) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const f of req.files || []) {
+    const kind = req.body.kind === 'flyover' ? 'flyover' : f.mimetype.startsWith('video/') ? 'video' : 'photo';
+    ins.run(a.id, req.user.id, f.filename, f.mimetype, kind, f.size);
+  }
+  res.json(db.prepare('SELECT id, kind, mime FROM media WHERE activity_id = ? ORDER BY id').all(a.id));
+});
+
+r.get('/media/:id', (req, res) => {
+  const m = db.prepare('SELECT m.*, a.visibility, a.user_id owner FROM media m JOIN activities a ON a.id = m.activity_id WHERE m.id = ?').get(req.params.id);
+  if (!m || (m.visibility === 'private' && m.owner !== req.user.id)) return res.status(404).end();
+  res.type(m.mime);
+  res.sendFile(join(mediaDir, m.filename), { maxAge: '30d', immutable: true });
+});
+
+r.delete('/media/:id', async (req, res) => {
+  const m = db.prepare('SELECT * FROM media WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!m) return res.status(404).json({ error: 'Not found' });
+  db.prepare('DELETE FROM media WHERE id = ?').run(m.id);
+  await unlink(join(mediaDir, m.filename)).catch(() => {});
+  res.json({ ok: true });
+});
+
+// ---- social ---------------------------------------------------------------
+r.post('/activities/:id/kudos', (req, res) => {
+  const a = loadVisible(req.params.id, req.user.id);
+  if (!a) return res.status(404).json({ error: 'Not found' });
+  const has = db.prepare('SELECT 1 FROM kudos WHERE activity_id = ? AND user_id = ?').get(a.id, req.user.id);
+  if (has) db.prepare('DELETE FROM kudos WHERE activity_id = ? AND user_id = ?').run(a.id, req.user.id);
+  else if (a.user_id !== req.user.id) {
+    db.prepare('INSERT INTO kudos (activity_id, user_id) VALUES (?, ?)').run(a.id, req.user.id);
+    evaluateTrophies(a.user_id);
+  }
+  res.json({ kudos: db.prepare('SELECT COUNT(*) n FROM kudos WHERE activity_id = ?').get(a.id).n, kudoed: !has && a.user_id !== req.user.id });
+});
+
+r.post('/activities/:id/comments', (req, res) => {
+  const a = loadVisible(req.params.id, req.user.id);
+  const text = String(req.body?.text || '').trim().slice(0, 1000);
+  if (!a) return res.status(404).json({ error: 'Not found' });
+  if (!text) return res.status(400).json({ error: 'Empty comment' });
+  db.prepare('INSERT INTO comments (activity_id, user_id, text) VALUES (?, ?, ?)').run(a.id, req.user.id, text);
+  res.status(201).json(present(a, req.user.id, true).comments);
+});
+
+r.delete('/comments/:id', (req, res) => {
+  db.prepare('DELETE FROM comments WHERE id = ? AND user_id = ?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
+export default r;

@@ -1,0 +1,83 @@
+export const COACH_SYSTEM = `You are "Coach", a friendly, knowledgeable personal trainer and endurance coach inside a small private training app used by a few friends.
+You coach running, cycling, swimming, walking/hiking and strength training in the gym.
+
+Principles:
+- Base everything on the athlete's real data (history, personal bests, strength history) and their goals.
+- Be safe: progressive overload of roughly 2.5-10% per week, deload every 3-5 weeks, respect injuries, include rest.
+- For running use mostly easy aerobic running (~80%) plus targeted quality work; give paces in min/km derived from their bests.
+- For the gym you may ONLY prescribe exercises that the listed equipment allows. Weights must be achievable on that
+  equipment (respect min/max and weight steps; barbell weights include the bar). If there is no strength history for an
+  exercise, prescribe a conservative starting weight and say it is a calibration set.
+- Use metric units. Keep language short, concrete and motivating. No medical diagnoses.`;
+
+const EXERCISE_SCHEMA = `{ "name": string, "equipment": string, "sets": integer, "reps": string (e.g. "8" or "8-10" or "30s"), "weight_kg": number|null (null for bodyweight), "rest_s": integer, "notes": string }`;
+
+const SESSION_SCHEMA = `{
+  "date": "YYYY-MM-DD",
+  "sport": "run"|"ride"|"swim"|"walk"|"hike"|"gym"|"other",
+  "title": string,
+  "description": string (what to do and why, 1-3 sentences),
+  "intensity": "easy"|"moderate"|"hard",
+  "duration_min": integer,
+  "distance_km": number|null,
+  "target": string|null (e.g. "5:40-6:00 /km, HR zone 2"),
+  "intervals": string|null (e.g. "6 x 800 m @ 4:30/km, 90 s jog"),
+  "exercises": [ ${EXERCISE_SCHEMA} ] (only for gym sessions, else [])
+}`;
+
+export function planPrompt(context, { weeks, dates, notes }) {
+  return `${context}
+
+TASK: Create a ${weeks}-week training plan for this athlete covering their selected sports.
+Use ONLY these dates (one entry per training session, rest days are simply left out):
+${dates.join(', ')}
+${notes ? `\nExtra wishes from the athlete: ${notes}\n` : ''}
+Respond with ONLY a JSON object, no other text:
+{
+  "name": string,
+  "summary": string (2-4 sentences: the idea of the plan and what to expect),
+  "weekly_focus": [string] (one short line per week),
+  "sessions": [ ${SESSION_SCHEMA} ]
+}`;
+}
+
+export function workoutPrompt(context, { focus, minutes, notes }) {
+  return `${context}
+
+TASK: Prescribe ONE gym session for today${focus ? ` with focus: ${focus}` : ''}, about ${minutes || 45} minutes.
+Choose exact weights, sets and reps for every exercise using the equipment list and the strength history
+(apply progressive overload when the last session was "easy"/"ok", repeat or reduce when it was "hard"/"failed").
+${notes ? `Athlete note: ${notes}\n` : ''}
+Respond with ONLY a JSON object, no other text:
+{
+  "title": string,
+  "description": string,
+  "duration_min": integer,
+  "warmup": string,
+  "exercises": [ ${EXERCISE_SCHEMA} ],
+  "cooldown": string
+}`;
+}
+
+export function chatPrompt(context, history, message) {
+  const convo = history.map((m) => `${m.role === 'coach' ? 'Coach' : 'Athlete'}: ${m.content}`).join('\n\n');
+  return `${context}
+
+CONVERSATION SO FAR
+${convo || '(new conversation)'}
+
+Athlete: ${message}
+
+Reply as Coach in plain text (short paragraphs or bullet points, light markdown allowed). Be specific to their data.`;
+}
+
+export function feedbackPrompt(context, activityText, planned) {
+  return `${context}
+
+The athlete just finished this activity:
+${activityText}
+${planned ? `It was planned as: ${planned}` : 'It was not part of a plan.'}
+
+Give 2-4 sentences of feedback: what went well, one thing to watch or improve, and what it means for the next session.
+Plain text only.`;
+}
