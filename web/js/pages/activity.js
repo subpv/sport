@@ -11,14 +11,14 @@ export async function render(view, { params }) {
   const [pv, pu] = paceParts(a.sport, a.distance_m, t);
 
   const tiles = a.sport === 'gym'
-    ? [['clock', durationWords(t), 'Time'], ['dumbbell', a.gym?.exercises?.length || 0, 'Exercises'], ['weight', `${Math.round(a.volume_kg).toLocaleString()}`, 'kg lifted']]
+    ? [['clock', durationWords(t), 'Time'], ...(a.gym?.exercises?.length ? [['dumbbell', a.gym.exercises.length, 'Exercises'], ['weight', `${Math.round(a.volume_kg).toLocaleString()}`, 'kg lifted']] : [])]
     : [['route', km(a.distance_m), 'km'], ['timer', duration(t), 'Moving'], ['gauge', pv, pu],
        ['trending-up', Math.round(a.elev_gain_m), 'm climb'], ['clock', duration(a.elapsed_s), 'Elapsed'],
        [a.feeling ? FEELINGS[a.feeling - 1][0] : 'meh', a.feeling ? FEELINGS[a.feeling - 1][1] : '–', 'Feeling']];
 
   view.innerHTML = `
     <div class="row nowrap" style="margin-bottom:12px"><button class="icon-btn" id="back" title="Back">${icon('arrow-left')}</button>
-      <a href="#/athlete/${a.user.id}" class="row nowrap grow" style="gap:10px">${avatar(a.user, 40)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${when(a.start_time)}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div></a>
+      <a href="#/athlete/${a.user.id}" class="row nowrap grow" style="gap:10px">${avatar(a.user, 40)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div></a>
       ${a.mine ? `<button class="icon-btn" id="edit" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="del" title="Delete">${icon('trash-2')}</button>` : ''}</div>
     <div class="row nowrap" style="margin-bottom:8px">${sportBadge(a.sport, 40)}<h1 style="margin:0" class="grow">${esc(a.title)}</h1></div>
     ${a.description ? `<div class="md muted">${md(a.description)}</div>` : ''}

@@ -5,7 +5,7 @@ import { staticMap } from '../map.js';
 
 export function statsHtml(a) {
   const t = a.moving_s || a.elapsed_s;
-  if (a.sport === 'gym') {
+  if (a.sport === 'gym' && a.gym?.exercises?.length) {
     const sets = (a.gym?.exercises || []).reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
     return `<div class="stats">${stat('clock', durationWords(t))}${stat('dumbbell', a.gym?.exercises?.length || 0, 'ex')}${stat('list-checks', sets, 'sets')}${stat('weight', Math.round(a.volume_kg).toLocaleString(), 'kg')}</div>`;
   }
@@ -28,7 +28,7 @@ export function feedCard(a) {
   <article class="card act" data-id="${a.id}">
     <div class="act-head">
       <a href="#/athlete/${a.user.id}">${avatar(a.user, 40)}</a>
-      <div class="grow"><a class="who" href="#/athlete/${a.user.id}">${esc(a.user.display_name)}</a><div class="muted small">${when(a.start_time)}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div>
+      <div class="grow"><a class="who" href="#/athlete/${a.user.id}">${esc(a.user.display_name)}</a><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div>
       ${sportBadge(a.sport, 36)}
     </div>
     <a class="act-body" href="#/activity/${a.id}">

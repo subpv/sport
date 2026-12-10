@@ -14,6 +14,7 @@ services:
       INVITE_CODE: change-me            # CHANGE: friends need this code to create an account
       COACH_MODE: claude
       CLAUDE_CODE_OAUTH_TOKEN: paste-token-here   # CHANGE: output of `claude setup-token` on your PC
+      # GARMIN_SYNC_MIN: 15            # optional: minutes between Garmin imports (0 = only "Sync now")
       # CLAUDE_MODEL: sonnet            # optional: sonnet (default-ish, fast) or opus (smarter, uses more of your limit)
     volumes:
       - /mnt/tank/apps/sport:/data      # CHANGE "tank" to your pool; create the dataset first

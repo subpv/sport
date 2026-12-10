@@ -1,0 +1,146 @@
+// Imports activities from Garmin Connect for every linked user: on link, on "Sync now" and on a timer.
+import { db } from '../db.js';
+import { config } from '../config.js';
+import { seal, unseal } from '../lib/secret.js';
+import { parseGpx } from '../lib/gpx.js';
+import { createActivity } from '../routes/activities.js';
+import { login, finishMfa, apiClient, GarminError } from './client.js';
+
+const pendingMfa = new Map(); // userId -> { session, days, expires }
+const running = new Set();
+
+/** Garmin activity type -> app sport. */
+export function sportOf(typeKey = '') {
+  const t = String(typeKey).toLowerCase();
+  if (/run/.test(t)) return 'run';
+  if (/cycl|bik|ride|bmx/.test(t)) return 'ride';
+  if (/walk/.test(t)) return 'walk';
+  if (/hik|mountaineer/.test(t)) return 'hike';
+  if (/swim/.test(t)) return 'swim';
+  if (/strength/.test(t)) return 'gym';
+  return 'other';
+}
+
+const gmt = (s) => (s ? Date.parse(String(s).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')) : NaN);
+
+export function status(userId) {
+  const l = db.prepare('SELECT garmin_user, status, error, last_sync, imported, import_from, created_at FROM garmin_links WHERE user_id = ?').get(userId);
+  return { linked: !!l, mfaPending: pendingMfa.has(userId), syncing: running.has(userId), autoMinutes: config.garminSyncMin, ...(l || {}) };
+}
+
+/** Link with email + password. Returns { mfa: true } when Garmin wants a code. */
+export async function link(userId, email, password, days = 7) {
+  if (!email || !password) throw new GarminError('Enter your Garmin email and password', 'credentials');
+  const res = await login(String(email).trim(), String(password));
+  if (res.mfa) {
+    pendingMfa.set(userId, { session: res.mfa, days, expires: Date.now() + 10 * 60000 });
+    return { mfa: true };
+  }
+  return saveLink(userId, res.tokens, days);
+}
+
+export async function mfa(userId, code) {
+  const p = pendingMfa.get(userId);
+  if (!p || p.expires < Date.now()) { pendingMfa.delete(userId); throw new GarminError('The code request expired. Start again.', 'mfa'); }
+  const tokens = await finishMfa(p.session, code);
+  pendingMfa.delete(userId);
+  return saveLink(userId, tokens, p.days);
+}
+
+async function saveLink(userId, tokens, days) {
+  let name = null;
+  try { const pr = await apiClient(tokens).profile(); name = pr?.fullName || pr?.displayName || pr?.userName || null; } catch { /* optional */ }
+  const from = new Date(Date.now() - Math.max(0, Math.min(90, Number(days) || 0)) * 86400000).toISOString();
+  db.prepare(`INSERT INTO garmin_links (user_id, garmin_user, tokens, status, error, import_from) VALUES (?, ?, ?, 'ok', NULL, ?)
+              ON CONFLICT(user_id) DO UPDATE SET garmin_user = excluded.garmin_user, tokens = excluded.tokens, status = 'ok', error = NULL, import_from = excluded.import_from`)
+    .run(userId, name, seal(tokens), from);
+  const result = await syncUser(userId).catch((e) => ({ error: e.message }));
+  return { linked: true, ...result };
+}
+
+export function unlink(userId) {
+  pendingMfa.delete(userId);
+  db.prepare('DELETE FROM garmin_links WHERE user_id = ?').run(userId);
+}
+
+/** Import new Garmin activities for one user. Returns { imported, skipped }. */
+export async function syncUser(userId) {
+  if (running.has(userId)) return { imported: 0, skipped: 0, busy: true };
+  const l = db.prepare('SELECT * FROM garmin_links WHERE user_id = ?').get(userId);
+  if (!l) throw new GarminError('Garmin is not linked', 'not_linked');
+  running.add(userId);
+  let imported = 0, skipped = 0;
+  try {
+    let tokens;
+    try { tokens = unseal(l.tokens); } catch { throw new GarminError('Saved Garmin login can\'t be read (server key changed). Link Garmin again.', 'relink'); }
+    const api = apiClient(tokens, (t) => db.prepare('UPDATE garmin_links SET tokens = ? WHERE user_id = ?').run(seal(t), userId));
+    const from = Date.parse(l.import_from);
+    const firstSync = !l.last_sync;
+
+    // Newest first; page back until we reach activities older than import_from (max 100).
+    const list = [];
+    for (let start = 0; start < 100; start += 20) {
+      const page = (await api.activities(start, 20)) || [];
+      list.push(...page);
+      if (page.length < 20 || page.some((a) => gmt(a.startTimeGMT) < from)) break;
+    }
+    const fresh = list.filter((a) => a?.activityId && gmt(a.startTimeGMT) >= from)
+      .filter((a) => !db.prepare('SELECT 1 FROM activities WHERE client_uuid = ?').get(`garmin-${a.activityId}`))
+      .sort((a, b) => gmt(a.startTimeGMT) - gmt(b.startTimeGMT)); // oldest first, so streaks/trophies build up in order
+
+    for (const g of fresh) {
+      const start = gmt(g.startTimeGMT);
+      // Recorded on the phone too? Keep the phone version, don't post twice.
+      const twin = db.prepare(`SELECT 1 FROM activities WHERE user_id = ? AND (source IS NULL OR source != 'garmin')
+                               AND ABS(strftime('%s', start_time) - ?) < 600`).get(userId, Math.round(start / 1000));
+      if (twin) { skipped++; continue; }
+      const sport = sportOf(g.activityType?.typeKey);
+      let track = [];
+      if (sport !== 'gym' && sport !== 'other' && g.hasPolyline !== false) {
+        try { track = parseGpx(await api.gpx(g.activityId)).track; } catch (e) { if (e.code === 'relink') throw e; }
+      }
+      const local = gmt(g.startTimeLocal);
+      const hr = [g.averageHR && `Avg HR ${Math.round(g.averageHR)}`, g.maxHR && `max ${Math.round(g.maxHR)} bpm`, g.calories && `${Math.round(g.calories)} kcal`].filter(Boolean).join(' · ');
+      createActivity(userId, {
+        sport,
+        title: g.activityName || undefined,
+        description: [g.description, hr].filter(Boolean).join('\n\n') || undefined,
+        start_time: new Date(start).toISOString(),
+        tz_offset_min: Number.isFinite(local) ? Math.round((local - start) / 60000) : 0,
+        elapsed_s: Math.round(g.elapsedDuration || g.duration || 0),
+        moving_s: Math.round(g.movingDuration || g.duration || 0),
+        distance_m: g.distance || 0,
+        elev_gain_m: g.elevationGain || 0,
+        track: track.length > 1 ? track : undefined,
+        client_uuid: `garmin-${g.activityId}`,
+        // Coach feedback only for recent workouts, not for a backfill of last week.
+        coach_feedback: !firstSync || Date.now() - start < 24 * 3600e3,
+      }, { source: 'garmin' });
+      imported++;
+    }
+    db.prepare(`UPDATE garmin_links SET status = 'ok', error = NULL, last_sync = datetime('now'), imported = imported + ? WHERE user_id = ?`).run(imported, userId);
+    return { imported, skipped };
+  } catch (e) {
+    const st = e.code === 'relink' ? 'relink' : 'error';
+    db.prepare('UPDATE garmin_links SET status = ?, error = ?, last_sync = datetime(\'now\') WHERE user_id = ?').run(st, e.message.slice(0, 300), userId);
+    throw e;
+  } finally {
+    running.delete(userId);
+  }
+}
+
+/** Background sync for all linked users, one after another. */
+export function startGarminSync() {
+  if (!config.garminSyncMin) return;
+  const tick = async () => {
+    const users = db.prepare(`SELECT user_id FROM garmin_links WHERE status != 'relink'`).all();
+    for (const { user_id } of users) {
+      try {
+        const r = await syncUser(user_id);
+        if (r.imported) console.log(`[garmin] user ${user_id}: imported ${r.imported}`);
+      } catch (e) { console.warn(`[garmin] user ${user_id}: ${e.message}`); }
+    }
+  };
+  setTimeout(tick, 30000).unref();
+  setInterval(tick, config.garminSyncMin * 60000).unref();
+}

@@ -14,5 +14,7 @@ export const config = {
   claudeBin: env.CLAUDE_BIN || 'claude',
   claudeModel: env.CLAUDE_MODEL || '',          // e.g. "sonnet" or "opus"; empty = CLI default
   claudeTimeoutMs: Number(env.CLAUDE_TIMEOUT_MS || 5 * 60 * 1000),
+  // Minutes between automatic Garmin Connect syncs (0 = off; "Sync now" still works).
+  garminSyncMin: Number(env.GARMIN_SYNC_MIN ?? 15),
   maxUploadMb: Number(env.MAX_UPLOAD_MB || 300),
 };

@@ -9,6 +9,8 @@ import activities from './routes/activities.js';
 import stats from './routes/stats.js';
 import gyms from './routes/gyms.js';
 import coach from './routes/coach.js';
+import garmin from './routes/garmin.js';
+import { startGarminSync } from './garmin/sync.js';
 
 const app = express();
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -29,7 +31,7 @@ app.use(express.json({ limit: '20mb' })); // long GPS tracks
 
 app.get('/api/health', (req, res) => res.json({ ok: true, name: config.appName }));
 app.use('/api', users);
-app.use('/api', authenticate, activities, stats, gyms, coach);
+app.use('/api', authenticate, activities, stats, gyms, coach, garmin);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 app.use(express.static(webDir, { index: 'index.html', maxAge: '1h' }));
@@ -41,6 +43,7 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: status === 413 ? `File too large (max ${config.maxUploadMb} MB)` : err.expose ? err.message : 'Server error' });
 });
 
+startGarminSync();
 app.listen(config.port, () => {
   console.log(`[sport] listening on :${config.port}, data in ${config.dataDir}, coach mode: ${config.coachMode}`);
 });

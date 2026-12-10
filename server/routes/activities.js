@@ -48,7 +48,7 @@ export function present(a, viewerId, full = false) {
     id: a.id, sport: a.sport, title: a.title, description: a.description,
     start_time: a.start_time, tz_offset_min: a.tz_offset_min,
     elapsed_s: a.elapsed_s, moving_s: a.moving_s, distance_m: a.distance_m, elev_gain_m: a.elev_gain_m,
-    volume_kg: a.volume_kg, feeling: a.feeling, visibility: a.visibility, plan_session_id: a.plan_session_id,
+    volume_kg: a.volume_kg, feeling: a.feeling, visibility: a.visibility, plan_session_id: a.plan_session_id, source: a.source || null,
     bests: json(a.bests, {}),
     gym,
     route: track.length > 1 ? downsample(track, full ? 400 : 120) : null,
@@ -97,12 +97,20 @@ r.get('/activities/:id', (req, res) => {
 
 // ---- create / edit ------------------------------------------------------
 r.post('/activities', (req, res) => {
-  const b = req.body || {};
+  const out = createActivity(req.user.id, req.body || {});
+  res.status(out.duplicate ? 200 : 201).json(out);
+});
+
+/**
+ * Creates an activity for a user (used by the API and by watch imports).
+ * Returns { activity, newTrophies, duplicate }.
+ */
+export function createActivity(userId, b, { source = null } = {}) {
   const sport = SPORTS.includes(b.sport) ? b.sport : 'other';
 
   if (b.client_uuid) {
-    const existing = db.prepare('SELECT id FROM activities WHERE client_uuid = ? AND user_id = ?').get(String(b.client_uuid), req.user.id);
-    if (existing) return res.json({ activity: present(loadVisible(existing.id, req.user.id), req.user.id), newTrophies: [], duplicate: true });
+    const existing = db.prepare('SELECT id FROM activities WHERE client_uuid = ? AND user_id = ?').get(String(b.client_uuid), userId);
+    if (existing) return { activity: present(loadVisible(existing.id, userId), userId), newTrophies: [], duplicate: true };
   }
 
   const track = cleanTrack(b.track);
@@ -112,7 +120,7 @@ r.post('/activities', (req, res) => {
 
   const elapsed = Math.max(0, Math.round(Number(b.elapsed_s) || sum?.elapsed_s || 0));
   const row = {
-    user_id: req.user.id, sport,
+    user_id: userId, sport,
     title: String(b.title || defaultTitle(sport, start, b.tz_offset_min)).slice(0, 120),
     description: b.description ? String(b.description).slice(0, 4000) : null,
     start_time: start,
@@ -129,20 +137,21 @@ r.post('/activities', (req, res) => {
     visibility: b.visibility === 'private' ? 'private' : 'everyone',
     plan_session_id: Number(b.plan_session_id) || null,
     client_uuid: b.client_uuid ? String(b.client_uuid).slice(0, 64) : null,
+    source,
   };
 
   const id = tx(() => {
     const cols = Object.keys(row);
     const info = db.prepare(`INSERT INTO activities (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...Object.values(row));
     const id = Number(info.lastInsertRowid);
-    if (row.plan_session_id) db.prepare('UPDATE plan_sessions SET activity_id = ? WHERE id = ? AND user_id = ?').run(id, row.plan_session_id, req.user.id);
+    if (row.plan_session_id) db.prepare('UPDATE plan_sessions SET activity_id = ? WHERE id = ? AND user_id = ?').run(id, row.plan_session_id, userId);
     return id;
   });
 
-  const newTrophies = evaluateTrophies(req.user.id, id);
-  if (b.coach_feedback !== false) queueFeedback(req.user.id, id);
-  res.status(201).json({ activity: present(loadVisible(id, req.user.id), req.user.id), newTrophies });
-});
+  const newTrophies = evaluateTrophies(userId, id);
+  if (b.coach_feedback !== false) queueFeedback(userId, id);
+  return { activity: present(loadVisible(id, userId), userId), newTrophies, duplicate: false };
+}
 
 function defaultTitle(sport, iso, tz = 0) {
   const h = new Date(Date.parse(iso) + (Number(tz) || 0) * 60000).getUTCHours();

@@ -420,3 +420,4 @@ th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: u
 .lim-inline .i { width: 12px; height: 12px; }
 .lim-inline.high, .lim-inline.out { color: #ff6b70; }
 .lim-inline.mid { color: var(--gold, #f2a541); }
+.icon-btn.spin .i { animation: spin 1s linear infinite; }

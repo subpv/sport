@@ -57,6 +57,10 @@ New versions are built automatically when code is pushed to `main`. In TrueNAS: 
 |---|---|
 | Coach says *"Claude is not logged in"* | Token missing or expired: run `claude setup-token` again and update `CLAUDE_CODE_OAUTH_TOKEN`. |
 | Coach is slow | A plan takes about 30–90 s. Requests are queued one at a time. Set `CLAUDE_MODEL: sonnet` for speed. |
-| Coach hits a limit | Coach calls share your Claude usage limits. Wait for the reset, or use the coach less often. |
+| Coach hits a limit | Coach calls share your Claude usage limits. The coach screen shows the 5-hour and weekly usage and when they reset. |
+| Limits show nothing | The usage bars appear after the first coach call, or when the server can reach `api.anthropic.com` with `CLAUDE_CODE_OAUTH_TOKEN`. |
+| Garmin: *Wrong email or password* although it is right | Too many attempts make Garmin block logins for a while: wait an hour. Log in once on connect.garmin.com to clear any prompts there. |
+| Garmin: *Login expired* | Garmin revoked the saved token (password change, or about a year passed). Press *Connect again* in Settings. |
+| Garmin imports nothing | Only activities newer than the "Import past" choice are imported. Press *Sync now* and check the error under the Garmin card. |
 | Permission denied on `/data` | The dataset must be owned by `apps` (568), or change `user:` in the YAML to match the owner. |
 | Want to try without Claude | Set `COACH_MODE: mock`. |

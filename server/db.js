@@ -173,7 +173,24 @@ CREATE TABLE IF NOT EXISTS coach_jobs (
   created_at  TEXT NOT NULL DEFAULT (datetime('now')),
   finished_at TEXT
 );
+
+-- Garmin Connect link: only Garmin's tokens are stored (encrypted), never the password.
+CREATE TABLE IF NOT EXISTS garmin_links (
+  user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  garmin_user   TEXT,                        -- display name from Garmin, for the settings page
+  tokens        TEXT NOT NULL,               -- AES-GCM encrypted {oauth1, oauth2}
+  status        TEXT NOT NULL DEFAULT 'ok',  -- ok | error | relink
+  error         TEXT,
+  last_sync     TEXT,
+  imported      INTEGER NOT NULL DEFAULT 0,
+  import_from   TEXT NOT NULL,               -- ISO time: activities before this are not imported
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
+
+// Small migrations for databases created by older versions.
+const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
+if (!hasColumn('activities', 'source')) db.exec('ALTER TABLE activities ADD COLUMN source TEXT');
 
 /** Run fn inside a transaction. */
 export function tx(fn) {

@@ -1,6 +1,6 @@
-import { patch, post, setToken, serverUrl, isNative, outbox } from '../api.js';
+import { get, patch, post, del, setToken, serverUrl, isNative, outbox } from '../api.js';
 import { state } from '../state.js';
-import { $, esc, icon, avatar, toast, confirmBox } from '../ui.js';
+import { $, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
 
 const COLORS = ['#4caf98', '#4f9dff', '#f76707', '#8065ab', '#f2a541', '#e9879a', '#22b8cf', '#a3e635'];
 
@@ -14,6 +14,7 @@ export async function render(view) {
       <label>${icon('smile')} Colour</label><div class="chips" id="colors">${COLORS.map((c) => `<span class="chip ${me.avatar_color === c ? 'on' : ''}" data-c="${c}" style="background:${c};width:36px;height:36px;padding:0;border-width:3px"></span>`).join('')}</div>
       <label>${icon('lock')} New password</label><input name="password" type="password" autocomplete="new-password" placeholder="Leave empty to keep" minlength="6">
       <button class="btn primary block" style="margin-top:14px">${icon('check')} Save</button></form>
+    <div class="card" id="garmin"></div>
     <div class="card">
       <div class="row nowrap">${icon('server', 'muted')}<span class="grow ellipsis small">${esc(serverUrl())}</span>${isNative() ? `<a class="btn sm ghost" href="#/server">${icon('pencil')}</a>` : ''}</div>
       ${outbox().length ? `<div class="row nowrap" style="margin-top:10px">${icon('wifi-off', 'muted')}<span class="small">${outbox().length} waiting to upload</span></div>` : ''}
@@ -36,8 +37,84 @@ export async function render(view) {
       e.target.password.value = '';
     } catch (err) { toast(err.message, 'error'); }
   };
+  garminCard($('#garmin'));
   $('#logout').onclick = async () => {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
     await post('/logout').catch(() => {}); setToken(''); state.me = null; location.hash = '#/login';
   };
+}
+
+// ---- Garmin Connect ---------------------------------------------------------------------------
+async function garminCard(el, st = null) {
+  try { st = st || await get('/garmin'); } catch { el.remove(); return; }
+  const head = (right = '') => `<div class="row nowrap"><span class="badge" style="background:#1d2a3a;color:#4f9dff;width:44px;height:44px">${icon('watch')}</span>
+    <div class="grow"><b>Garmin</b><div class="small muted">${st.linked ? esc(st.garmin_user || 'Connected') : 'Auto-import from your watch'}</div></div>${right}</div>`;
+  if (!st.linked) {
+    el.innerHTML = head(`<button class="btn primary sm" id="gLink">${icon('plus')} Connect</button>`);
+    $('#gLink', el).onclick = () => linkModal(el);
+    return;
+  }
+  const bad = st.status !== 'ok';
+  el.innerHTML = head(`<button class="icon-btn" id="gSync" title="Sync now">${icon('refresh-cw')}</button><button class="icon-btn" id="gOff" title="Disconnect">${icon('trash-2')}</button>`)
+    + `<div class="row small muted" style="margin-top:10px;gap:14px">
+        <span class="row nowrap" style="gap:4px">${icon(bad ? 'triangle-alert' : 'circle-check')} ${st.status === 'relink' ? 'Login expired' : bad ? 'Sync failed' : 'Syncing'}${st.autoMinutes && !bad ? ` every ${st.autoMinutes} min` : ''}</span>
+        ${st.last_sync ? `<span class="row nowrap" style="gap:4px">${icon('history')} ${when(sqlDate(st.last_sync))}</span>` : ''}
+        <span class="row nowrap" style="gap:4px">${icon('download')} ${st.imported || 0}</span></div>
+      ${bad && st.error ? `<p class="small" style="color:#ff6b70;margin:8px 0 0">${esc(st.error)}</p>` : ''}
+      ${st.status === 'relink' ? `<button class="btn primary block" id="gRe" style="margin-top:10px">${icon('watch')} Connect again</button>` : ''}`;
+  $('#gRe', el)?.addEventListener('click', () => linkModal(el));
+  $('#gSync', el).onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.classList.add('spin');
+    try {
+      const r = await post('/garmin/sync');
+      toast(r.imported ? `${r.imported} new from Garmin` : 'Up to date', 'ok');
+      garminCard(el, r.status);
+    } catch (err) { toast(err.message, 'error'); garminCard(el); }
+  };
+  $('#gOff', el).onclick = async () => {
+    if (!(await confirmBox('Disconnect Garmin? Imported activities stay.', 'Disconnect'))) return;
+    garminCard(el, await del('/garmin'));
+  };
+}
+
+function linkModal(el) {
+  let days = 7;
+  modal(`<h2>${icon('watch')} Garmin Connect</h2>
+    <form id="gf">
+      <label>${icon('user-round')} Garmin email</label><input name="email" type="email" autocomplete="username" required>
+      <label>${icon('lock')} Password</label><input name="password" type="password" autocomplete="current-password" required>
+      <label>${icon('history')} Import past</label>
+      <div class="chips" id="gDays">${[[0, 'None'], [7, '7 days'], [30, '30 days']].map(([d, l]) => `<span class="chip ${d === days ? 'on' : ''}" data-d="${d}">${l}</span>`).join('')}</div>
+      <p class="small muted" style="margin:12px 0 0">${icon('lock')} Your password is only used once to log in. The server keeps Garmin's login token, encrypted.</p>
+      <button class="btn primary big block" style="margin-top:14px" id="gGo">${icon('watch')} Connect</button>
+    </form>
+    <form id="gm" hidden>
+      <p>${icon('lock')} Garmin sent you a verification code.</p>
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" placeholder="123456" required style="font-size:1.4rem;text-align:center;letter-spacing:4px">
+      <button class="btn primary big block" style="margin-top:14px">${icon('check')} Verify</button>
+    </form>
+    <p class="small" id="gErr" style="color:#ff6b70"></p>`, {
+    onMount: (m, close) => {
+      const busy = (b, on) => { b.disabled = on; if (on) b.dataset.html = b.innerHTML, b.innerHTML = '<span class="spinner"></span>'; else if (b.dataset.html) b.innerHTML = b.dataset.html; };
+      const done = (r) => { close(); toast(r.imported ? `Garmin connected: ${r.imported} imported` : 'Garmin connected', 'ok'); garminCard(el, r.status); };
+      $('#gDays', m).onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; days = Number(c.dataset.d); [...$('#gDays', m).children].forEach((x) => x.classList.toggle('on', x === c)); };
+      $('#gf', m).onsubmit = async (e) => {
+        e.preventDefault();
+        const f = Object.fromEntries(new FormData(e.target));
+        const b = $('#gGo', m); busy(b, true); $('#gErr', m).textContent = '';
+        try {
+          const r = await post('/garmin/link', { email: f.email, password: f.password, days });
+          e.target.password.value = '';
+          if (r.mfa) { $('#gf', m).hidden = true; $('#gm', m).hidden = false; $('#gm input', m).focus(); return; }
+          done(r);
+        } catch (err) { $('#gErr', m).textContent = err.message; } finally { busy(b, false); }
+      };
+      $('#gm', m).onsubmit = async (e) => {
+        e.preventDefault();
+        const b = $('#gm button', m); busy(b, true); $('#gErr', m).textContent = '';
+        try { done(await post('/garmin/mfa', { code: e.target.code.value })); }
+        catch (err) { $('#gErr', m).textContent = err.message; } finally { busy(b, false); }
+      };
+    },
+  });
 }

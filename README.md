@@ -9,14 +9,15 @@ Runs on your TrueNAS SCALE server. Use it in the browser, the **Android app**, o
 
 | | |
 |---|---|
-| **Feed** | Everyone on your server sees each other's runs, rides and gym sessions with a map, photos and videos. Kudos 👏 and comments. Mark an activity "only me" to keep it private. |
-| **Record** | Big ▶ button. GPS tracking for run / ride / walk / hike (keeps running with the screen off in the Android app), a stopwatch for swim / other, and a gym logger. Recordings survive app restarts, and anything recorded offline uploads when you're back online. Import GPX from a watch, or add an activity manually. |
+| **Feed** | Everyone on your server sees each other's runs, rides and gym sessions with a map, photos and videos. Kudos and comments. Mark an activity "only me" to keep it private. |
+| **Record** | Big start button. GPS tracking for run / ride / walk / hike (keeps running with the screen off in the Android app), a stopwatch for swim / other, and a gym logger. Recordings survive app restarts, and anything recorded offline uploads when you're back online. Import GPX from a watch, or add an activity manually. Optional voice update every km. |
 | **3D flyover** | Replays your route over 3D terrain with live distance, time and pace, and records it as a video you can attach to the post. |
 | **Streaks** | Day streak and week streak (Strava-style: at least one activity per week), the last 7 days, and friends' streaks on the home screen. |
-| **Stats** | Totals for the week, month, year and all time per sport. A 12-week chart. Best efforts (400 m, 1 km, mile, 5K, 10K, half, marathon), found anywhere inside your runs. Longest / biggest climb records. Strength PRs with estimated 1RM and a trend line. |
+| **Stats** | Totals for the week, month, year and all time per sport. A 26-week activity heatmap and a 12-week chart. Best efforts (400 m, 1 km, mile, 5K, 10K, half, marathon), found anywhere inside your runs. Longest / biggest climb records. Strength PRs with estimated 1RM and a trend line. |
 | **Trophies** | 40 trophies (bronze → platinum) for distance, speed, streaks, gym volume, early-bird runs and more. |
 | **Coach** | Builds a week-by-week plan for the sports you pick, from your goals, history and personal bests. Shows today's session on the home screen with a *Start training* button. Gives feedback after every workout, and you can chat with it. |
 | **Gym** | Write down the equipment at your gym (shared with friends). The coach prescribes exact **weights, sets, reps and rest**, only with equipment your gym has, and adds weight when you rate a lift "easy". The logger has a rest timer. |
+| **Garmin** | Connect your Garmin account once in *Settings*. Every 15 minutes the server imports new watch activities (GPS track, distance, heart rate, calories) into your feed, streaks, stats and trophies. Your password is used only to log in; the server keeps Garmin's login token, encrypted. Works with two-step verification. If you also recorded the same workout in the app, the watch copy is skipped. |
 | **Friends** | Leaderboard by streak, km, time or workouts in the last 7 days. Athlete pages. |
 
 ## How the coach uses Claude (no API key)
@@ -31,6 +32,17 @@ The coach screen shows both as bars with their reset times, and the gym logger a
 limit is reached, the coach shows *No tokens* with the time it comes back, and new requests fail instantly instead of waiting.
 
 Set `COACH_MODE=mock` to try the app without Claude.
+
+## Garmin sync: how it works
+
+Garmin has no public API for personal use, so Sport logs in the way the Garmin Connect mobile app does (the
+same flow as the open-source *garth* library): your email and password go to Garmin once, Garmin returns a
+login token that stays valid for about a year, and the server stores only that token (AES-256-GCM, with a key in
+`DATA_DIR/secret.key` or `SECRET_KEY`). When Garmin stops accepting it, Settings shows *Login expired* with a
+*Connect again* button. `GARMIN_SYNC_MIN` sets the interval (default 15, `0` = only the *Sync now* button).
+
+Because this is an unofficial login, Garmin can change it at any time; if linking suddenly fails for everyone,
+update the app. Garmin also limits login attempts: after several wrong passwords, wait an hour.
 
 ## Install
 
