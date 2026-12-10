@@ -1,5 +1,6 @@
 import { get, post, patch, del, api, mediaUrl, isNative } from '../api.js';
 import { routeMap, flyover } from '../map.js';
+import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
 import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md } from '../ui.js';
 
@@ -19,6 +20,7 @@ export async function render(view, { params }) {
   view.innerHTML = `
     <div class="row nowrap" style="margin-bottom:12px"><button class="icon-btn" id="back" title="Back">${icon('arrow-left')}</button>
       <a href="#/athlete/${a.user.id}" class="row nowrap grow" style="gap:10px">${avatar(a.user, 40)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${when(a.start_time)}${a.source === 'garmin' ? ` · <span title="Synced from Garmin">${icon('watch')}</span>` : a.source === 'strava' ? ` · <span title="Imported from Strava" style="color:#fc4c02">${icon('route')}</span>` : ''}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div></a>
+      <button class="icon-btn" id="share" title="Share">${icon('share-2')}</button>
       ${a.mine ? `<button class="icon-btn" id="edit" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="del" title="Delete">${icon('trash-2')}</button>` : ''}</div>
     <div class="row nowrap" style="margin-bottom:8px">${sportBadge(a.sport, 40)}<h1 style="margin:0" class="grow">${esc(a.title)}</h1></div>
     ${a.description ? `<div class="md muted">${md(a.description)}</div>` : ''}
@@ -38,6 +40,7 @@ export async function render(view, { params }) {
     </div>`;
 
   $('#back').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/'));
+  $('#share').onclick = () => shareModal(a);
   if (hasMap) {
     const mk = (terrain) => { map?.remove(); map = routeMap($('#map'), a.track, { terrain }); if (terrain) map.once('load', () => map.easeTo({ pitch: 60, duration: 1200 })); };
     const waitLib = setInterval(() => { if (window.maplibregl) { clearInterval(waitLib); try { mk(false); } catch (e) { console.warn(e); } } }, 100);
@@ -161,47 +164,71 @@ function editModal(a) {
   });
 }
 
-// ---- 3D flyover ----------------------------------------------------------------
+// ---- share card ----------------------------------------------------------------
+function shareModal(a) {
+  const fname = `${(a.title || 'activity').replace(/[^\w-]+/g, '_')}.png`;
+  let blob = null;
+  modal(`<h2>${icon('share-2')} Share</h2>
+    <div class="share-prev" id="sharePrev"><div class="sk" style="width:100%;height:100%"></div></div>
+    <div class="row nowrap" style="gap:8px;margin-top:14px">
+      <button class="btn primary big grow" id="shareGo" disabled>${icon('send')} Share</button>
+      ${isNative() ? '' : `<button class="btn big" id="shareSave" disabled title="Save image">${icon('download')}</button>`}</div>`, {
+    onMount: async (m, close) => {
+      try {
+        blob = await shareCard(a);
+        const url = URL.createObjectURL(blob);
+        $('#sharePrev', m).innerHTML = `<img src="${url}" alt="">`;
+        $('#shareGo', m).disabled = false; if ($('#shareSave', m)) $('#shareSave', m).disabled = false;
+      } catch (e) { $('#sharePrev', m).innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+      $('#shareGo', m).onclick = async () => {
+        try { const r = await shareFile(blob, fname, { text: shareText(a), title: a.title }); if (r === 'downloaded') toast('Image saved', 'ok'); else if (r === 'shared') close(); }
+        catch (e) { toast(e.message, 'error'); }
+      };
+      $('#shareSave', m)?.addEventListener('click', () => { const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = fname; l.click(); });
+    },
+  });
+}
+
+// ---- 3D flyover: starts straight away; your own activities are recorded at the same time ----
 function openFlyover(a) {
+  const record = a.mine && 'MediaRecorder' in window;
   const el = document.createElement('div');
   el.className = 'fly';
   el.innerHTML = `<div class="fly-map" id="flymap"></div>
     <button class="fab fly-close" id="flyClose" title="Close">${icon('x')}</button>
-    <div class="fly-status hidden" id="flyStatus"></div>
-    <div class="fly-bar" id="flyBar">
-      <button class="btn primary big" id="flyPlay">${icon('play')} Play</button>
-      ${a.mine ? `<button class="btn teal big" id="flyRec">${icon('video')} Record</button>` : ''}
-    </div>`;
+    <div class="fly-status ${record ? 'rec' : ''}" id="flyStatus">${record ? 'REC' : `<span class="spinner sm"></span>`}</div>
+    <div class="fly-bar hidden" id="flyBar"></div>`;
   document.body.append(el);
   const fo = flyover($('#flymap', el), a);
   const status = $('#flyStatus', el), bar = $('#flyBar', el);
-  const close = () => { fo.destroy(); el.remove(); };
+  let closed = false;
+  const close = () => { closed = true; fo.destroy(); el.remove(); };
   $('#flyClose', el).onclick = close;
 
-  const busy = (on, text = '', rec = false) => { bar.classList.toggle('hidden', on); status.classList.toggle('hidden', !on); status.classList.toggle('rec', rec); status.textContent = text; };
-
-  $('#flyPlay', el).onclick = async () => { busy(true, 'Playing…'); await fo.play(false); busy(false); };
-  $('#flyRec', el)?.addEventListener('click', async () => {
-    busy(true, 'Recording', true);
-    let blob;
-    try { blob = await fo.play(true); } catch (e) { toast(e.message, 'error'); busy(false); return; }
-    busy(false);
+  (async () => {
+    let blob = null;
+    try { blob = await fo.play(record); } catch (e) { if (!closed) toast(e.message, 'error'); }
+    if (closed) return;
+    status.classList.add('hidden');
+    const again = `<button class="btn big" id="flyAgain" title="Replay">${icon('rotate-ccw')}</button>`;
+    if (!blob) { bar.innerHTML = again; bar.classList.remove('hidden'); $('#flyAgain', el).onclick = () => { close(); openFlyover(a); }; return; }
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    const url = URL.createObjectURL(blob);
-    bar.innerHTML = `<button class="btn teal" id="flySave">${icon('upload')} Post</button>${isNative() ? '' : `<a class="btn" href="${url}" download="${a.title.replace(/[^\w-]+/g, '_')}-flyover.${ext}">${icon('download')} Save</a>`}<button class="btn" id="flyAgain">${icon('rotate-ccw')}</button>`;
-    $('#flyAgain', el).onclick = () => { URL.revokeObjectURL(url); close(); openFlyover(a); };
-    $('#flySave', el).onclick = async () => {
-      $('#flySave', el).disabled = true;
-      $('#flySave', el).innerHTML = '<span class="spinner"></span>';
+    const file = `${(a.title || 'flyover').replace(/[^\w-]+/g, '_')}-flyover.${ext}`;
+    bar.innerHTML = `<button class="btn primary big" id="flyShare">${icon('send')} Share</button>
+      <button class="btn teal big" id="flyPost">${icon('upload')} Post</button>${again}`;
+    bar.classList.remove('hidden');
+    $('#flyAgain', el).onclick = () => { close(); openFlyover(a); };
+    $('#flyShare', el).onclick = async () => {
+      try { const r = await shareFile(blob, file, { text: shareText(a), title: a.title }); if (r === 'downloaded') toast('Video saved', 'ok'); }
+      catch (e) { toast(e.message, 'error'); }
+    };
+    $('#flyPost', el).onclick = async () => {
+      const b = $('#flyPost', el); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
       const fd = new FormData();
       fd.append('kind', 'flyover');
       fd.append('files', new File([blob], `flyover.${ext}`, { type: blob.type }));
-      try {
-        await api('POST', `/activities/${a.id}/media`, fd);
-        toast('Flyover posted', 'ok');
-        close();
-        location.reload();
-      } catch (e) { toast(e.message, 'error'); $('#flySave', el).disabled = false; $('#flySave', el).innerHTML = `${icon('upload')} Post`; }
+      try { await api('POST', `/activities/${a.id}/media`, fd); toast('Flyover posted', 'ok'); close(); location.reload(); }
+      catch (e) { toast(e.message, 'error'); b.disabled = false; b.innerHTML = `${icon('upload')} Post`; }
     };
-  });
+  })();
 }

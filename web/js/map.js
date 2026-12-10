@@ -151,7 +151,8 @@ export function routeMap(container, route, { interactive = true, terrain = false
     new maplibregl.Marker({ color: '#22c55e', scale: 0.7 }).setLngLat(lngLat(route)[0]).addTo(map);
     new maplibregl.Marker({ color: '#ef4444', scale: 0.7 }).setLngLat(lngLat(route).at(-1)).addTo(map);
   });
-  if (interactive) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  // Zoom buttons only with a mouse: on phones pinch does the same and the buttons just cover the route.
+  if (interactive && matchMedia('(pointer: fine)').matches) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   // No map server reachable (offline, blocked): draw the route on its own so the card isn't empty.
   let loaded = false;
   map.on('load', () => { loaded = true; container.querySelector('.map-fallback')?.remove(); });
@@ -235,7 +236,6 @@ export function flyover(container, activity) {
     attributionControl: { compact: true }, pitch: 0, maxPitch: 80,
     canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,
   });
-  container._map = map; // handy for debugging in the browser console
   const overlay = document.createElement('div');
   overlay.className = 'fly-overlay';
   container.append(overlay);
@@ -248,7 +248,7 @@ export function flyover(container, activity) {
     map.addLayer({ id: 'done', type: 'line', source: 'done', paint: { 'line-color': ACCENT, 'line-width': 6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
     map.addSource('head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 9, 'circle-color': ACCENT, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
-    map.once('idle', res);
+    map.once('idle', res); setTimeout(res, 2500); // don't wait forever for every terrain tile
   }));
 
   let stopped = false;
@@ -294,14 +294,12 @@ export function flyover(container, activity) {
     };
     map.on('render', frame);
 
-    // intro: overview, then swoop down to the start
-    map.fitBounds(bounds(prep.pts), { padding: 60, pitch: 30, duration: 1500 });
-    await wait(1700);
+    // intro: one quick swoop from the overview down to the start
     const start = at(prep, 0), ahead = at(prep, Math.min(prep.total, 250));
     let camBearing = bearing([start.lat, start.lon], [ahead.lat, ahead.lon]);
-    map.flyTo({ center: [start.lon, start.lat], zoom: 15.5, pitch: 62, bearing: camBearing, duration: 2500 });
-    await wait(2600);
-    await waitIdle(2500);
+    map.flyTo({ center: [start.lon, start.lat], zoom: 15.5, pitch: 62, bearing: camBearing, duration: 1800, essential: true });
+    await wait(1850);
+    await waitIdle(1200);
 
     const seconds = Math.min(45, Math.max(16, 10 + (prep.total / 1000) * 2.2));
     const t0 = performance.now();
