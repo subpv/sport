@@ -31,7 +31,8 @@ app.use('/api', (req, res, next) => {
 });
 app.use(express.json({ limit: '20mb' })); // long GPS tracks
 
-app.get('/api/health', (req, res) => res.json({ ok: true, name: config.appName }));
+const version = { version: process.env.SPORT_VERSION || 'dev', commit: (process.env.SPORT_COMMIT || 'local').slice(0, 7) };
+app.get('/api/health', (req, res) => res.json({ ok: true, name: config.appName, ...version }));
 app.get('/api/strava/callback', stravaCallback); // public: Strava sends the browser here
 app.use('/api', users);
 app.use('/api', authenticate, activities, stats, gyms, coach, garmin, strava);
@@ -56,8 +57,13 @@ app.get('/app/sport.apk', (req, res) => {
   res.type('application/vnd.android.package-archive').sendFile(file, { headers: { 'Content-Disposition': 'attachment; filename="Sport.apk"' } });
 });
 
-app.use(express.static(webDir, { index: 'index.html', maxAge: '1h' }));
-app.get(/^\/(?!api\/).*/, (req, res) => res.sendFile(join(webDir, 'index.html')));
+// Page + code: browsers check for a newer copy every time (cheap 304s), so an update shows up straight away.
+// Fonts, icons and vendored libraries rarely change: cache those for a day.
+app.use(express.static(webDir, {
+  index: 'index.html',
+  setHeaders: (res, file) => res.set('Cache-Control', /[\\/](fonts|icons|vendor)[\\/]/.test(file) ? 'public, max-age=86400' : 'no-cache'),
+}));
+app.get(/^\/(?!api\/).*/, (req, res) => res.set('Cache-Control', 'no-cache').sendFile(join(webDir, 'index.html')));
 
 app.use((err, req, res, next) => {
   console.error(err);

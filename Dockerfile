@@ -22,6 +22,10 @@ RUN node scripts/vendor.js
 # CI puts the signed Android APK + latest.json here; the app updates itself from it (empty in local builds)
 COPY apk ./apk
 ENV SPORT_APK_DIR=/app/apk
+# shown at the bottom of Settings, so you can see which version is running
+ARG APP_VERSION=dev
+ARG GIT_SHA=local
+ENV SPORT_VERSION=$APP_VERSION SPORT_COMMIT=$GIT_SHA
 
 # /data holds the database, uploaded photos/videos and Claude's config. Mount it!
 RUN mkdir -p /data/home && chmod -R 777 /data

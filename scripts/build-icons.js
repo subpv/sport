@@ -11,7 +11,7 @@ const NAMES = `person-running person-swimming person-walking hiking-stick bike d
 house chart-column circle-plus brain menu trophy users settings flame calendar calendar-days clock timer gauge route
 map-pin thumbs-up message-circle camera video clapperboard play pause square check x trash-2 pencil chevron-right
 chevron-left arrow-left upload download send lock satellite layers target trending-up plus minus log-out server
-volume-2 volume-x circle-check sparkles heart-pulse medal award crown star sunrise moon list-checks history
+volume-2 volume-x circle-check sparkles heart-pulse medal award crown star sunrise moon list-checks history tag
 skip-forward rotate-ccw image cloud-upload file-up info triangle-alert weight footprints share-2 eye smile frown
 meh laugh angry activity cable cog chart-line hourglass bed scale refresh-cw ellipsis sport-shoe watch rocket goal
 user-round wifi-off biceps-flexed battery-low`.split(/\s+/).filter(Boolean);

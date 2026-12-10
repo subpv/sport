@@ -26,7 +26,9 @@ export async function render(view) {
       ${isNative() ? `<div class="row nowrap" style="margin-top:10px">${icon('download', 'muted')}<span class="grow small">App <b id="appVer">…</b></span><button class="btn sm ghost" id="chkUpd">${icon('refresh-cw')} Check for updates</button></div>` : ''}
       ${outbox().length ? `<div class="row nowrap" style="margin-top:10px">${icon('wifi-off', 'muted')}<span class="small">${outbox().length} waiting to upload</span></div>` : ''}
       <button class="btn ghost block" id="logout" style="margin-top:14px;color:#ff8a65">${icon('log-out')} Log out</button></div>
-    <p class="small muted" style="text-align:center">Maps © OpenStreetMap · OpenFreeMap · Icons: Lucide</p>`;
+    <p class="small muted" style="text-align:center;margin-bottom:4px">Maps © OpenStreetMap · OpenFreeMap · Icons: Lucide</p>
+    <p class="small muted" style="text-align:center;margin-top:0;opacity:.7" id="srvVer">${icon('tag')} Sport …</p>`;
+  get('/health').then((h) => { if ($('#srvVer')) $('#srvVer').innerHTML = `${icon('tag')} Sport ${esc(h.version || 'dev')} · ${esc(h.commit || '')}`; }).catch(() => {});
   let color = me.avatar_color;
   $('#colors').onclick = (e) => {
     const c = e.target.dataset.c; if (!c) return;
