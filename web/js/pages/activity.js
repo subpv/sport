@@ -196,7 +196,7 @@ function openFlyover(a) {
   el.className = 'fly';
   el.innerHTML = `<div class="fly-map" id="flymap"></div>
     <button class="fab fly-close" id="flyClose" title="Close">${icon('x')}</button>
-    <div class="fly-status ${record ? 'rec' : ''}" id="flyStatus">${record ? 'REC' : `<span class="spinner sm"></span>`}</div>
+    <div class="fly-status ${record ? 'recording' : ''}" id="flyStatus">${record ? 'REC' : `<span class="spinner sm"></span>`}</div>
     <div class="fly-bar hidden" id="flyBar"></div>`;
   document.body.append(el);
   const fo = flyover($('#flymap', el), a);
