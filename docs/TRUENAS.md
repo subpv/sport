@@ -96,7 +96,7 @@ restarts. If you see an error about `app.redeploy`, open *Apps → sport* and us
 | Problem | Fix |
 |---|---|
 | Coach says *"Claude is not logged in"* | Token missing or expired: run `claude setup-token` again and update `CLAUDE_CODE_OAUTH_TOKEN`. |
-| Coach is slow | A plan takes about 30–90 s. Requests are queued one at a time. Set `CLAUDE_MODEL: sonnet` for speed. |
+| Coach is slow | A plan takes about 30–90 s. Requests are queued one at a time. The coach uses Opus by default; set `CLAUDE_MODEL: sonnet` for speed. |
 | Coach hits a limit | Coach calls share your Claude usage limits. The coach screen shows the 5-hour and weekly usage and when they reset. |
 | Limits show nothing | The usage bars appear after the first coach call, or when the server can reach `api.anthropic.com` with `CLAUDE_CODE_OAUTH_TOKEN`. |
 | Garmin: *Wrong email or password* although it is right | Too many attempts make Garmin block logins for a while: wait an hour. Log in once on connect.garmin.com to clear any prompts there. |

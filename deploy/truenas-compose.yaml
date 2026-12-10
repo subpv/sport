@@ -18,6 +18,6 @@ services:
       # STRAVA_CLIENT_ID: "123456"     # optional, Strava import: see docs/TRUENAS.md section 5
       # STRAVA_CLIENT_SECRET: ...
       # PUBLIC_URL: https://sport.example.com
-      # CLAUDE_MODEL: sonnet            # optional: sonnet (default-ish, fast) or opus (smarter, uses more of your limit)
+      # CLAUDE_MODEL: opus              # optional: opus (default, newest and smartest) or sonnet (faster, uses less of your limit)
     volumes:
       - /mnt/tank/apps/sport:/data      # CHANGE "tank" to your pool; create the dataset first

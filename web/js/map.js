@@ -3,7 +3,7 @@
 
 import { esc, km, duration, paceLabel } from './ui.js';
 
-export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+export const STYLE_URL = 'https://tiles.openfreemap.org/styles/fiord'; // dark blue-grey, fits the app
 const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const ATTRIB = '© OpenFreeMap © OpenStreetMap';
 const ACCENT = '#f76707';
@@ -103,7 +103,7 @@ function addTerrain(map, exaggeration = 1.4) {
     map.addSource('dem', { type: 'raster-dem', tiles: [TERRAIN_TILES], encoding: 'terrarium', tileSize: 256, maxzoom: 14 });
   }
   map.setTerrain({ source: 'dem', exaggeration });
-  try { map.setSky?.({ 'sky-color': '#8ec5ff', 'horizon-color': '#dbeafe', 'fog-color': '#e2e8f0', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4 }); } catch { /* older maplibre */ }
+  try { map.setSky?.({ 'sky-color': '#16202f', 'horizon-color': '#45516e', 'fog-color': '#45516e', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.4 }); } catch { /* older maplibre */ }
 }
 
 export function routeMap(container, route, { interactive = true, terrain = false } = {}) {

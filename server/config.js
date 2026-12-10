@@ -12,7 +12,7 @@ export const config = {
   // mock   = canned answers, for development without Claude
   coachMode: env.COACH_MODE || 'claude',
   claudeBin: env.CLAUDE_BIN || 'claude',
-  claudeModel: env.CLAUDE_MODEL || '',          // e.g. "sonnet" or "opus"; empty = CLI default
+  claudeModel: env.CLAUDE_MODEL ?? 'opus',      // "opus" = the newest Opus; "sonnet" is faster and uses less of your limit; empty = CLI default
   claudeTimeoutMs: Number(env.CLAUDE_TIMEOUT_MS || 5 * 60 * 1000),
   // Minutes between automatic Garmin Connect syncs (0 = off; "Sync now" still works).
   garminSyncMin: Number(env.GARMIN_SYNC_MIN ?? 15),
