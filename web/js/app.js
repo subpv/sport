@@ -53,6 +53,7 @@ async function route() {
 
   if (!isPublic && !state.me) {
     try { await refreshMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
+    flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});
   }
   // New here (or never told the coach anything): the welcome flow, once.
   if (!isPublic && page === 'home' && !state.me.has_profile && !localStorage.getItem(`welcome-skip-${state.me.id}`)) { location.hash = '#/welcome'; return; }
@@ -89,6 +90,12 @@ const retryBtn = () => `<button class="btn" id="retry">${icon('refresh-cw')} Try
 const bindRetry = () => { const b = $('#retry'); if (b) b.onclick = () => { state.me = null; route(); }; };
 
 window.addEventListener('hashchange', route);
+// Hide the bottom bar while typing on a phone (it would sit on top of the keyboard).
+if (matchMedia('(pointer: coarse)').matches) {
+  const typing = (el) => el?.matches?.('textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit])');
+  document.addEventListener('focusin', (e) => { if (typing(e.target)) document.body.classList.add('kb-open'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.classList.remove('kb-open'); }, 50));
+}
 window.addEventListener('online', async () => { const n = await flushOutbox(); if (n) toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok'); });
 
 // Android back button: go back in the app instead of closing it
@@ -101,4 +108,3 @@ window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
 startI18n();
 route();
 startUpdateChecks();
-if (token()) flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});

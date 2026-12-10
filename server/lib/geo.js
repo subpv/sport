@@ -87,7 +87,25 @@ export const BEST_EFFORT_DISTANCES = {
   swim: [100, 400, 1000, 1500],
 };
 
-/** Fastest time (s) to cover each distance anywhere inside the track (sliding window). */
+/** Earliest time at which cumulative distance s is reached (interpolated). */
+function firstTimeAt(track, d, s) {
+  let lo = 0, hi = d.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] >= s) hi = m; else lo = m + 1; }
+  return timeAt(track, d, lo, s);
+}
+/** Latest time at which cumulative distance is still s (after a pause, the moment you set off again). */
+function lastTimeAt(track, d, s) {
+  let lo = 0, hi = d.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (d[m] <= s) lo = m; else hi = m - 1; }
+  if (lo >= d.length - 1) return track[lo][3];
+  return timeAt(track, d, lo + 1, s);
+}
+
+/**
+ * Fastest time (s) to cover each distance anywhere inside the track. Time is linear between
+ * points, so the fastest window starts or ends exactly on a point: trying both is exact, and
+ * never slower than any single split.
+ */
 export function bestEfforts(track, sport) {
   const targets = BEST_EFFORT_DISTANCES[sport] || [];
   if (track.length < 2 || !targets.length) return {};
@@ -97,15 +115,9 @@ export function bestEfforts(track, sport) {
   for (const D of targets) {
     if (total < D) continue;
     let best = Infinity;
-    let i = 0;
-    for (let j = 1; j < track.length; j++) {
-      if (d[j] < D) continue;
-      // advance i while the window starting at i+1 is still at least D long
-      while (i + 1 < j && d[j] - d[i + 1] >= D) i++;
-      const startT = track[i][3];
-      const endT = timeAt(track, d, j, d[i] + D);
-      const t = endT - startT;
-      if (t > 0 && t < best) best = t;
+    for (let i = 0; i < track.length; i++) {
+      if (d[i] + D <= total) { const t = firstTimeAt(track, d, d[i] + D) - lastTimeAt(track, d, d[i]); if (t > 0 && t < best) best = t; }
+      if (d[i] - D >= 0) { const t = firstTimeAt(track, d, d[i]) - lastTimeAt(track, d, d[i] - D); if (t > 0 && t < best) best = t; }
     }
     if (Number.isFinite(best)) result[D] = Math.round(best);
   }

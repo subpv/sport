@@ -35,3 +35,14 @@ test('cleanTrack drops invalid points and backwards time', () => {
   const t = cleanTrack([[52, 4, 1, 0, 0], ['x', 4, 1, 1, 0], [52.0001, 4, 1, 5, 0], [52.0002, 4, 1, 3, 0], [99, 4, 1, 6, 0]]);
   assert.equal(t.length, 2);
 });
+
+test('best 1k is never slower than the fastest split, even with sparse points', () => {
+  // points every 40-80 m at varying pace, so split boundaries fall between points
+  let lat = 52, t = 0, seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const tr = [];
+  for (let i = 0; i < 300; i++) { const dm = 40 + rnd() * 40; lat += dm / 111195; t += dm / (2.6 + rnd() * 1.4); tr.push([lat, 4.9, null, Math.round(t * 10) / 10, 0]); }
+  const track = cleanTrack(tr);
+  const fastest = Math.min(...splits(track).filter((s) => !s.partial).map((s) => s.time_s));
+  assert.ok(bestEfforts(track, 'run')[1000] <= fastest, `best ${bestEfforts(track, 'run')[1000]} vs split ${fastest}`);
+});

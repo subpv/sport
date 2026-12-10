@@ -1,3 +1,4 @@
+import { loc } from '../i18n.js';
 import { get, post, patch, del, api, mediaUrl, isNative } from '../api.js';
 import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
@@ -12,7 +13,7 @@ export async function render(view, { params }) {
   const [pv, pu] = paceParts(a.sport, a.distance_m, t);
 
   const tiles = a.sport === 'gym'
-    ? [['clock', durationWords(t), 'Time'], ...(a.gym?.exercises?.length ? [['dumbbell', a.gym.exercises.length, 'Exercises'], ['weight', `${Math.round(a.volume_kg).toLocaleString()}`, 'kg lifted']] : [])]
+    ? [['clock', durationWords(t), 'Time'], ...(a.gym?.exercises?.length ? [['dumbbell', a.gym.exercises.length, 'Exercises'], ['weight', `${Math.round(a.volume_kg).toLocaleString(loc())}`, 'kg lifted']] : [])]
     : [['route', km(a.distance_m), 'km'], ['timer', duration(t), 'Moving'], ['gauge', pv, pu],
        ['trending-up', Math.round(a.elev_gain_m), 'm climb'], ['clock', duration(a.elapsed_s), 'Elapsed'],
        [a.feeling ? FEELINGS[a.feeling - 1][0] : 'meh', a.feeling ? FEELINGS[a.feeling - 1][1] : '–', 'Feeling']];
@@ -63,7 +64,7 @@ export async function render(view, { params }) {
   };
   $('#clist').onclick = async (e) => {
     const b = e.target.closest('[data-del-comment]');
-    if (!b) return;
+    if (!b || !(await confirmBox('Delete this comment?', 'Delete'))) return;
     await del(`/comments/${b.dataset.delComment}`);
     b.closest('.comment').remove();
   };
@@ -133,7 +134,7 @@ function elevationSvg(track) {
   return `<svg class="elev" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
     <polygon points="0,${H} ${path.join(' ')} ${W},${H}" fill="rgba(247,103,7,.25)"/>
     <polyline points="${path.join(' ')}" fill="none" stroke="#f76707" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-    <div class="row between small muted"><span>${icon('minus')} ${Math.round(lo)} m</span><span>${icon('trending-up')} ${Math.round(hi)} m</span></div>`;
+    <div class="row between small muted"><span>Lowest ${Math.round(lo)} m</span><span>Highest ${Math.round(hi)} m</span></div>`;
 }
 
 const mediaHtml = (a) => a.media.map((m) => `<div class="m">${m.mime.startsWith('video')
@@ -148,7 +149,7 @@ function editModal(a) {
   modal(`<h2>${icon('pencil')} Edit</h2><form id="ef">
     <label>${icon('pencil')} Title</label><input name="title" value="${esc(a.title)}" required>
     <label>${icon('message-circle')} Notes</label><textarea name="description">${esc(a.description || '')}</textarea>
-    ${a.sport === 'gym' || a.track ? '' : `<label>${icon('activity')} Sport</label><div class="chips" id="esport">${Object.entries(SPORTS).filter(([k]) => k !== 'gym').map(([k, s]) => `<span class="chip ${k === a.sport ? 'on' : ''}" data-v="${k}">${sportIcon(k)} ${s.label}</span>`).join('')}</div>`}
+    ${a.sport === 'gym' ? '' : `<label>${icon('activity')} Sport</label><div class="chips" id="esport">${Object.entries(SPORTS).filter(([k, s]) => k !== 'gym' && (!a.track?.length || s.gps)).map(([k, s]) => `<span class="chip ${k === a.sport ? 'on' : ''}" data-v="${k}">${sportIcon(k)} ${s.label}</span>`).join('')}</div>`}
     <label class="check"><input type="checkbox" name="private" ${a.visibility === 'private' ? 'checked' : ''}> ${icon('lock')} Only me</label>
     <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {

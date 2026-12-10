@@ -19,6 +19,9 @@ const METRICS = [
   ['score', 'Score', '/100', 'star', 1],
   ['metabolic_age', 'Metabolic age', 'years', 'clock', -1],
 ];
+// Same plausible ranges as the server (server/lib/body.js): the form refuses anything outside them.
+const BOUNDS = { weight_kg: [30, 300], muscle_kg: [5, 150], fat_pct: [1, 75], fat_kg: [0.5, 250], lean_kg: [10, 200], water_l: [5, 120], protein_kg: [1, 40],
+  minerals_kg: [0.5, 15], visceral: [1, 60], bmr_kcal: [500, 5000], bmi: [10, 80], score: [0, 100], metabolic_age: [5, 120] };
 const SEGMENTS = [['right_arm', 'Right arm'], ['left_arm', 'Left arm'], ['trunk', 'Trunk'], ['right_leg', 'Right leg'], ['left_leg', 'Left leg']];
 const M = Object.fromEntries(METRICS.map((m) => [m[0], m]));
 const fmt = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
@@ -145,8 +148,8 @@ async function follow(job, rerender, id) {
 function editModal(s, rerender, latest = null) {
   const d = s?.data || {};
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  const field = ([k, label, unit]) => `<div><label>${label}${unit ? ` <span class="muted">(${unit})</span>` : ''}</label><input name="${k}" type="number" step="any" inputmode="decimal" value="${d[k] ?? ''}" placeholder="${latest?.data[k] ?? ''}"></div>`;
-  const segField = ([k, label]) => `<div><label>${label}</label><input name="seg_${k}" type="number" step="any" inputmode="decimal" value="${d.segments?.[k] ?? ''}"></div>`;
+  const field = ([k, label, unit]) => `<div><label>${label}${unit ? ` <span class="muted">(${unit})</span>` : ''}</label><input name="${k}" type="number" step="any" inputmode="decimal" min="${BOUNDS[k][0]}" max="${BOUNDS[k][1]}" value="${d[k] ?? ''}" placeholder="${latest?.data[k] ?? ''}"></div>`;
+  const segField = ([k, label]) => `<div><label>${label}</label><input name="seg_${k}" type="number" step="any" inputmode="decimal" min="0.1" max="80" value="${d.segments?.[k] ?? ''}"></div>`;
   modal(`<h2>${icon('scale')} ${s ? 'Body scan' : 'Enter values'}</h2>
     ${s?.has_file ? `<a class="scan-file" href="${fileUrl(s)}" target="_blank" rel="noopener">${s.mime === 'application/pdf' ? `${icon('file-up')} Open PDF` : `<img src="${fileUrl(s)}" alt="Scan">`}</a>` : ''}
     ${s?.status === 'ok' && s.has_file ? `<p class="small muted" style="margin:6px 0 0">${icon('sparkles')} Read by the coach. Check the numbers against the printout.</p>` : ''}

@@ -3,7 +3,7 @@ import { Recorder } from '../gps.js';
 import { liveMap } from '../map.js';
 import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
 import { sessionCard } from './home.js';
-import { gymLogger } from './gymlog.js';
+import { gymLogger, gymStore } from './gymlog.js';
 import { celebrateSave } from '../celebrate.js';
 import { t, isGerman } from '../i18n.js';
 
@@ -15,17 +15,33 @@ export async function render(view, { mode, params }) {
     view.innerHTML = loading();
     const s = await get(`/coach/sessions/${params[0]}`);
     if (s.sport === 'gym') return gymLogger(view, { session: s });
-    if (SPORTS[s.sport]?.gps) { gpsRecorder(view, s.sport, s); return cleanup; }
-    return timerRecorder(view, s.sport, s);
+    if (!(await mayReplace(s.sport))) return;
+    if (SPORTS[s.sport]?.gps) gpsRecorder(view, s.sport, s); else timerRecorder(view, s.sport, s);
+    return cleanup;
   }
   if (mode === 'sport') {
     const sport = SPORTS[params[0]] ? params[0] : 'run';
     if (sport === 'gym') return gymLogger(view, {});
-    if (SPORTS[sport].gps) { gpsRecorder(view, sport); return cleanup; }
-    return timerRecorder(view, sport);
+    if (!(await mayReplace(sport))) return;
+    if (SPORTS[sport].gps) gpsRecorder(view, sport); else timerRecorder(view, sport);
+    return cleanup;
   }
   return picker(view);
 }
+
+/** Starting another sport would replace an unfinished recording: ask first. */
+async function mayReplace(sport) {
+  const saved = Recorder.saved();
+  if (!saved?.startedAt || saved.sport === sport) return true;
+  const ok = await confirmBox(`You have an unfinished ${sportLabel(saved.sport).toLowerCase()}. Discard it and start a new ${sportLabel(sport).toLowerCase()}?`, 'Discard');
+  if (ok) Recorder.clear(); else location.hash = '#/record';
+  return ok;
+}
+
+const unfinishedInfo = (s) => {
+  const moving = Math.max(0, (Date.now() - s.startedAt) / 1000 - s.pausedTotal - (s.paused && s.pausedAt ? (Date.now() - s.pausedAt) / 1000 : 0));
+  return [s.gps !== false && s.distance ? `${km(s.distance)} km` : null, duration(moving), s.paused ? 'paused' : 'running'].filter(Boolean).join(' · ');
+};
 
 const sportChips = (name, selected, gpsOnly = false) => `<div class="chips" data-pick="${name}">${Object.entries(SPORTS).filter(([, s]) => !gpsOnly || s.gps).map(([k, s]) => `<span class="chip ${k === selected ? 'on' : ''}" data-v="${k}">${sportIcon(k)} ${s.label}</span>`).join('')}</div>`;
 function bindChips(root) {
@@ -40,10 +56,10 @@ const chipValue = (root, name) => $(`[data-pick="${name}"] .chip.on`, root)?.dat
 // ---------------------------------------------------------------------------
 function picker(view) {
   const saved = Recorder.saved();
-  const gymSaved = localStorage.getItem('gymlog');
+  const gymSaved = localStorage.getItem(gymStore());
   view.innerHTML = `
     <h1>Record</h1>
-    ${saved ? `<div class="card row nowrap">${sportBadge(saved.sport, 44)}<div class="grow"><b>Unfinished ${sportLabel(saved.sport).toLowerCase()}</b><div class="small muted">${km(saved.distance)} km</div></div>
+    ${saved?.startedAt ? `<div class="card row nowrap">${sportBadge(saved.sport, 44)}<div class="grow"><b>Unfinished ${sportLabel(saved.sport).toLowerCase()}</b><div class="small muted">${unfinishedInfo(saved)}</div></div>
       <button class="icon-btn" id="discard" title="Discard">${icon('trash-2')}</button><a class="btn primary" href="#/record/${saved.sport}">${icon('play')} Resume</a></div>` : ''}
     ${gymSaved ? `<div class="card row nowrap">${sportBadge('gym', 44)}<div class="grow"><b>Unfinished gym session</b></div><button class="icon-btn" id="gymDiscard" title="Discard">${icon('trash-2')}</button><a class="btn primary" href="#/record/gym">${icon('play')} Resume</a></div>` : ''}
     <div class="sport-pick">${Object.entries(SPORTS).map(([k, s]) => `<button data-s="${k}">${sportBadge(k, 52)}${s.label}</button>`).join('')}
@@ -51,11 +67,11 @@ function picker(view) {
       <label class="alt" title="Import a GPX file from your watch"><span class="badge" style="--c:#8d96a7;width:52px;height:52px">${icon('file-up')}</span>GPX file<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/octet-stream" hidden></label>
     </div>`;
 
-  $$('.sport-pick button[data-s]', view).forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.s}`)));
+  $$('.sport-pick button[data-s]', view).forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.s}`))); // asks before replacing an unfinished one
   $('#gymDiscard', view)?.addEventListener('click', async () => {
     if (!(await confirmBox('Discard the unfinished gym session?', 'Discard'))) return;
-    const id = JSON.parse(localStorage.getItem('gymlog') || '{}')?.sessionId;
-    localStorage.removeItem('gymlog');
+    const id = JSON.parse(localStorage.getItem(gymStore()) || '{}')?.sessionId;
+    localStorage.removeItem(gymStore());
     if (id) await del(`/coach/sessions/${id}`).catch(() => {});
     picker(view);
   });
@@ -103,6 +119,7 @@ function manualEntry() {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
         const secs = Math.round(Number(f.minutes) * 60);
+        if (!(await plausible(chipValue(m, 'sport'), Number(f.km || 0) * 1000, secs))) return;
         const res = await saveActivity({ sport: chipValue(m, 'sport'), title: f.title || undefined, start_time: new Date(f.start).toISOString(), tz_offset_min: tz(), elapsed_s: secs, moving_s: secs, distance_m: Number(f.km || 0) * 1000, client_uuid: uuid() }).catch((err) => { toast(err.message, 'error'); return null; });
         if (!res) return;
         close();
@@ -128,9 +145,11 @@ const spokenTime = (s) => {
 
 // ---------------------------------------------------------------------------
 function gpsRecorder(view, sport, session = null) {
-  const rec = new Recorder(sport, (u) => update(u));
-  if (session) rec.planSessionId = session.id;
-  const resumed = !!rec.startedAt;
+  const onUpdate = (u) => update(u);
+  const liveRec = Recorder.live(sport, onUpdate); // still recording in the background
+  const rec = liveRec || new Recorder(sport, onUpdate);
+  if (session && !rec.planSessionId) rec.planSessionId = session.id;
+  const resumed = !!rec.startedAt && !liveRec;
   let voice = localStorage.getItem('voice') !== 'off';
   let lastKm = Math.floor(rec.distance / 1000), lastKmTime = rec.moving;
 
@@ -157,7 +176,7 @@ function gpsRecorder(view, sport, session = null) {
   initMap();
   const mapTimer = setInterval(initMap, 300);
 
-  rec.watch().then(() => rec.keepAwake());
+  if (rec.watchId == null) rec.watch().then(() => rec.keepAwake());
 
   $('#voice').onclick = () => {
     voice = !voice;
@@ -221,7 +240,8 @@ function gpsRecorder(view, sport, session = null) {
 
   async function finish() {
     await rec.stop();
-    clearInterval(tick);
+    clearInterval(tick); clearInterval(mapTimer);
+    live?.map.remove(); live = null;
     if (voice) speak(isGerman() ? `Fertig. ${km(rec.distance).replace('.', ',')} Kilometer in ${spokenTime(rec.moving)}.` : `Done. ${km(rec.distance)} kilometres in ${spokenTime(rec.moving)}.`);
     saveScreen(view, {
       sport, start_time: new Date(rec.startedAt).toISOString(), elapsed_s: Math.round(rec.elapsed), moving_s: Math.round(rec.moving),
@@ -232,35 +252,52 @@ function gpsRecorder(view, sport, session = null) {
   stopActive?.();
   stopActive = () => {
     clearInterval(tick); clearInterval(mapTimer);
-    rec.stop();              // a started recording keeps its saved state and can be resumed from Record
+    rec.detach();            // running: keeps recording in the background; paused or not started: GPS off, pause kept
     live?.map.remove(); live = null;
   };
 }
 
-// Swim / other: a stopwatch.
+// Swim / workout / other: a stopwatch. Saved like a GPS recording, so leaving the screen or
+// closing the app never loses the time.
 function timerRecorder(view, sport, session = null) {
-  let start = null, pausedTotal = 0, pausedAt = null;
+  const rec = new Recorder(sport, null, { gps: false });
+  if (session && !rec.planSessionId) rec.planSessionId = session.id;
+  if (rec.startedAt) toast('Recording resumed', 'ok');
   view.innerHTML = `
     <div class="rec-sport" style="justify-content:flex-start;margin-bottom:12px">${sportBadge(sport, 44)}<h1 style="margin:0">${sportLabel(sport)}</h1></div>
     ${session ? sessionCard(session) : ''}
-    <div class="card"><div class="rec-time" id="time">0:00</div><div class="rec-btns" id="btns" style="margin-top:16px"></div></div>`;
-  const moving = () => (start ? (Date.now() - start - pausedTotal - (pausedAt ? Date.now() - pausedAt : 0)) / 1000 : 0);
-  const tick = setInterval(() => { if ($('#time')) $('#time').textContent = duration(moving()); }, 500);
+    <div class="card"><div class="rec-time" id="time">${duration(rec.moving)}</div><div class="rec-btns" id="btns" style="margin-top:16px"></div></div>`;
+  const tick = setInterval(() => { if ($('#time')) $('#time').textContent = duration(rec.moving); }, 500);
+  const finish = () => {
+    clearInterval(tick);
+    saveScreen(view, {
+      sport, start_time: new Date(rec.startedAt).toISOString(), elapsed_s: Math.round(rec.elapsed), moving_s: Math.round(rec.moving),
+      plan_session_id: rec.planSessionId || session?.id, title: session?.title, askDistance: true,
+    }, () => Recorder.clear(), () => timerRecorder(view, sport, session));
+  };
   function buttons() {
     const b = $('#btns');
-    if (!start) b.innerHTML = `<button class="round start" id="go">${icon('play')}</button>`;
-    else if (pausedAt) b.innerHTML = `<button class="round resume" id="resume">${icon('play')}</button><button class="round stop" id="finish">${icon('square')}</button>`;
-    else b.innerHTML = `<button class="round pause" id="pause">${icon('pause')}</button>`;
-    $('#go')?.addEventListener('click', () => { start = Date.now(); buttons(); });
-    $('#pause')?.addEventListener('click', () => { pausedAt = Date.now(); buttons(); });
-    $('#resume')?.addEventListener('click', () => { pausedTotal += Date.now() - pausedAt; pausedAt = null; buttons(); });
-    $('#finish')?.addEventListener('click', () => {
-      clearInterval(tick);
-      saveScreen(view, { sport, start_time: new Date(start).toISOString(), elapsed_s: Math.round((Date.now() - start) / 1000), moving_s: Math.round(moving()), plan_session_id: session?.id, title: session?.title, askDistance: true });
-    });
+    if (rec.state === 'ready') b.innerHTML = `<a class="round back" href="#/record" title="Back">${icon('arrow-left')}</a><button class="round start" id="go" title="Start">${icon('play')}</button><span style="width:60px"></span>`;
+    else if (rec.state === 'paused') b.innerHTML = `<button class="round resume" id="resume" title="Resume">${icon('play')}</button><button class="round stop" id="finish" title="Finish">${icon('square')}</button>`;
+    else b.innerHTML = `<button class="round pause" id="pause" title="Pause">${icon('pause')}</button>`;
+    $('#go')?.addEventListener('click', () => { rec.start(); buttons(); });
+    $('#pause')?.addEventListener('click', () => { rec.pause(); buttons(); });
+    $('#resume')?.addEventListener('click', () => { rec.resume(); buttons(); });
+    $('#finish')?.addEventListener('click', finish);
   }
   buttons();
-  return () => clearInterval(tick);
+  stopActive?.();
+  stopActive = () => clearInterval(tick);
+}
+
+// Faster than this (km/h) is almost certainly a typo: ask before saving.
+const MAX_KMH = { run: 30, walk: 15, hike: 15, ride: 80, swim: 10 };
+export async function plausible(sport, distM, secs) {
+  const max = MAX_KMH[sport];
+  if (!max || !distM || !secs) return true;
+  const kmh = distM / secs * 3.6;
+  if (kmh <= max) return true;
+  return confirmBox(`${km(distM)} km in ${duration(secs)} is ${Math.round(kmh)} km/h. Save anyway?`, 'Save');
 }
 
 // ---------------------------------------------------------------------------
@@ -300,6 +337,8 @@ export function saveScreen(view, data, onSaved = () => {}, onResume = null, onDi
   $('#sf').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
+    const sp = chipValue(view, 'sport') || data.sport, dm = f.get('km') ? Number(f.get('km')) * 1000 : data.distance_m;
+    if (!(await plausible(sp, dm, data.moving_s || data.elapsed_s))) return;
     $('#save').disabled = true;
     $('#status').innerHTML = `<span class="thinking"><span class="spinner"></span>Saving…</span>`;
     const body = {

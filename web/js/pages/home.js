@@ -13,10 +13,10 @@ export function streakCard(s, week = null) {
   return `<div class="card hero">
     <div class="flame ${s.day.current ? '' : 'cold'}" title="Day streak">${icon('flame')}<b>${s.day.current}</b></div>
     <div class="grow">
-      <div class="top"><b>${s.day.current ? `${s.day.current} day streak` : 'No streak yet'}</b>
-        <span class="pill" title="Weeks in a row with an activity">${icon('calendar')} ${s.week.current} ${isGerman() ? 'Wo' : 'wk'}</span></div>
+      <div class="top"><b>${s.day.current ? `${s.day.current} day streak` : s.week.current ? `${s.week.current} week streak` : 'No streak yet'}</b>
+        ${s.day.current && s.week.current ? `<span class="pill" title="Weeks in a row with an activity">${icon('calendar')} ${s.week.current} ${isGerman() ? 'Wo' : 'wk'}</span>` : ''}</div>
       <div class="dots">${s.last7.map((on, i) => `<span class="${on ? 'on' : ''} ${i === 6 ? 'today' : ''}">${on ? icon('check') : labels[i]}</span>`).join('')}</div>
-      ${week ? `<div class="week-row">${stat('route', km(week.distance_m, 1), 'km', 'This week')}${stat('clock', durationWords(week.moving_s), '', 'This week')}${stat('activity', week.count, week.count === 1 ? 'workout' : 'workouts', 'This week')}</div>` : ''}
+      ${week ? `<div class="week-label">This week</div><div class="week-row">${stat('route', km(week.distance_m, 1), 'km', 'This week')}${stat('clock', durationWords(week.moving_s), '', 'This week')}${stat('activity', week.count, week.count === 1 ? 'workout' : 'workouts', 'This week')}</div>` : ''}
     </div></div>`;
 }
 

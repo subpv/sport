@@ -7,6 +7,7 @@ import { db } from '../db.js';
 import { config } from '../config.js';
 import { seal, unseal } from '../lib/secret.js';
 import { createActivity } from '../routes/activities.js';
+import { redateTrophies } from '../lib/trophies.js';
 
 const OAUTH = (process.env.STRAVA_OAUTH_URL || 'https://www.strava.com').replace(/\/+$/, '');
 const API = (process.env.STRAVA_API_URL || 'https://www.strava.com/api/v3').replace(/\/+$/, '');
@@ -191,6 +192,7 @@ export async function syncUser(userId) {
       imported++;
       db.prepare('UPDATE strava_links SET imported = imported + 1 WHERE user_id = ?').run(userId);
     }
+    if (imported) redateTrophies(userId); // older activities came in: date trophies by when they were earned
     const next = new Date(Math.max(from, Date.now() - LOOKBACK_DAYS * 86400000)).toISOString();
     db.prepare(`UPDATE strava_links SET status = 'ok', error = NULL, last_sync = datetime('now'), import_from = ?, done = 1 WHERE user_id = ?`).run(next, userId);
     return { imported, skipped };

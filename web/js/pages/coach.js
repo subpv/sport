@@ -1,3 +1,4 @@
+import { minmax } from '../ranges.js';
 import { loc, isGerman } from '../i18n.js';
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal } from '../ui.js';
@@ -35,6 +36,8 @@ export async function render(view, { params }) {
 const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
 const mondayOf = (s) => { const d = new Date(s + 'T12:00:00'); return addDays(s, -((d.getDay() + 6) % 7)); };
 
+const shortDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short' });
+
 async function planTab(pane, show) {
   const [plan, profile] = await Promise.all([get('/coach/plan'), get('/coach/profile')]);
   if (!profile) {
@@ -59,7 +62,7 @@ async function planTab(pane, show) {
 
   pane.innerHTML = `
     <div class="card">
-      <div class="row nowrap"><div class="grow"><b style="font-size:1.1rem">${esc(plan.name)}</b><div class="small muted">${icon('calendar')} ${plan.weeks} ${isGerman() ? 'Wo' : 'wk'} · ${niceDate(plan.start_date)}</div></div>
+      <div class="row nowrap"><div class="grow" style="min-width:0"><b class="ellipsis" style="font-size:1.1rem;display:block" title="${esc(plan.name)}">${esc(plan.name)}</b><div class="small muted">${icon('calendar')} ${plan.weeks} ${isGerman() ? 'Wo' : 'wk'} · ${shortDate(plan.start_date)} – ${shortDate(planEnd)}</div></div>
         <button class="icon-btn" id="info" title="About this plan">${icon('info')}</button><button class="icon-btn" id="new" title="New plan">${icon('refresh-cw')}</button><button class="icon-btn" id="endPlan" title="Stop plan">${icon('trash-2')}</button></div>
       <div class="row between small" style="margin-top:12px"><span>${icon('circle-check', 'green')} ${done}/${plan.sessions.length}</span><span class="muted ellipsis" id="focus" style="max-width:60%"></span></div>
       <div class="progress" style="margin-top:6px"><div style="width:${plan.sessions.length ? (done / plan.sessions.length) * 100 : 0}%;background:var(--teal)"></div></div>
@@ -73,9 +76,12 @@ async function planTab(pane, show) {
 
   const status = (s) => (s.activity_id ? 'done' : s.skipped ? 'skipped' : s.date < today ? 'missed' : '');
   function drawWeek() {
-    const wi = Math.floor((Date.parse(week) - Date.parse(planStart)) / (7 * 86400000));
-    $('#wlabel').textContent = `Week ${wi + 1}`;
-    $('#focus').textContent = plan.weekly_focus[wi] || '';
+    // Plan weeks run from the start date (a plan can start on a Friday), the strip shows Mon–Sun.
+    const pw = (d) => Math.floor((Date.parse(d) - Date.parse(plan.start_date)) / (7 * 86400000)) + 1;
+    const from = week < plan.start_date ? plan.start_date : week, to = addDays(week, 6) > planEnd ? planEnd : addDays(week, 6);
+    const wa = pw(from), wb = pw(to);
+    $('#wlabel').textContent = wa === wb ? `Week ${wa}` : `Week ${wa}–${wb}`;
+    $('#focus').textContent = plan.weekly_focus[wa - 1] || '';
     $('#prev').disabled = week <= planStart;
     $('#next').disabled = addDays(week, 7) > planEnd;
     $('#strip').innerHTML = Array.from({ length: 7 }, (_, i) => {
@@ -207,8 +213,8 @@ async function profileTab(pane, show) {
       <div class="chips" id="pdays">${days.map((d, i) => `<span class="chip ${v.preferred_days.includes(i + 1) ? 'on' : ''}" data-v="${i + 1}" style="width:38px;justify-content:center">${d}</span>`).join('')}</div>
       <label>${icon('dumbbell')} Gym</label>
       <div class="row nowrap"><select name="gym_id" class="grow"><option value="">None (bodyweight)</option>${gyms.map((g) => `<option value="${g.id}" ${v.gym_id === g.id ? 'selected' : ''}>${esc(g.name)} · ${g.items} items</option>`).join('')}</select><a class="fab" href="#/gym" title="Manage gyms">${icon('settings')}</a></div>
-      <div class="grid2"><div><label>${icon('user-round')} Age</label><input name="age" type="number" inputmode="numeric" value="${v.age ?? ''}"></div><div><label>${icon('user-round')} Sex</label><select name="sex"><option value=""></option>${['male', 'female', 'other'].map((x) => `<option ${v.sex === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-      <div><label>${icon('scale')} Weight kg</label><input name="weight_kg" type="number" step="any" inputmode="decimal" value="${v.weight_kg ?? ''}"></div><div><label>${icon('ruler')} Height cm</label><input name="height_cm" type="number" inputmode="numeric" value="${v.height_cm ?? ''}"></div></div>
+      <div class="grid2"><div><label>${icon('user-round')} Age</label><input name="age" type="number" inputmode="numeric" ${minmax('age')} value="${v.age ?? ''}"></div><div><label>${icon('user-round')} Sex</label><select name="sex"><option value=""></option>${['male', 'female', 'other'].map((x) => `<option ${v.sex === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div><label>${icon('scale')} Weight kg</label><input name="weight_kg" type="number" step="any" inputmode="decimal" ${minmax('weight_kg')} value="${v.weight_kg ?? ''}"></div><div><label>${icon('ruler')} Height cm</label><input name="height_cm" type="number" inputmode="numeric" ${minmax('height_cm')} value="${v.height_cm ?? ''}"></div></div>
       <label>${icon('heart-pulse')} Injuries / limits</label><textarea name="injuries" placeholder="Sensitive left knee, no overhead pressing">${esc(v.injuries || '')}</textarea>
       <button class="btn primary big block" style="margin-top:14px">${icon('check')} Save</button>
     </form>`;
@@ -221,7 +227,7 @@ async function profileTab(pane, show) {
     body.preferred_days = $$('#pdays .chip.on').map((c) => Number(c.dataset.v));
     body.level = $('#level .chip.on')?.dataset.v || 'beginner';
     if (!body.sports.length) { toast('Pick at least one sport', 'error'); return; }
-    await put('/coach/profile', body);
+    try { await put('/coach/profile', body); } catch (err) { toast(err.message, 'error'); return; }
     toast('Saved', 'ok');
     if (!p) show('plan');
   };

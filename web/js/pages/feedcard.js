@@ -1,3 +1,4 @@
+import { loc } from '../i18n.js';
 // Activity card used in the home feed and on athlete pages.
 import { post, mediaUrl } from '../api.js';
 import { esc, avatar, when, km, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat } from '../ui.js';
@@ -7,13 +8,13 @@ export function statsHtml(a) {
   const t = a.moving_s || a.elapsed_s;
   if (a.sport === 'gym' && a.gym?.exercises?.length) {
     const sets = (a.gym?.exercises || []).reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
-    return `<div class="stats">${stat('clock', durationWords(t))}${stat('dumbbell', a.gym?.exercises?.length || 0, 'ex')}${stat('list-checks', sets, 'sets')}${stat('weight', Math.round(a.volume_kg).toLocaleString(), 'kg')}</div>`;
+    return `<div class="stats">${stat('clock', durationWords(t))}${stat('dumbbell', a.gym?.exercises?.length || 0, 'ex')}${stat('list-checks', sets, 'sets')}${stat('weight', Math.round(a.volume_kg).toLocaleString(loc()), 'kg')}</div>`;
   }
   const [p, unit] = paceParts(a.sport, a.distance_m, t);
   return `<div class="stats">
     ${a.distance_m ? stat('route', km(a.distance_m), 'km', 'Distance') : ''}
     ${a.distance_m ? stat('gauge', p, unit, a.sport === 'ride' ? 'Speed' : 'Pace') : ''}
-    ${stat('clock', durationWords(t), '', 'Time')}
+    ${stat('clock', duration(t), '', 'Time')}
     ${a.elev_gain_m > 5 ? stat('trending-up', Math.round(a.elev_gain_m), 'm', 'Elevation') : ''}
   </div>`;
 }

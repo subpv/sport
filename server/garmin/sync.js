@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { seal, unseal } from '../lib/secret.js';
 import { parseGpx } from '../lib/gpx.js';
 import { createActivity } from '../routes/activities.js';
+import { redateTrophies } from '../lib/trophies.js';
 import { login, finishMfa, apiClient, GarminError } from './client.js';
 import { syncUser as stravaSync, dueUsers as stravaDue } from '../strava/sync.js';
 
@@ -140,6 +141,7 @@ export async function syncUser(userId) {
       db.prepare('UPDATE garmin_links SET imported = imported + 1 WHERE user_id = ?').run(userId); // live progress
     }
     // History is in: from now on only look back LOOKBACK_DAYS (never further back than the user chose).
+    if (imported) redateTrophies(userId); // older activities came in: date trophies by when they were earned
     const next = new Date(Math.max(from, Date.now() - LOOKBACK_DAYS * 86400000)).toISOString();
     db.prepare(`UPDATE garmin_links SET status = 'ok', error = NULL, last_sync = datetime('now'), import_from = ? WHERE user_id = ?`).run(next, userId);
     return { imported, skipped };

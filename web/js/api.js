@@ -70,9 +70,19 @@ export async function waitForJob(jobId, onTick) {
 }
 
 // ---- offline outbox: activities recorded without connection are kept and retried ----
-const OUTBOX = 'outbox';
-export const outbox = () => JSON.parse(localStorage.getItem(OUTBOX) || '[]');
-const saveOutbox = (list) => localStorage.setItem(OUTBOX, JSON.stringify(list));
+// Kept per account: an activity recorded offline is uploaded for the person who recorded it.
+let outboxUser = null;
+const OUTBOX = () => `outbox:${outboxUser ?? 'anon'}`;
+export function setOutboxUser(id) {
+  outboxUser = id;
+  const legacy = localStorage.getItem('outbox'); // older versions: one outbox per device
+  if (id != null && legacy) {
+    try { saveOutbox([...outbox(), ...JSON.parse(legacy)]); } catch { /* ignore */ }
+    localStorage.removeItem('outbox');
+  }
+}
+export const outbox = () => { try { return JSON.parse(localStorage.getItem(OUTBOX()) || '[]'); } catch { return []; } };
+const saveOutbox = (list) => localStorage.setItem(OUTBOX(), JSON.stringify(list));
 
 export async function saveActivity(activity) {
   try {
@@ -89,7 +99,7 @@ export async function saveActivity(activity) {
 
 export async function flushOutbox() {
   const list = outbox();
-  if (!list.length || !token()) return 0;
+  if (!list.length || !token() || outboxUser == null) return 0;
   let sent = 0;
   const left = [];
   for (const a of list) {

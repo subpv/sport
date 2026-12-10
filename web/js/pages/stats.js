@@ -86,9 +86,9 @@ function bestsHtml(s) {
 function recordsHtml(s) {
   const rows = [];
   for (const [k, r] of Object.entries(s.records)) {
-    if (r.longest) rows.push(`<a class="pr-row" href="#/activity/${r.longest.activity_id}"><span class="row nowrap">${sportIcon(k)} ${icon('route', 'muted')}</span><b>${km(r.longest.value, 1)} km</b></a>`);
-    if (r.climb && r.climb.value > 20) rows.push(`<a class="pr-row" href="#/activity/${r.climb.activity_id}"><span class="row nowrap">${sportIcon(k)} ${icon('trending-up', 'muted')}</span><b>${Math.round(r.climb.value)} m</b></a>`);
-    if (r.duration) rows.push(`<a class="pr-row" href="#/activity/${r.duration.activity_id}"><span class="row nowrap">${sportIcon(k)} ${icon('clock', 'muted')}</span><b>${durationWords(r.duration.value)}</b></a>`);
+    if (r.longest) rows.push(`<a class="pr-row" href="#/activity/${r.longest.activity_id}"><span class="row nowrap">${sportIcon(k)} ${icon('route', 'muted')} <span class="muted">Longest distance</span></span><b>${km(r.longest.value, 1)} km</b></a>`);
+    if (r.climb && r.climb.value > 20) rows.push(`<a class="pr-row" href="#/activity/${r.climb.activity_id}"><span class="row nowrap">${sportIcon(k)} ${icon('trending-up', 'muted')} <span class="muted">Most climbing</span></span><b>${Math.round(r.climb.value)} m</b></a>`);
+    if (r.duration) rows.push(`<a class="pr-row" href="#/activity/${r.duration.activity_id}"><span class="row nowrap">${sportIcon(k)} ${icon('clock', 'muted')} <span class="muted">Longest time</span></span><b>${durationWords(r.duration.value)}</b></a>`);
   }
   return rows.length ? `<div class="card"><h3>${icon('crown')} Records</h3>${rows.join('')}</div>` : '';
 }

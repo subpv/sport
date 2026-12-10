@@ -109,6 +109,13 @@ test('body scans: upload is read by the coach, manual entry, private, delete', a
 
   const bad = await call('POST', '/body', { data: { weight_kg: 'x', fat_pct: 400 } });
   assert.equal(bad.status, 400); // nothing plausible to save
+  const fat90 = await call('POST', '/body', { data: { weight_kg: 80, fat_pct: 90 } });
+  assert.equal(fat90.status, 400, 'an impossible value is refused, not silently dropped');
+  assert.match(fat90.body.error, /Body fat must be between 1 and 75 %/);
+  const heavy = await call('PUT', '/coach/profile', { sports: ['run'], weight_kg: 500 });
+  assert.equal(heavy.status, 400, 'no silent clamping of the weight');
+  assert.match(heavy.body.error, /Weight must be between 30 and 300 kg/);
+  assert.equal((await call('GET', '/coach/profile')).body.weight_kg, 78.4, 'profile unchanged');
   const man = await call('POST', '/body', { measured_at: '2026-01-05', data: { weight_kg: 80.2, fat_pct: '18,5' } });
   assert.equal(man.status, 201);
   assert.equal(man.body.data.fat_pct, 18.5);

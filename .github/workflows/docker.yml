@@ -79,7 +79,7 @@ jobs:
           NOTES="$(git log -1 --format=%s)"; export NOTES   # also set for manual runs (no push event)
           mkdir -p apk
           cp Sport-android.apk apk/sport.apk
-          node -e 'const n=(process.env.NOTES||"").split("\n")[0].slice(0,120);require("fs").writeFileSync("apk/latest.json",JSON.stringify({version:process.env.VERSION,notes:n})+"\n")'
+          node -e 'let n=(process.env.NOTES||"").split("\n")[0];if(n.length>140)n=n.slice(0,140).replace(/[\s,;:.-]+\S*$/,"")+"…";require("fs").writeFileSync("apk/latest.json",JSON.stringify({version:process.env.VERSION,notes:n})+"\n")'
           cat apk/latest.json
       - uses: actions/upload-artifact@v4
         with: { name: android, path: Sport-android.apk }

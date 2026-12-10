@@ -4,6 +4,7 @@ import { createJob, getJob } from '../coach/jobs.js';
 import { getProfile } from '../coach/context.js';
 import { todayLocal } from '../lib/streaks.js';
 import { limits, refreshLimits } from '../coach/limits.js';
+import { inRange } from '../lib/ranges.js';
 
 const r = Router();
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
@@ -13,18 +14,19 @@ r.get('/coach/profile', (req, res) => res.json(getProfile(req.user.id)));
 r.put('/coach/profile', (req, res) => {
   const b = req.body || {};
   const num = (v, lo, hi) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.min(hi, Math.max(lo, Number(v))));
-  const row = {
+  let row;
+  try { row = {
     sports: JSON.stringify((Array.isArray(b.sports) ? b.sports : []).filter((s) => SPORTS.includes(s))),
     goals: b.goals ? String(b.goals).slice(0, 2000) : null,
     level: ['beginner', 'intermediate', 'advanced'].includes(b.level) ? b.level : 'beginner',
-    days_per_week: num(b.days_per_week, 1, 14) ?? 3,
-    session_min: num(b.session_min, 10, 300) ?? 45,
+    days_per_week: inRange('days_per_week', b.days_per_week) ?? 3,
+    session_min: inRange('session_min', b.session_min) ?? 45,
     preferred_days: JSON.stringify((Array.isArray(b.preferred_days) ? b.preferred_days : []).map(Number).filter((d) => d >= 1 && d <= 7)),
-    age: num(b.age, 5, 110), sex: b.sex ? String(b.sex).slice(0, 20) : null,
-    weight_kg: num(b.weight_kg, 20, 400), height_cm: num(b.height_cm, 80, 260),
+    age: inRange('age', b.age), sex: b.sex ? String(b.sex).slice(0, 20) : null,
+    weight_kg: inRange('weight_kg', b.weight_kg), height_cm: inRange('height_cm', b.height_cm),
     injuries: b.injuries ? String(b.injuries).slice(0, 1000) : null,
     gym_id: num(b.gym_id, 1, 1e9),
-  };
+  }; } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
   const cols = Object.keys(row);
   db.prepare(`INSERT INTO coach_profiles (user_id, ${cols.join(',')}) VALUES (?, ${cols.map(() => '?').join(',')})
               ON CONFLICT(user_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_at = datetime('now')`)

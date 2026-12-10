@@ -30,8 +30,8 @@ function runs(sortedNums) {
  * if you trained yesterday (you still have today to keep it going).
  * Weekly streak: consecutive Mon-Sun weeks with at least one activity.
  */
-export function computeStreaks(userId, tzOffsetMin = 0) {
-  const rows = db.prepare('SELECT start_time, tz_offset_min FROM activities WHERE user_id = ?').all(userId);
+export function computeStreaks(userId, tzOffsetMin = 0, rows = null) {
+  rows ||= db.prepare('SELECT start_time, tz_offset_min FROM activities WHERE user_id = ?').all(userId);
   const days = [...new Set(rows.map((r) => dayNum(localDate(r.start_time, r.tz_offset_min))))].sort((a, b) => a - b);
   const weeks = [...new Set(days.map((d) => Math.floor((d + 3) / 7)))].sort((a, b) => a - b);
 

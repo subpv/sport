@@ -58,14 +58,16 @@ export const TROPHIES = [
   { id: 'wstreak-4', icon: '🗓️', tier: 'bronze', name: 'Month of Motion', desc: '4-week streak', check: (c) => c.streaks.week.longest >= 4 },
   { id: 'wstreak-12', icon: '🗓️', tier: 'silver', name: 'Quarter Strong', desc: '12-week streak', check: (c) => c.streaks.week.longest >= 12 },
   { id: 'wstreak-52', icon: '👑', tier: 'platinum', name: 'Year-Rounder', desc: '52-week streak', check: (c) => c.streaks.week.longest >= 52 },
-  { id: 'early-bird', icon: '🌅', tier: 'bronze', name: 'Early Bird', desc: 'Start an activity before 6:00', check: (c) => c.earliestHour < 6 },
-  { id: 'night-owl', icon: '🦉', tier: 'bronze', name: 'Night Owl', desc: 'Start an activity after 22:00', check: (c) => c.latestHour >= 22 },
+  // 4:00–7:00 is early morning; anything from 22:00 until 4:00 counts as night
+  { id: 'early-bird', icon: '🌅', tier: 'bronze', name: 'Early Bird', desc: 'Start an activity between 4:00 and 7:00', check: (c) => c.earlyStart },
+  { id: 'night-owl', icon: '🦉', tier: 'bronze', name: 'Night Owl', desc: 'Start an activity between 22:00 and 4:00', check: (c) => c.nightStart },
   { id: 'long-haul', icon: '⏳', tier: 'silver', name: 'Long Haul', desc: 'One activity lasting 2+ hours', check: (c) => c.longestMoving >= 7200 },
 
   // coach & social
-  { id: 'plan-5', icon: '📋', tier: 'bronze', name: 'Coachable', desc: 'Complete 5 coach-planned sessions', check: (c) => c.planDone >= 5 },
-  { id: 'plan-25', icon: '🎓', tier: 'gold', name: "Coach's Favourite", desc: 'Complete 25 coach-planned sessions', check: (c) => c.planDone >= 25 },
-  { id: 'kudos-10', icon: '👏', tier: 'bronze', name: 'Crowd Pleaser', desc: 'Receive 10 kudos', check: (c) => c.kudosReceived >= 10 },
+  // `now`: earned by something other than an activity's date, so dated when it happens
+  { id: 'plan-5', icon: '📋', tier: 'bronze', name: 'Coachable', desc: 'Complete 5 coach-planned sessions', check: (c) => c.planDone >= 5, now: true },
+  { id: 'plan-25', icon: '🎓', tier: 'gold', name: "Coach's Favourite", desc: 'Complete 25 coach-planned sessions', check: (c) => c.planDone >= 25, now: true },
+  { id: 'kudos-10', icon: '👏', tier: 'bronze', name: 'Crowd Pleaser', desc: 'Receive 10 kudos', check: (c) => c.kudosReceived >= 10, now: true },
 ];
 
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
@@ -73,12 +75,12 @@ const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
 /** Estimated 1 rep max (Epley). */
 export const e1rm = (w, reps) => (reps <= 1 ? w : w * (1 + reps / 30));
 
-export function buildContext(userId) {
-  const acts = db.prepare('SELECT * FROM activities WHERE user_id = ?').all(userId);
+export function buildContext(userId, acts = null, extra = null) {
+  acts ||= db.prepare('SELECT * FROM activities WHERE user_id = ?').all(userId);
   const bySport = Object.fromEntries(SPORTS.map((s) => [s, { count: 0, distance: 0, longest: 0 }]));
   const best = Object.fromEntries(SPORTS.map((s) => [s, {}]));
   const prs = {};
-  let elevTotal = 0, volumeTotal = 0, earliestHour = 24, latestHour = -1, longestMoving = 0;
+  let elevTotal = 0, volumeTotal = 0, earlyStart = false, nightStart = false, longestMoving = 0;
 
   for (const a of acts) {
     const s = bySport[a.sport] || bySport.other;
@@ -87,7 +89,8 @@ export function buildContext(userId) {
     longestMoving = Math.max(longestMoving, a.moving_s || a.elapsed_s);
     const local = new Date(Date.parse(a.start_time) + a.tz_offset_min * 60000);
     const h = local.getUTCHours() + local.getUTCMinutes() / 60;
-    earliestHour = Math.min(earliestHour, h); latestHour = Math.max(latestHour, h);
+    if (h >= 4 && h < 7) earlyStart = true;
+    if (h >= 22 || h < 4) nightStart = true;
     for (const [d, t] of Object.entries(json(a.bests, {}))) {
       const b = best[a.sport] || best.other;
       if (!(b[d] <= t)) b[d] = t;
@@ -100,33 +103,70 @@ export function buildContext(userId) {
       }
     }
   }
-  const profile = db.prepare('SELECT weight_kg FROM coach_profiles WHERE user_id = ?').get(userId);
-  const kudosReceived = db.prepare('SELECT COUNT(*) n FROM kudos k JOIN activities a ON a.id = k.activity_id WHERE a.user_id = ?').get(userId).n;
-  const planDone = db.prepare('SELECT COUNT(*) n FROM plan_sessions WHERE user_id = ? AND activity_id IS NOT NULL').get(userId).n;
+  extra ||= userExtras(userId);
+  const { profile, kudosReceived, planDone } = extra;
 
   return {
     count: acts.length, bySport, best: new Proxy(best, { get: (t, k) => t[k] || {} }),
     sportsDone: SPORTS.filter((s) => bySport[s].count > 0).length,
-    elevTotal, volumeTotal, earliestHour, latestHour, longestMoving, prs,
+    elevTotal, volumeTotal, earlyStart, nightStart, longestMoving, prs,
     bodyweight: profile?.weight_kg || null,
     kudosReceived, planDone,
-    streaks: computeStreaks(userId),
+    streaks: computeStreaks(userId, 0, acts),
   };
+}
+
+const userExtras = (userId) => ({
+  profile: db.prepare('SELECT weight_kg FROM coach_profiles WHERE user_id = ?').get(userId),
+  kudosReceived: db.prepare('SELECT COUNT(*) n FROM kudos k JOIN activities a ON a.id = k.activity_id WHERE a.user_id = ?').get(userId).n,
+  planDone: db.prepare('SELECT COUNT(*) n FROM plan_sessions WHERE user_id = ? AND activity_id IS NOT NULL').get(userId).n,
+});
+
+const check = (t, ctx) => { try { return !!t.check(ctx); } catch { return false; } };
+const sqlTime = (iso) => new Date(iso).toISOString().slice(0, 19).replace('T', ' ');
+
+/**
+ * The activity that earned a trophy: the earliest one (by date) after which it is earned.
+ * Imports and back-dated activities then show the day you really did it, not the upload day.
+ */
+function earnedBy(t, userId, acts, extra, memo) {
+  if (t.now || !acts.length) return null;
+  const ctxAt = (k) => { if (!memo.has(k)) memo.set(k, buildContext(userId, acts.slice(0, k + 1), extra)); return memo.get(k); };
+  let lo = 0, hi = acts.length - 1;
+  if (!check(t, ctxAt(hi))) return null;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (check(t, ctxAt(m))) hi = m; else lo = m + 1; }
+  return acts[lo];
 }
 
 /** Evaluate all trophies, store newly earned ones and return them. */
 export function evaluateTrophies(userId, activityId = null) {
   const have = new Set(db.prepare('SELECT trophy_id FROM trophies WHERE user_id = ?').all(userId).map((r) => r.trophy_id));
-  const ctx = buildContext(userId);
-  const insert = db.prepare('INSERT OR IGNORE INTO trophies (user_id, trophy_id, activity_id) VALUES (?, ?, ?)');
-  const fresh = [];
+  const acts = db.prepare('SELECT * FROM activities WHERE user_id = ? ORDER BY start_time, id').all(userId);
+  const extra = userExtras(userId);
+  const ctx = buildContext(userId, acts, extra);
+  const insert = db.prepare("INSERT OR IGNORE INTO trophies (user_id, trophy_id, activity_id, unlocked_at) VALUES (?, ?, ?, COALESCE(?, datetime('now')))");
+  const fresh = [], memo = new Map();
   for (const t of TROPHIES) {
-    if (have.has(t.id)) continue;
-    let ok = false;
-    try { ok = !!t.check(ctx); } catch { ok = false; }
-    if (ok) { insert.run(userId, t.id, activityId); fresh.push(publicTrophy(t)); }
+    if (have.has(t.id) || !check(t, ctx)) continue;
+    const by = earnedBy(t, userId, acts, extra, memo);
+    insert.run(userId, t.id, by?.id ?? activityId, by ? sqlTime(by.start_time) : null);
+    fresh.push(publicTrophy(t));
   }
   return fresh;
+}
+
+/** Re-dates earned trophies by the activity that earned them (after an import of older activities). */
+export function redateTrophies(userId) {
+  const held = db.prepare('SELECT trophy_id FROM trophies WHERE user_id = ?').all(userId).map((r) => r.trophy_id);
+  if (!held.length) return;
+  const acts = db.prepare('SELECT * FROM activities WHERE user_id = ? ORDER BY start_time, id').all(userId);
+  const extra = userExtras(userId), memo = new Map();
+  const upd = db.prepare('UPDATE trophies SET activity_id = ?, unlocked_at = ? WHERE user_id = ? AND trophy_id = ?');
+  for (const t of TROPHIES) {
+    if (!held.includes(t.id)) continue;
+    const by = earnedBy(t, userId, acts, extra, memo);
+    if (by) upd.run(by.id, sqlTime(by.start_time), userId, t.id);
+  }
 }
 
 export const publicTrophy = ({ check, ...t }) => t;

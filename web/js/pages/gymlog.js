@@ -6,7 +6,15 @@ import { $, esc, icon, logo, duration, toast, confirmBox } from '../ui.js';
 import { saveScreen } from './record.js';
 import { loadLimits, limitsLine, currentLimits } from '../limits.js';
 
-const STORE = 'gymlog';
+import { state } from '../state.js';
+
+/** Unfinished gym session, kept per account. Old versions kept one per device: it goes to whoever opens it first. */
+export function gymStore() {
+  const key = `gymlog:${state.me?.id ?? 'anon'}`;
+  const legacy = state.me && localStorage.getItem('gymlog');
+  if (legacy) { if (!localStorage.getItem(key)) localStorage.setItem(key, legacy); localStorage.removeItem('gymlog'); }
+  return key;
+}
 const firstNum = (s) => { const m = String(s ?? '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
 const EFFORTS = [['easy', 'laugh', 'Easy'], ['ok', 'smile', 'OK'], ['hard', 'frown', 'Hard'], ['failed', 'circle-x', 'Fail']];
 const FOCUS = [['full body', 'Full body'], ['legs', 'Legs'], ['push', 'Push'], ['pull', 'Pull'], ['upper body', 'Upper'], ['core', 'Core']];
@@ -20,12 +28,12 @@ function fromPrescription(ex) {
 }
 
 export async function gymLogger(view, { session = null }) {
-  let st = JSON.parse(localStorage.getItem(STORE) || 'null');
+  let st = JSON.parse(localStorage.getItem(gymStore()) || 'null');
   if (st && session && st.sessionId !== session.id) {
     if (await confirmBox('You have an unfinished gym session. Discard it and start this one?', 'Start new')) st = null;
   }
   if (!st) st = { sessionId: session?.id || null, title: session?.title || '', startedAt: null, exercises: (session?.details?.exercises || []).map(fromPrescription), details: session?.details || null };
-  const save = () => localStorage.setItem(STORE, JSON.stringify(st));
+  const save = () => localStorage.setItem(gymStore(), JSON.stringify(st));
 
   let restEnd = null, restEl = null;
   const tick = setInterval(() => {
@@ -142,7 +150,7 @@ export async function gymLogger(view, { session = null }) {
   // (otherwise it keeps showing up as today's session).
   async function discard() {
     const id = st.sessionId;
-    localStorage.removeItem(STORE);
+    localStorage.removeItem(gymStore());
     restEnd = null; restEl?.remove(); restEl = null;
     if (id) await del(`/coach/sessions/${id}`).catch(() => {});
     toast('Gym session discarded');
@@ -160,7 +168,7 @@ export async function gymLogger(view, { session = null }) {
     saveScreen(view, {
       sport: 'gym', title: st.title, start_time: new Date(startedAt).toISOString(),
       elapsed_s: Math.round((Date.now() - startedAt) / 1000), gym: { exercises }, plan_session_id: st.sessionId,
-    }, () => localStorage.removeItem(STORE), () => draw(), discard);
+    }, () => localStorage.removeItem(gymStore()), () => draw(), discard);
   }
 
   draw();

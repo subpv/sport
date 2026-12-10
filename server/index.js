@@ -3,6 +3,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { db } from './db.js';
+import { migrate } from './migrate.js';
 import { authenticate } from './auth.js';
 import users from './routes/users.js';
 import activities from './routes/activities.js';
@@ -73,6 +74,7 @@ app.use((err, req, res, next) => {
 });
 
 startGarminSync();
+migrate();
 const server = app.listen(config.port, () => {
   console.log(`[sport] listening on :${config.port}, data in ${config.dataDir}, coach mode: ${config.coachMode}`);
 });

@@ -49,6 +49,11 @@ button { font: inherit; }
 .logo { display: block; }
 
 /* ---------- layout ---------- */
+/* Edge-to-edge on Android: keep scrolled content from showing through the status bar. */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 45; pointer-events: none; }
+/* The on-screen keyboard is open: the bottom bar would float above it. */
+body.kb-open .nav { display: none; }
+@media (min-width: 900px) { body.kb-open .nav { display: flex; } }
 #app { display: flex; min-height: 100vh; }
 #view { flex: 1; min-width: 0; padding: calc(14px + var(--safe-t)) 14px calc(96px + var(--safe-b)); max-width: 720px; margin: 0 auto; width: 100%; }
 
@@ -113,6 +118,8 @@ textarea { min-height: 70px; resize: vertical; }
 label { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
 label.check { color: var(--text); font-size: .95rem; margin: 8px 0; font-weight: 500; }
 label.check input { width: auto; }
+input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--accent); }
+label.btn { margin: 0; font-size: 1rem; } /* label used as a button (file pickers) */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { border: 1px solid var(--line); background: var(--bg2); padding: 7px 12px; border-radius: 999px; cursor: pointer; user-select: none; font-size: .88rem; display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
 .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -201,7 +208,8 @@ label.check input { width: auto; }
 .dots span { flex: 1; max-width: 34px; aspect-ratio: 1; border-radius: 50%; background: var(--bg2); display: grid; place-items: center; font-size: .68rem; font-weight: 700; color: var(--muted); border: 1px solid var(--line); }
 .dots span.on { background: var(--accent); color: #fff; border-color: var(--accent); }
 .dots span.today { outline: 2px solid var(--accent); outline-offset: 2px; }
-.week-row { margin-top: 12px; display: flex; gap: 16px; flex-wrap: wrap; }
+.week-label { margin-top: 12px; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.week-row { margin-top: 4px; display: flex; gap: 16px; flex-wrap: wrap; }
 .session-card { position: relative; overflow: hidden; }
 .session-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--c, var(--accent)); }
 .session-head { display: flex; gap: 12px; align-items: center; }
@@ -264,6 +272,9 @@ th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: u
 .media-grid .tag { position: absolute; left: 6px; bottom: 6px; font-size: .7rem; background: rgba(0,0,0,.65); padding: 2px 7px; border-radius: 8px; display: inline-flex; gap: 4px; align-items: center; }
 .media-grid .tag .i { width: 12px; height: 12px; }
 .kudos-row { display: flex; align-items: center; gap: 10px; }
+/* your own activity: kudos only show the count */
+.act-foot button:disabled, #kudo:disabled { opacity: .45; cursor: default; pointer-events: none; }
+#kudo:disabled { background: transparent; border: 1px solid var(--line); color: var(--muted); }
 .avatars { display: flex; }
 .avatars .avatar { border: 2px solid var(--card); margin-left: -8px; }
 .avatars .avatar:first-child { margin-left: 0; }
@@ -423,7 +434,7 @@ th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: u
 /* Claude usage limits */
 .lim-wrap { margin-left: auto; }
 .lims { display: flex; gap: 8px; }
-.lim { width: 74px; font-size: .68rem; color: var(--muted); }
+.lim { min-width: 74px; max-width: 120px; font-size: .68rem; color: var(--muted); }
 .lim-top { display: flex; align-items: center; gap: 4px; }
 .lim-top .i { width: 13px; height: 13px; }
 .lim-top b { color: var(--text); font-size: .82rem; }

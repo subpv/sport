@@ -40,7 +40,8 @@ r.get('/body', (req, res) => {
 /** Manual entry (values typed in). */
 r.post('/body', (req, res) => {
   const b = req.body || {};
-  const data = cleanValues(b.data || b);
+  let data;
+  try { data = cleanValues(b.data || b, { strict: true }); } catch (e) { return res.status(400).json({ error: e.message }); }
   if (!Object.keys(data).length) return res.status(400).json({ error: 'Enter at least one value' });
   const info = db.prepare('INSERT INTO body_scans (user_id, measured_at, data, device, notes) VALUES (?, ?, ?, ?, ?)')
     .run(req.user.id, cleanDate(b.measured_at, todayLocal(Number(b.tz) || 0)), JSON.stringify(data), b.device ? String(b.device).slice(0, 80) : null, b.notes ? String(b.notes).slice(0, 500) : null);
@@ -71,7 +72,8 @@ r.patch('/body/:id', (req, res) => {
   const s = own(req.params.id, req.user.id);
   if (!s) return res.status(404).json({ error: 'Not found' });
   const b = req.body || {};
-  const data = b.data ? cleanValues(b.data) : json(s.data, {});
+  let data;
+  try { data = b.data ? cleanValues(b.data, { strict: true }) : json(s.data, {}); } catch (e) { return res.status(400).json({ error: e.message }); }
   db.prepare(`UPDATE body_scans SET measured_at = ?, data = ?, device = ?, notes = ?, status = CASE status WHEN 'reading' THEN 'reading' ELSE 'ok' END WHERE id = ?`)
     .run(cleanDate(b.measured_at, s.measured_at), JSON.stringify(data), b.device !== undefined ? (b.device ? String(b.device).slice(0, 80) : null) : s.device, b.notes !== undefined ? (b.notes ? String(b.notes).slice(0, 500) : null) : s.notes, s.id);
   syncProfileWeight(req.user.id);

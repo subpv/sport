@@ -5,6 +5,8 @@ import { state } from '../state.js';
 import { $, $$, esc, icon, logo, avatar, toast, SPORTS, sportIcon } from '../ui.js';
 import { haptic, confetti } from '../celebrate.js';
 import { cropModal } from './settings.js';
+import { minmax } from '../ranges.js';
+import { t } from '../i18n.js';
 
 const GOALS = [
   ['Run a 5K', 'person-running'], ['Run a 10K', 'person-running'], ['Half marathon', 'route'], ['Marathon', 'medal'],
@@ -56,7 +58,7 @@ export async function render(view) {
 
   function slider(key, label, unit, min, max, step, ic) {
     return `<div class="ob-slider ${v.touched[key] ? '' : 'untouched'}" data-k="${key}"><div class="row nowrap"><span class="grow">${icon(ic)} ${label}</span>
-      <b><input class="ob-num" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${v[key]}"> <small>${unit}</small></b></div>
+      <b><input class="ob-num" type="number" inputmode="decimal" ${minmax(key)} step="any" value="${v[key]}"> <small>${unit}</small></b></div>
       <input type="range" min="${min}" max="${max}" step="${step}" value="${v[key]}"></div>`;
   }
 
@@ -103,16 +105,21 @@ export async function render(view) {
     single('#sex', 'sex'); single('#level', 'level'); single('#days', 'days_per_week', true); single('#mins', 'session_min', true);
     $$('.ob-slider', stage).forEach((box) => {
       const k = box.dataset.k, range = $('input[type=range]', box), num = $('.ob-num', box);
+      // The slider covers the usual values; the number box takes anything the server accepts.
+      const pct = (val) => `${Math.min(100, Math.max(0, ((val - range.min) / (range.max - range.min)) * 100))}%`;
       const set = (val, from) => {
-        val = Math.min(Number(range.max), Math.max(Number(range.min), Number(val)));
-        if (!Number.isFinite(val)) return;
+        val = Number(String(val).replace(',', '.'));
+        if (!Number.isFinite(val) || String(num.value).trim() === '' && from === num) { num.value = v[k]; return; }
+        const clamped = Math.min(Number(num.max), Math.max(Number(num.min), val));
+        if (clamped !== val) toast(`${t(box.querySelector('.grow').textContent.trim())}: ${num.min}–${num.max} ${box.querySelector('small').textContent}`, 'error');
+        val = Math.round(clamped * 10) / 10;
         if (val !== v[k]) haptic('tick');
         v[k] = val; v.touched[k] = true; box.classList.remove('untouched');
         if (from !== range) range.value = val;
-        if (from !== num) num.value = val;
-        range.style.setProperty('--p', `${((val - range.min) / (range.max - range.min)) * 100}%`);
+        num.value = val; // always shows what will be saved
+        range.style.setProperty('--p', pct(val));
       };
-      range.style.setProperty('--p', `${((v[k] - range.min) / (range.max - range.min)) * 100}%`);
+      range.style.setProperty('--p', pct(v[k]));
       range.oninput = () => set(range.value, range);
       num.onchange = () => set(num.value, num);
     });

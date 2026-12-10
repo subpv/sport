@@ -3,7 +3,7 @@ import { db } from '../db.js';
 // metrics shared by validation, the scan reader prompt and the coach context.
 export const METRICS = [
   // key, label, unit, min, max
-  ['weight_kg', 'Weight', 'kg', 20, 400],
+  ['weight_kg', 'Weight', 'kg', 30, 300], // same as the profile (lib/ranges.js)
   ['muscle_kg', 'Skeletal muscle mass', 'kg', 5, 150],
   ['fat_pct', 'Body fat', '%', 1, 75],
   ['fat_kg', 'Body fat mass', 'kg', 0.5, 250],
@@ -25,16 +25,27 @@ const num = (v, min, max) => {
   return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : null;
 };
 
-/** Keeps only known metrics with plausible numbers. segments: lean mass per body part in kg. */
-export function cleanValues(v = {}) {
+const rangeError = (label, min, max, unit) => Object.assign(new Error(`${label} must be between ${min} and ${max}${unit ? (unit === '%' ? ' %' : ` ${unit}`) : ''}`), { status: 400 });
+const given = (v) => v != null && v !== '';
+
+/**
+ * Keeps only known metrics with plausible numbers. segments: lean mass per body part in kg.
+ * strict (typed in by a person): a value out of range is an error instead of being dropped.
+ */
+export function cleanValues(v = {}, { strict = false } = {}) {
   const out = {};
-  for (const [key, , , min, max] of METRICS) {
+  for (const [key, label, unit, min, max] of METRICS) {
     const n = num(v[key], min, max);
     if (n != null) out[key] = n;
+    else if (strict && given(v[key])) throw rangeError(label, min, max, unit);
   }
   if (v.segments && typeof v.segments === 'object') {
     const seg = {};
-    for (const k of SEGMENTS) { const n = num(v.segments[k], 0.1, 80); if (n != null) seg[k] = n; }
+    for (const k of SEGMENTS) {
+      const n = num(v.segments[k], 0.1, 80);
+      if (n != null) seg[k] = n;
+      else if (strict && given(v.segments[k])) throw rangeError(`Lean mass (${k.replace('_', ' ')})`, 0.1, 80, 'kg');
+    }
     if (Object.keys(seg).length) out.segments = seg;
   }
   return out;

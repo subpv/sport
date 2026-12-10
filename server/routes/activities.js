@@ -186,11 +186,16 @@ r.patch('/activities/:id', (req, res) => {
   if (b.title != null) set.title = String(b.title).slice(0, 120);
   if (b.description != null) set.description = String(b.description).slice(0, 4000);
   if (b.visibility) set.visibility = b.visibility === 'private' ? 'private' : 'everyone';
-  if (b.sport && SPORTS.includes(b.sport)) set.sport = b.sport;
+  if (b.sport && SPORTS.includes(b.sport) && b.sport !== a.sport && a.sport !== 'gym' && b.sport !== 'gym') {
+    set.sport = b.sport;
+    const track = json(a.track, []);
+    set.bests = JSON.stringify(track.length > 1 ? bestEfforts(track, b.sport) : {}); // best efforts are per sport
+  }
   if (b.feeling != null) set.feeling = Math.min(5, Math.max(1, Math.round(b.feeling))) || null;
   if (b.gym && a.sport === 'gym') { const g = cleanGym(b.gym); set.gym = JSON.stringify(g); set.volume_kg = Math.round(volumeOf(g)); }
   const keys = Object.keys(set);
   if (keys.length) db.prepare(`UPDATE activities SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(set), a.id);
+  if (set.sport) evaluateTrophies(req.user.id, a.id);
   res.json(present(loadVisible(a.id, req.user.id), req.user.id, true));
 });
 

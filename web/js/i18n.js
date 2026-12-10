@@ -13,7 +13,8 @@ export function lang() {
 export const isGerman = () => lang() === 'de';
 export function setLang(l) { localStorage.setItem(KEY, l); }
 /** Locale for dates and numbers: the device's own in English mode, German in German mode. */
-export const loc = () => (isGerman() ? 'de-DE' : undefined);
+// English in British style: 24-hour clock and day-month dates, like the rest of Europe.
+export const loc = () => (isGerman() ? 'de-DE' : 'en-GB');
 
 const DE = {
   // navigation & common
@@ -24,6 +25,8 @@ const DE = {
   'Send': 'Senden', 'Share': 'Teilen', 'Post': 'Posten', 'Update': 'Aktualisieren', 'Later': 'Später', 'Retry': 'Nochmal',
   'Try again': 'Nochmal versuchen', 'Loading': 'Lädt', 'Saved': 'Gespeichert', 'Optional': 'Optional', 'None': 'Keins',
   'Skip': 'Überspringen', 'Unskip': 'Doch machen', 'Start': 'Starten', 'View': 'Ansehen', 'Build': 'Erstellen', 'Clear': 'Leeren',
+  'Longest distance': 'Längste Distanz', 'Most climbing': 'Meiste Höhenmeter', 'Longest time': 'Längste Dauer',
+  'Delete this comment?': 'Diesen Kommentar löschen?', 'Recording resumed': 'Aufzeichnung fortgesetzt', 'paused': 'pausiert', 'running': 'läuft',
   'Today': 'Heute', 'Yesterday': 'Gestern', 'This week': 'Diese Woche', 'Week': 'Woche', 'Month': 'Monat', 'Year': 'Jahr', 'All': 'Alle',
   'Name': 'Name', 'Type': 'Typ', 'Date': 'Datum', 'Notes': 'Notizen', 'Title': 'Titel', 'Message': 'Nachricht', 'Count': 'Anzahl',
   'Other': 'Andere', 'Unknown': 'Unbekannt', 'Available': 'Verfügbar', 'High': 'Hoch', 'OK': 'OK', 'Connected': 'Verbunden',
@@ -213,8 +216,8 @@ const DE = {
   'Bench press your own bodyweight': 'Drück dein eigenes Körpergewicht auf der Bank', 'On Fire': 'Am Brennen', '3-day streak': '3-Tage-Serie',
   'Week Warrior': 'Wochenkrieger', '7-day streak': '7-Tage-Serie', 'Unstoppable': 'Nicht zu stoppen', '30-day streak': '30-Tage-Serie',
   'Month of Motion': 'Monat in Bewegung', '4-week streak': '4-Wochen-Serie', 'Quarter Strong': 'Starkes Quartal', '12-week streak': '12-Wochen-Serie',
-  'Year-Rounder': 'Ganzjährig', '52-week streak': '52-Wochen-Serie', 'Early Bird': 'Frühaufsteher', 'Start an activity before 6:00': 'Starte eine Aktivität vor 6:00',
-  'Night Owl': 'Nachteule', 'Start an activity after 22:00': 'Starte eine Aktivität nach 22:00', 'Long Haul': 'Langstrecke', 'One activity lasting 2+ hours': 'Eine Aktivität über 2 Stunden',
+  'Year-Rounder': 'Ganzjährig', '52-week streak': '52-Wochen-Serie', 'Early Bird': 'Frühaufsteher', 'Start an activity between 4:00 and 7:00': 'Starte eine Aktivität zwischen 4:00 und 7:00',
+  'Night Owl': 'Nachteule', 'Start an activity between 22:00 and 4:00': 'Starte eine Aktivität zwischen 22:00 und 4:00', 'Long Haul': 'Langstrecke', 'One activity lasting 2+ hours': 'Eine Aktivität über 2 Stunden',
   'Coachable': 'Coachbar', 'Complete 5 coach-planned sessions': 'Absolviere 5 vom Coach geplante Einheiten', 'Crowd Pleaser': 'Publikumsliebling', 'Receive 10 kudos': 'Bekomme 10 Kudos',
 
 
@@ -240,13 +243,21 @@ const DE = {
 // Texts with numbers or names inside.
 const PART = { Night: 'Nacht', Morning: 'Morgen', Lunch: 'Mittags', Afternoon: 'Nachmittags', Evening: 'Abend' };
 const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wanderung', Swim: 'schwimmen', 'Gym Session': '-Gym-Session', Workout: 'training' };
+const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
   [/^Good (morning|afternoon|evening|night), (.+)$/, (m, p, n) => `${DE['Good ' + p]}, ${n}`],
   [/^(\d+) day streak$/, (m, n) => `${n}-Tage-Serie`],
+  [/^(\d+) week streak$/, (m, n) => `${n}-Wochen-Serie`],
   [/^(\d+) active days$/, (m, n) => `${n} aktive Tage`],
   [/^(Run|Ride|Walk|Hike|Swim) bests$/, (m, sp) => `Bestleistungen ${DE[sp]}`],
   [/^(5h|Week) · resets (.+)$/, (m, w, d) => `${w === 'Week' ? 'Woche' : '5h'} · neu ab ${d}`],
-  [/^Week (\d+)$/, (m, n) => `Woche ${n}`],
+  [/^Lowest (\d+) m$/, (m, n) => `Tiefster Punkt ${n} m`],
+  [/^Highest (\d+) m$/, (m, n) => `Höchster Punkt ${n} m`],
+  [/^(.+) must be between (.+) and (.+)$/, (m, what, a, b) => `${tr(what)} muss zwischen ${a} und ${b} liegen`],
+  [/^You have an unfinished (.+)\. Discard it and start a new (.+)\?$/, (m, a, b) => `Du hast noch eine unbeendete Aufzeichnung (${tr(a)}). Verwerfen und neu starten (${tr(b)})?`],
+  [/^(.+) km in (.+) is (\d+) km\/h\. Save anyway\?$/, (m, d, tm, v) => `${d.replace('.', ',')} km in ${tm} sind ${v} km/h. Trotzdem speichern?`],
+  [/^(.+) · (paused|running)$/, (m, a, st) => `${a} · ${st === 'paused' ? 'pausiert' : 'läuft'}`],
+  [/^Week (\d+(?:–\d+)?)$/, (m, n) => `Woche ${n}`],
   [/^(.+) · (\d+) items$/, (m, g, n) => `${g} · ${n} Geräte`],
   [/^(\d+)% used$/, (m, n) => `${n} % verbraucht`],
   [/^Shared by everyone on this server\. (.+)$/, (m, rest) => `Wird von allen auf diesem Server geteilt. ${rest.replace('test mode', 'Testmodus')}`],
