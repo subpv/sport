@@ -2,7 +2,7 @@ import express from 'express';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
-import './db.js';
+import { db } from './db.js';
 import { authenticate } from './auth.js';
 import users from './routes/users.js';
 import activities from './routes/activities.js';
@@ -72,6 +72,18 @@ app.use((err, req, res, next) => {
 });
 
 startGarminSync();
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`[sport] listening on :${config.port}, data in ${config.dataDir}, coach mode: ${config.coachMode}`);
 });
+
+// Docker / Watchtower stop the container with SIGTERM. Node as PID 1 ignores it unless we listen,
+// so without this every update waited 30 s and then got killed.
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    console.log(`[sport] ${sig}: shutting down`);
+    server.close();
+    server.closeIdleConnections?.();
+    try { db.close(); } catch { /* already closed */ }
+    setTimeout(() => process.exit(0), 300).unref();
+  });
+}

@@ -75,8 +75,8 @@ jobs:
         if: env.SPORT_KEYSTORE != ''
         env:
           VERSION: ${{ steps.v.outputs.version }}
-          NOTES: ${{ github.event.head_commit.message }}
         run: |
+          NOTES="$(git log -1 --format=%s)"; export NOTES   # also set for manual runs (no push event)
           mkdir -p apk
           cp Sport-android.apk apk/sport.apk
           node -e 'const n=(process.env.NOTES||"").split("\n")[0].slice(0,120);require("fs").writeFileSync("apk/latest.json",JSON.stringify({version:process.env.VERSION,notes:n})+"\n")'
