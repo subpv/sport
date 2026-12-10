@@ -24,31 +24,37 @@ This needs the signing key below: without it, CI uses a throwaway key and doesn'
 ## Signing key (one-time setup)
 
 Android only installs an update over an existing app if both are signed with the same key. Without a key,
-CI signs each build with a throwaway debug key, so you have to uninstall first (which also deletes recordings not yet uploaded).
-Create one key and store it as GitHub secrets. You can reuse the key you made for another app (e.g. Juice):
-put the same four secrets in this repository. On Fedora, `keytool` comes with `sudo dnf install java-21-openjdk-headless`.
+CI signs each build with a throwaway debug key and doesn't put the APK on the server.
 
-```bash
-keytool -genkeypair -v -keystore sport.jks -alias sport -keyalg RSA -keysize 2048 -validity 10000
-```
-
-```bash
-base64 -w0 sport.jks
-```
-
-In the GitHub repo: *Settings → Secrets and variables → Actions*, add:
+GitHub → this repository → *Settings → Secrets and variables → Actions → New repository secret*:
 
 | Secret | Value |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | the base64 output |
-| `ANDROID_KEYSTORE_PASSWORD` | the keystore password |
-| `ANDROID_KEY_ALIAS` | `sport` |
-| `ANDROID_KEY_PASSWORD` | the key password |
+| `ANDROID_KEYSTORE_BASE64` | the keystore file as one line of base64 (see below) |
+| `ANDROID_KEYSTORE_PASSWORD` | the keystore's password |
+| `ANDROID_KEY_ALIAS` | optional: the key's name (default: the first key in the file) |
+| `ANDROID_KEY_PASSWORD` | optional: the key's own password (default: same as the keystore's) |
 
-Keep `sport.jks` somewhere safe and out of the repository. If you lose it, the next update needs a one-time uninstall.
+**Reuse Juice's key:** take the same `juice-release.jks` file and password you used for Juice.
 
-After adding the secrets, the next push builds a signed APK. Install that one by hand once (uninstall the old
-debug-signed app first, because its key is different); from then on, updates are one tap.
+**Or make a new key** (Fedora: `sudo dnf install java-21-openjdk-headless` for `keytool`):
+
+```bash
+keytool -genkeypair -keystore sport-release.jks -alias sport -keyalg RSA -keysize 2048 -validity 10000
+```
+
+It asks for a password (that's `ANDROID_KEYSTORE_PASSWORD`) and some name questions (anything is fine).
+Keep the `.jks` file and password somewhere safe: without them you can't publish updates for the installed app.
+
+**Base64 of the file** for `ANDROID_KEYSTORE_BASE64` (Fedora puts it on the clipboard; or leave out the
+`| wl-copy` part and copy the long line yourself):
+
+```bash
+base64 -w0 sport-release.jks | wl-copy
+```
+
+The next build after adding the secrets is signed. Install that one by hand once (uninstall a debug-signed app
+first, because its key is different); from then on, updates are one tap.
 
 ## Build locally (optional)
 

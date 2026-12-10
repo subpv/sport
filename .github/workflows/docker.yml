@@ -46,10 +46,18 @@ jobs:
       - name: Signing key (the same key every time, or Android refuses updates)
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/sport.jks"
-            echo "SPORT_KEYSTORE=$RUNNER_TEMP/sport.jks" >> "$GITHUB_ENV"
+            # alias and key password are optional: first key in the file, same password as the keystore
+            [ -n "$KEY_ALIAS" ] || KEY_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/sport.jks" -storepass "$KEYSTORE_PASSWORD" | awk -F, '/PrivateKeyEntry/ {print $1; exit}')
+            [ -n "$KEY_PASSWORD" ] || KEY_PASSWORD="$KEYSTORE_PASSWORD"
+            echo "::add-mask::$KEY_PASSWORD"
+            { echo "SPORT_KEYSTORE=$RUNNER_TEMP/sport.jks"; echo "SPORT_KEY_ALIAS=$KEY_ALIAS"; echo "SPORT_KEY_PASSWORD=$KEY_PASSWORD"; } >> "$GITHUB_ENV"
+            echo "Signing with key alias: $KEY_ALIAS"
           else
             echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: APK signed with a throwaway key, so it is NOT put on the server for one-tap updates. See docs/ANDROID.md"
           fi
@@ -57,8 +65,6 @@ jobs:
         working-directory: apps/android/android
         env:
           SPORT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SPORT_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          SPORT_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           VERSION_CODE: ${{ steps.v.outputs.code }}
           VERSION_NAME: ${{ steps.v.outputs.version }}
         run: |
