@@ -60,3 +60,11 @@ test('private activities are hidden from others', async () => {
   assert.equal((await call('GET', `/activities/${a.id}`)).status, 404);
   token = mine;
 });
+
+// keep last: it locks out 127.0.0.1
+test('password guessing is slowed down', async () => {
+  for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/login', { username: 'alice', password: 'nope' + i })).status, 401);
+  const r = await call('POST', '/login', { username: 'alice', password: 'secret1' });
+  assert.equal(r.status, 429);
+  assert.match(r.body.error, /Too many attempts/);
+});

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { clientIp, blockedFor, fail, reset } from '../lib/ratelimit.js';
 import { db } from '../db.js';
 import { config } from '../config.js';
 import { authenticate, createToken, hashPassword, verifyPassword } from '../auth.js';
@@ -13,10 +14,15 @@ r.get('/info', (req, res) => {
   res.json({ name: config.appName, inviteRequired: !!config.inviteCode && users > 0, firstUser: users === 0, coachMode: config.coachMode });
 });
 
+const tooMany = (res, min) => res.status(429).json({ error: `Too many attempts. Try again in ${min} min.` });
+
 r.post('/register', (req, res) => {
   const { username, password, display_name, invite } = req.body || {};
+  const keys = [[`reg:${clientIp(req)}`, 10]];
+  const wait = blockedFor(keys);
+  if (wait) return tooMany(res, wait);
   const users = db.prepare('SELECT COUNT(*) n FROM users').get().n;
-  if (config.inviteCode && users > 0 && invite !== config.inviteCode) return res.status(403).json({ error: 'Wrong invite code' });
+  if (config.inviteCode && users > 0 && invite !== config.inviteCode) { fail(keys); return res.status(403).json({ error: 'Wrong invite code' }); }
   if (!/^[a-zA-Z0-9_.-]{2,32}$/.test(username || '')) return res.status(400).json({ error: 'Username: 2-32 letters, numbers, _ . -' });
   if (!password || password.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Username taken' });
@@ -28,8 +34,12 @@ r.post('/register', (req, res) => {
 
 r.post('/login', (req, res) => {
   const { username, password } = req.body || {};
+  const keys = [[`ip:${clientIp(req)}`, 10], [`user:${String(username || '').toLowerCase()}`, 20]];
+  const wait = blockedFor(keys);
+  if (wait) return tooMany(res, wait);
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username || '');
-  if (!u || !verifyPassword(password || '', u.password_hash)) return res.status(401).json({ error: 'Wrong username or password' });
+  if (!u || !verifyPassword(password || '', u.password_hash)) { fail(keys); return res.status(401).json({ error: 'Wrong username or password' }); }
+  reset(keys.slice(1)); // the right password clears that account's count (not the IP's, so own logins can't reset a guesser)
   res.json({ token: createToken(u.id, req.get('user-agent')) });
 });
 
