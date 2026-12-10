@@ -1,5 +1,6 @@
 import { get, patch, post, del, setToken, serverUrl, isNative, outbox } from '../api.js';
 import { state } from '../state.js';
+import { checkForUpdate, installedVersion } from '../update.js';
 import { $, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
 
 const COLORS = ['#4caf98', '#4f9dff', '#f76707', '#8065ab', '#f2a541', '#e9879a', '#22b8cf', '#a3e635'];
@@ -17,6 +18,7 @@ export async function render(view) {
     <div class="card" id="garmin"></div>
     <div class="card">
       <div class="row nowrap">${icon('server', 'muted')}<span class="grow ellipsis small">${esc(serverUrl())}</span>${isNative() ? `<a class="btn sm ghost" href="#/server">${icon('pencil')}</a>` : ''}</div>
+      ${isNative() ? `<div class="row nowrap" style="margin-top:10px">${icon('download', 'muted')}<span class="grow small">App <b id="appVer">…</b></span><button class="btn sm ghost" id="chkUpd">${icon('refresh-cw')} Check for updates</button></div>` : ''}
       ${outbox().length ? `<div class="row nowrap" style="margin-top:10px">${icon('wifi-off', 'muted')}<span class="small">${outbox().length} waiting to upload</span></div>` : ''}
       <button class="btn ghost block" id="logout" style="margin-top:14px;color:#ff8a65">${icon('log-out')} Log out</button></div>
     <p class="small muted" style="text-align:center">Maps © OpenStreetMap · OpenFreeMap · CARTO · Icons: Lucide</p>`;
@@ -38,6 +40,16 @@ export async function render(view) {
     } catch (err) { toast(err.message, 'error'); }
   };
   garminCard($('#garmin'));
+  if (isNative()) {
+    installedVersion().then((v) => { if ($('#appVer')) $('#appVer').textContent = v || '?'; });
+    $('#chkUpd').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const r = await checkForUpdate(true);
+      b.disabled = false;
+      if (r === 'latest') toast('You have the newest version', 'ok');
+      else if (r === 'error') toast('Your server has no app update yet', 'error');
+    };
+  }
   $('#logout').onclick = async () => {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
     await post('/logout').catch(() => {}); setToken(''); state.me = null; location.hash = '#/login';

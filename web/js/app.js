@@ -1,5 +1,6 @@
 import { token, serverUrl, isNative, flushOutbox } from './api.js';
 import { state, refreshMe } from './state.js';
+import { startUpdateChecks } from './update.js';
 import { $, $$, toast, errorBox, icon, logo, closeTopModal, loading } from './ui.js';
 
 const NAV = [
@@ -93,4 +94,5 @@ window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
 });
 
 route();
+startUpdateChecks();
 if (token()) flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});

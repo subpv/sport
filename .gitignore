@@ -10,3 +10,5 @@ apps/android/android/app/build/
 apps/android/android/.gradle/
 apps/android/android/build/
 *.log
+apk/*
+!apk/.keep

@@ -19,6 +19,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY server ./server
 COPY web ./web
 RUN node scripts/vendor.js
+# CI puts the signed Android APK + latest.json here; the app updates itself from it (empty in local builds)
+COPY apk ./apk
+ENV SPORT_APK_DIR=/app/apk
 
 # /data holds the database, uploaded photos/videos and Claude's config. Mount it!
 RUN mkdir -p /data/home && chmod -R 777 /data

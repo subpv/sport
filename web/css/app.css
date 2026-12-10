@@ -470,3 +470,11 @@ a.card:active, .list-row:active, .sport-pick button:active, .quick a:active, .ch
   .home-main > .sec-title:first-child { margin-top: 0; }
   .home-side .quick { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* app update banner (Android) */
+.update-banner { position: fixed; z-index: 60; left: 10px; right: 10px; bottom: calc(84px + var(--safe-b)); display: flex; align-items: center; gap: 10px;
+  background: var(--card2); border: 1px solid #f7670766; border-radius: 18px; padding: 10px 10px 10px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.5); animation: up .35s; }
+.update-banner .small .i { width: 12px; height: 12px; }
+.update-bar { height: 4px; border-radius: 3px; background: var(--bg2); margin-top: 6px; overflow: hidden; }
+.update-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+@media (min-width: 900px) { .update-banner { left: auto; right: 20px; bottom: 20px; width: 380px; } }
