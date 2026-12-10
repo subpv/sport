@@ -1,6 +1,6 @@
 import { token, serverUrl, isNative, flushOutbox } from './api.js';
 import { state, refreshMe } from './state.js';
-import { $, $$, toast, errorBox, icon, logo, closeTopModal } from './ui.js';
+import { $, $$, toast, errorBox, icon, logo, closeTopModal, loading } from './ui.js';
 
 const NAV = [
   ['home', '#/', 'house', 'Home'], ['stats', '#/stats', 'chart-column', 'Stats'], ['record', '#/record', 'plus', 'Record'],
@@ -56,22 +56,30 @@ async function route() {
   const inMore = ['trophies', 'gym', 'friends', 'settings'].includes(section);
   $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === section || (a.dataset.nav === 'more' && inMore && innerWidth < 900)));
 
-  view.className = '';
-  view.innerHTML = '';
+  // A fresh container per page: a slow page that finishes after you navigated away
+  // writes into a detached element instead of the page you're looking at.
+  const fresh = view.cloneNode(false);
+  fresh.className = 'enter';
+  fresh.innerHTML = loading();
+  view.replaceWith(fresh);
   window.scrollTo(0, 0);
+  setTimeout(() => fresh.classList.remove('enter'), 450);
   try {
     const mod = await import(`./pages/${page}.js`);
     if (id !== renderId) return;
     const params = re.exec(hash).slice(1);
-    cleanup = await mod.render(view, { mode, params });
+    const c = await mod.render(fresh, { mode, params });
+    if (id !== renderId) { if (typeof c === 'function') try { c(); } catch { /* ignore */ } return; }
+    cleanup = c;
   } catch (e) {
+    if (id !== renderId) return;
     console.error(e);
-    view.innerHTML = errorBox(e) + retryBtn();
+    fresh.innerHTML = errorBox(e) + retryBtn();
     bindRetry();
   }
 }
 
-const retryBtn = () => `<button class="btn" id="retry">Try again</button>`;
+const retryBtn = () => `<button class="btn" id="retry">${icon('refresh-cw')} Try again</button>`;
 const bindRetry = () => { const b = $('#retry'); if (b) b.onclick = () => { state.me = null; route(); }; };
 
 window.addEventListener('hashchange', route);

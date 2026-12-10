@@ -40,17 +40,25 @@ export function sessionCard(s, { actions = '', label = '' } = {}) {
 
 const sumWeek = (totals) => Object.values(totals.week || {}).reduce((a, t) => ({ distance_m: a.distance_m + t.distance_m, moving_s: a.moving_s + t.moving_s, count: a.count + t.count }), { distance_m: 0, moving_s: 0, count: 0 });
 
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+
 export async function render(view) {
   const me = state.me;
   view.innerHTML = `
-    <div class="topbar"><div class="brandline">${logo(34)}Sport</div><a href="#/settings">${avatar(me, 38)}</a></div>
-    <div id="streak">${streakCard(state.streaks)}</div>
-    <div id="today"></div>
-    <div class="quick">${['run', 'ride', 'walk', 'gym'].map((s) => `<button data-sport="${s}">${sportBadge(s, 40)}${SPORTS[s].label}</button>`).join('')}</div>
-    <div id="friends"></div>
-    <div class="sec-title"><span>Feed</span>${icon('activity')}</div>
-    <div id="feed">${loading()}</div>
-    <div class="row" style="justify-content:center"><button class="btn ghost hidden" id="more">${icon('chevron-right')} More</button></div>`;
+    <div class="topbar"><div class="brandline">${logo(34)}Sport</div>
+      <div class="greet"><b>${greeting()}, ${esc(me.display_name.split(' ')[0])}</b><small>${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</small></div>
+      <a href="#/settings">${avatar(me, 38)}</a></div>
+    <div class="home-grid"><aside class="home-side">
+      <div id="streak">${streakCard(state.streaks)}</div>
+      <div id="today"></div>
+      <div class="quick">${['run', 'ride', 'walk', 'gym'].map((s) => `<button data-sport="${s}">${sportBadge(s, 40)}${SPORTS[s].label}</button>`).join('')}</div>
+      <div id="friends"></div>
+    </aside><section class="home-main">
+      <div class="sec-title"><span>Feed</span>${icon('activity')}</div>
+      <div id="feed">${loading()}</div>
+      <div class="row" style="justify-content:center"><button class="btn ghost hidden" id="more">${icon('chevron-right')} More</button></div>
+    </section></div>`;
+  view.classList.add('wide');
 
   view.querySelectorAll('.quick button').forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.sport}`)));
 

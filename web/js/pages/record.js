@@ -44,13 +44,12 @@ function picker(view) {
     ${saved ? `<div class="card row nowrap">${sportBadge(saved.sport, 44)}<div class="grow"><b>Unfinished ${sportLabel(saved.sport).toLowerCase()}</b><div class="small muted">${km(saved.distance)} km</div></div>
       <button class="icon-btn" id="discard" title="Discard">${icon('trash-2')}</button><a class="btn primary" href="#/record/${saved.sport}">${icon('play')} Resume</a></div>` : ''}
     ${gymSaved ? `<div class="card row nowrap">${sportBadge('gym', 44)}<div class="grow"><b>Unfinished gym session</b></div><a class="btn primary" href="#/record/gym">${icon('play')} Resume</a></div>` : ''}
-    <div class="sport-pick">${Object.entries(SPORTS).map(([k, s]) => `<button data-s="${k}">${sportBadge(k, 52)}${s.label}</button>`).join('')}</div>
-    <div class="grid2" style="margin-top:12px">
-      <button class="btn ghost" id="manual">${icon('pencil')} Manual</button>
-      <label class="btn ghost" style="margin:0;color:var(--text);font-size:inherit" title="Import a GPX file from your watch">${icon('file-up')} Import GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/octet-stream" hidden></label>
+    <div class="sport-pick">${Object.entries(SPORTS).map(([k, s]) => `<button data-s="${k}">${sportBadge(k, 52)}${s.label}</button>`).join('')}
+      <button id="manual" class="alt"><span class="badge" style="--c:#8d96a7;width:52px;height:52px">${icon('pencil')}</span>Manual</button>
+      <label class="alt" title="Import a GPX file from your watch"><span class="badge" style="--c:#8d96a7;width:52px;height:52px">${icon('file-up')}</span>GPX file<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/octet-stream" hidden></label>
     </div>`;
 
-  $$('.sport-pick button', view).forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.s}`)));
+  $$('.sport-pick button[data-s]', view).forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.s}`)));
   $('#discard', view)?.addEventListener('click', async () => { if (await confirmBox('Discard the unfinished recording?', 'Discard')) { Recorder.clear(); picker(view); } });
   $('#manual', view).onclick = () => manualEntry();
   $('#gpx', view).onchange = async (e) => {

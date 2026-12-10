@@ -20,7 +20,7 @@ function createWindow() {
   const cfg = readCfg();
   win = new BrowserWindow({
     width: cfg.width || 1280, height: cfg.height || 860, minWidth: 380, minHeight: 600,
-    backgroundColor: '#0e1013', title: 'Sport', icon: path.join(__dirname, 'icon.png'),
+    backgroundColor: '#0d1016', title: 'Sport', icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   });

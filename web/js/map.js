@@ -82,7 +82,31 @@ export function routeMap(container, route, { interactive = true, terrain = false
     new maplibregl.Marker({ color: '#ef4444', scale: 0.7 }).setLngLat(lngLat(route).at(-1)).addTo(map);
   });
   if (interactive) map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  // No map server reachable (offline, blocked): draw the route on its own so the card isn't empty.
+  let loaded = false;
+  map.on('load', () => { loaded = true; container.querySelector('.map-fallback')?.remove(); });
+  const fallback = () => { if (!loaded && !container.querySelector('.map-fallback')) container.insertAdjacentHTML('beforeend', routeSvg(route, container.clientWidth || 600, container.clientHeight || 340)); };
+  map.on('error', () => setTimeout(fallback, 1500));
+  setTimeout(fallback, 8000);
   return map;
+}
+
+/** The route as a standalone SVG (equirectangular, fine at activity scale). */
+export function routeSvg(route, w = 600, h = 340) {
+  const pts = route.map((p) => [p[1] * Math.cos((route[0][0] * Math.PI) / 180), -p[0]]);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const k = Math.min((w - 60) / (x1 - x0 || 1e-9), (h - 60) / (y1 - y0 || 1e-9));
+  const ox = (w - (x1 - x0) * k) / 2, oy = (h - (y1 - y0) * k) / 2;
+  const xy = pts.map(([x, y]) => [(ox + (x - x0) * k).toFixed(1), (oy + (y - y0) * k).toFixed(1)]);
+  const d = 'M' + xy.map((p) => p.join(',')).join('L');
+  const [s, e] = [xy[0], xy.at(-1)];
+  return `<svg class="map-fallback" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+    <defs><pattern id="mfgrid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#202737" stroke-width="1"/></pattern></defs>
+    <rect width="100%" height="100%" fill="#121722"/><rect width="100%" height="100%" fill="url(#mfgrid)"/>
+    <path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>
+    <path d="${d}" fill="none" stroke="${ACCENT}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${s[0]}" cy="${s[1]}" r="7" fill="#22c55e" stroke="#fff" stroke-width="2"/><circle cx="${e[0]}" cy="${e[1]}" r="7" fill="#ef4444" stroke="#fff" stroke-width="2"/></svg>`;
 }
 
 /** Map used while recording: shows the track so far and follows the athlete. */

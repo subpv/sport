@@ -38,8 +38,9 @@ export function duration(s) {
 }
 export function durationWords(s) {
   s = Math.round(s || 0);
-  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
-  return h ? `${h}h ${m}m` : `${m}m`;
+  if (s > 0 && s < 60) return `${s}s`;
+  const total = Math.round(s / 60), h = Math.floor(total / 60), m = total % 60; // never "1h 60m"
+  return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
 }
 /** 299.7 -> "5:00" (rounds first, so never "4:60"). */
 export const mmss = (sec) => { sec = Math.round(sec); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
@@ -140,7 +141,11 @@ export function confirmBox(text, okLabel = 'OK') {
   });
 }
 
-export const loading = (text = '') => `<div class="loading"><span class="spinner"></span>${esc(text)}</div>`;
+/** Shimmering placeholder cards shown while a page or list loads. */
+export const loading = (text = '') => `<div class="skel" aria-busy="true" aria-label="${esc(text || 'Loading')}">
+  <div class="skel-card"><i class="sk sk-av"></i><div><i class="sk sk-l w60"></i><i class="sk sk-l w35"></i></div></div>
+  <div class="skel-card tall"><i class="sk sk-l w80"></i><i class="sk sk-block"></i></div>
+  <div class="skel-card"><i class="sk sk-l w70"></i><i class="sk sk-l w45"></i></div></div>`;
 export const errorBox = (e) => `<div class="card error">${icon('triangle-alert')} ${esc(e.message || e)}</div>`;
 export const empty = (ic, text) => `<div class="empty">${icon(ic, 'xl')}<p>${text}</p></div>`;
 
