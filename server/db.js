@@ -1,10 +1,19 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, accessSync, constants } from 'node:fs';
 import { join } from 'node:path';
 import { config } from './config.js';
 
-mkdirSync(config.dataDir, { recursive: true });
-mkdirSync(join(config.dataDir, 'media'), { recursive: true });
+try {
+  mkdirSync(config.dataDir, { recursive: true });
+  mkdirSync(join(config.dataDir, 'media'), { recursive: true });
+  accessSync(config.dataDir, constants.W_OK);
+} catch (e) {
+  const uid = process.getuid?.() ?? '?', gid = process.getgid?.() ?? '?';
+  console.error(`\nSport can't write to its data folder ${config.dataDir} (${e.code || e.message}).`);
+  console.error(`It runs as user ${uid}:${gid}. Give that user the folder on the host, e.g. on TrueNAS:`);
+  console.error(`  chown -R ${uid}:${gid} /mnt/<pool>/<dataset>/sport/data\n`);
+  process.exit(1);
+}
 // HOME is where the Claude CLI keeps its settings; inside Docker it lives on the data volume.
 try { if (process.env.HOME) mkdirSync(process.env.HOME, { recursive: true }); } catch { /* read-only home is fine outside Docker */ }
 
