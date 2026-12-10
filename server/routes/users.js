@@ -54,7 +54,8 @@ r.post('/logout', (req, res) => {
 
 r.get('/me', (req, res) => {
   const tz = Number(req.query.tz || 0);
-  res.json({ user: req.user, streaks: computeStreaks(req.user.id, tz) });
+  const has_profile = !!db.prepare('SELECT 1 FROM coach_profiles WHERE user_id = ?').get(req.user.id);
+  res.json({ user: { ...req.user, has_profile }, streaks: computeStreaks(req.user.id, tz) });
 });
 
 r.patch('/me', (req, res) => {

@@ -231,6 +231,8 @@ CREATE INDEX IF NOT EXISTS body_scans_user ON body_scans(user_id, measured_at);
 const hasColumn = (table, col) => db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === col);
 if (!hasColumn('activities', 'source')) db.exec('ALTER TABLE activities ADD COLUMN source TEXT');
 if (!hasColumn('users', 'avatar_v')) db.exec('ALTER TABLE users ADD COLUMN avatar_v INTEGER'); // photo version, NULL = colour only
+// Metric only: drop the old mile best effort from activities saved by earlier versions.
+db.exec(`UPDATE activities SET bests = json_remove(bests, '$."1609"') WHERE bests LIKE '%"1609"%'`);
 if (!hasColumn('garmin_links', 'auto')) db.exec('ALTER TABLE garmin_links ADD COLUMN auto INTEGER NOT NULL DEFAULT 1');
 
 /** Run fn inside a transaction. */

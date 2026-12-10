@@ -78,7 +78,7 @@ export async function render(view) {
 }
 
 // ---- profile picture: drag to move, slider or pinch/wheel to zoom, saved as a 512 px JPEG ----
-function cropModal(file, onSaved) {
+export function cropModal(file, onSaved) {
   const img = new Image();
   const url = URL.createObjectURL(file);
   img.onerror = () => { URL.revokeObjectURL(url); toast('This picture can\'t be opened. Try a JPEG or PNG.', 'error'); };

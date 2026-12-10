@@ -53,7 +53,7 @@ ${METRICS.map(([k, label, unit]) => `  "${k}": number or null,  // ${label}${uni
   "segments": { ${SEGMENTS.map((s) => `"${s}": kg or null`).join(', ')} },  // segmental LEAN mass
   "notes": "one short sentence on anything notable, or null"
 }
-Rules: convert lb to kg (x 0.4536). Body fat % is a percentage, not kg. "Skeletal muscle mass" (SMM) is not "muscle mass"/"soft lean mass": use SMM for muscle_kg when both are printed, otherwise the muscle value shown. If the image is not a body composition report, reply {"error": "not a body composition report"}.`;
+Rules: all masses in kg. Body fat % is a percentage, not kg. "Skeletal muscle mass" (SMM) is not "muscle mass"/"soft lean mass": use SMM for muscle_kg when both are printed, otherwise the muscle value shown. If the image is not a body composition report, reply {"error": "not a body composition report"}.`;
 }
 
 /** Text block for the coach: latest values, change since the previous and the first scan. */

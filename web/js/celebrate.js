@@ -45,7 +45,7 @@ function countUp(el, text, ms = 900, ticks = false) {
 }
 
 /** Physics confetti: a burst from (x, y), with drag, gravity, flutter and spin. */
-function confetti(canvas, x, y, { count = 140, power = 1 } = {}) {
+export function confetti(canvas, x, y, { count = 140, power = 1 } = {}) {
   const g = canvas.getContext('2d');
   const dpr = devicePixelRatio || 1;
   const colors = ['#f76707', '#ff9f43', '#4caf98', '#f2a541', '#ffffff', '#ff6b9a', '#7aa2ff'];

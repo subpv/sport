@@ -61,7 +61,7 @@ export function paceParts(sport, m, s) {
 }
 export const paceLabel = (sport, m, s) => paceParts(sport, m, s).join(' ');
 
-export const distLabel = (d) => ({ 400: '400 m', 1000: '1K', 1609: 'Mile', 5000: '5K', 10000: '10K', 20000: '20K', 21097: 'Half', 40000: '40K', 42195: 'Marathon', 100000: '100K', 100: '100 m', 1500: '1500 m' }[d] || `${d >= 1000 ? d / 1000 + 'K' : d + ' m'}`);
+export const distLabel = (d) => ({ 400: '400 m', 1000: '1K', 5000: '5K', 10000: '10K', 20000: '20K', 21097: 'Half', 40000: '40K', 42195: 'Marathon', 100000: '100K', 100: '100 m', 1500: '1500 m' }[d] || `${d >= 1000 ? d / 1000 + 'K' : d + ' m'}`);
 
 export function when(iso) {
   const d = new Date(iso);

@@ -31,6 +31,7 @@ const routes = [
   [/^#\/settings$/, 'settings', null],
   [/^#\/more$/, 'more', null],
   [/^#\/body$/, 'body', null],
+  [/^#\/welcome$/, 'welcome', null],
 ];
 
 let cleanup = null;
@@ -52,7 +53,9 @@ async function route() {
   if (!isPublic && !state.me) {
     try { await refreshMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
   }
-  $('#nav').classList.toggle('hidden', !!isPublic);
+  // New here (or never told the coach anything): the welcome flow, once.
+  if (!isPublic && page === 'home' && !state.me.has_profile && !localStorage.getItem(`welcome-skip-${state.me.id}`)) { location.hash = '#/welcome'; return; }
+  $('#nav').classList.toggle('hidden', !!isPublic || page === 'welcome');
   const raw = hash.split('/')[1] || 'home';
   const section = { activity: 'home', athlete: 'friends' }[raw] || raw;
   const inMore = ['trophies', 'gym', 'friends', 'settings', 'body'].includes(section);

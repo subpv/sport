@@ -91,6 +91,7 @@ test('profile picture upload, shown to others, removed', async () => {
 // keep last: it locks out 127.0.0.1
 test('body scans: upload is read by the coach, manual entry, private, delete', async () => {
   if (!(await call('GET', '/coach/profile')).body) await call('PUT', '/coach/profile', { sports: ['run'] });
+  assert.equal((await call('GET', '/me')).body.user.has_profile, true); // onboarding done
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   const fd = new FormData();
   fd.append('file', new Blob([png], { type: 'image/png' }), 'scan.png');

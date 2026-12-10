@@ -80,7 +80,7 @@ function timeAt(track, d, i, target) {
 }
 
 export const BEST_EFFORT_DISTANCES = {
-  run: [400, 1000, 1609, 5000, 10000, 21097, 42195],
+  run: [400, 1000, 5000, 10000, 21097, 42195], // metric only
   ride: [5000, 10000, 20000, 40000, 100000],
   walk: [1000, 5000, 10000],
   hike: [1000, 5000, 10000],
@@ -112,7 +112,7 @@ export function bestEfforts(track, sport) {
   return result;
 }
 
-/** Per-km (or per-mile) splits: [{km, time_s, elev_m}] */
+/** Per-km splits: [{km, time_s, elev_m}] */
 export function splits(track, unit = 1000) {
   if (track.length < 2) return [];
   const d = cumulative(track);
