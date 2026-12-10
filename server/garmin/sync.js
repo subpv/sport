@@ -21,6 +21,10 @@ export function sportOf(typeKey = '') {
   return 'other';
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ALL_FROM = '2000-01-01T00:00:00.000Z';
+const LOOKBACK_DAYS = 30; // after a full sync, later syncs only look this far back (watches that sync late)
+
 const gmt = (s) => (s ? Date.parse(String(s).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')) : NaN);
 
 export function status(userId) {
@@ -50,17 +54,28 @@ export async function mfa(userId, code) {
 async function saveLink(userId, tokens, days) {
   let name = null;
   try { const pr = await apiClient(tokens).profile(); name = pr?.fullName || pr?.displayName || pr?.userName || null; } catch { /* optional */ }
-  const from = new Date(Date.now() - Math.max(0, Math.min(90, Number(days) || 0)) * 86400000).toISOString();
+  // days < 0 = everything Garmin has
+  const from = Number(days) < 0 ? ALL_FROM : new Date(Date.now() - Math.max(0, Math.min(3650, Number(days) || 0)) * 86400000).toISOString();
   db.prepare(`INSERT INTO garmin_links (user_id, garmin_user, tokens, status, error, import_from) VALUES (?, ?, ?, 'ok', NULL, ?)
               ON CONFLICT(user_id) DO UPDATE SET garmin_user = excluded.garmin_user, tokens = excluded.tokens, status = 'ok', error = NULL, import_from = excluded.import_from`)
     .run(userId, name, seal(tokens), from);
-  const result = await syncUser(userId).catch((e) => ({ error: e.message }));
+  const result = await syncSoon(userId).catch((e) => ({ error: e.message }));
   return { linked: true, ...result };
 }
 
 export function unlink(userId) {
   pendingMfa.delete(userId);
   db.prepare('DELETE FROM garmin_links WHERE user_id = ?').run(userId);
+}
+
+/**
+ * Sync, but answer within `ms`: a big history import keeps running in the background
+ * (proxies like Cloudflare cut requests after 100 s). Returns { running: true } then.
+ */
+export function syncSoon(userId, ms = 20000) {
+  const job = syncUser(userId);
+  job.catch(() => {}); // a late failure is saved in garmin_links.status/error
+  return Promise.race([job, sleep(ms).then(() => ({ running: true }))]);
 }
 
 /** Import new Garmin activities for one user. Returns { imported, skipped }. */
@@ -75,14 +90,13 @@ export async function syncUser(userId) {
     try { tokens = unseal(l.tokens); } catch { throw new GarminError('Saved Garmin login can\'t be read (server key changed). Link Garmin again.', 'relink'); }
     const api = apiClient(tokens, (t) => db.prepare('UPDATE garmin_links SET tokens = ? WHERE user_id = ?').run(seal(t), userId));
     const from = Date.parse(l.import_from);
-    const firstSync = !l.last_sync;
 
-    // Newest first; page back until we reach activities older than import_from (max 100).
-    const list = [];
-    for (let start = 0; start < 100; start += 20) {
-      const page = (await api.activities(start, 20)) || [];
+    // Newest first; page back until we reach activities older than import_from.
+    const list = [], PAGE = 100;
+    for (let start = 0; start < 20000; start += PAGE) {
+      const page = (await api.activities(start, PAGE)) || [];
       list.push(...page);
-      if (page.length < 20 || page.some((a) => gmt(a.startTimeGMT) < from)) break;
+      if (page.length < PAGE || page.some((a) => gmt(a.startTimeGMT) < from)) break;
     }
     const fresh = list.filter((a) => a?.activityId && gmt(a.startTimeGMT) >= from)
       .filter((a) => !db.prepare('SELECT 1 FROM activities WHERE client_uuid = ?').get(`garmin-${a.activityId}`))
@@ -97,6 +111,7 @@ export async function syncUser(userId) {
       const sport = sportOf(g.activityType?.typeKey);
       let track = [];
       if (sport !== 'gym' && sport !== 'other' && g.hasPolyline !== false) {
+        if (fresh.length > 10) await sleep(300); // be gentle with Garmin during a big import
         try { track = parseGpx(await api.gpx(g.activityId)).track; } catch (e) { if (e.code === 'relink') throw e; }
       }
       const local = gmt(g.startTimeLocal);
@@ -113,12 +128,15 @@ export async function syncUser(userId) {
         elev_gain_m: g.elevationGain || 0,
         track: track.length > 1 ? track : undefined,
         client_uuid: `garmin-${g.activityId}`,
-        // Coach feedback only for recent workouts, not for a backfill of last week.
-        coach_feedback: !firstSync || Date.now() - start < 24 * 3600e3,
+        // Coach feedback only for fresh workouts, never for an import of the past.
+        coach_feedback: Date.now() - start < 48 * 3600e3,
       }, { source: 'garmin' });
       imported++;
+      db.prepare('UPDATE garmin_links SET imported = imported + 1 WHERE user_id = ?').run(userId); // live progress
     }
-    db.prepare(`UPDATE garmin_links SET status = 'ok', error = NULL, last_sync = datetime('now'), imported = imported + ? WHERE user_id = ?`).run(imported, userId);
+    // History is in: from now on only look back LOOKBACK_DAYS (never further back than the user chose).
+    const next = new Date(Math.max(from, Date.now() - LOOKBACK_DAYS * 86400000)).toISOString();
+    db.prepare(`UPDATE garmin_links SET status = 'ok', error = NULL, last_sync = datetime('now'), import_from = ? WHERE user_id = ?`).run(next, userId);
     return { imported, skipped };
   } catch (e) {
     const st = e.code === 'relink' ? 'relink' : 'error';

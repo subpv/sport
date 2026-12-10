@@ -31,8 +31,17 @@ export const TROPHIES = [
   { id: 'ride-total-500', icon: '🚵', tier: 'silver', name: 'Road Warrior', desc: 'Ride 500 km in total', check: (c) => c.bySport.ride.distance >= 500000 },
   { id: 'climb-1000', icon: '⛰️', tier: 'silver', name: 'Climber', desc: 'Climb 1000 m in total', check: (c) => c.elevTotal >= 1000 },
   { id: 'climb-everest', icon: '🏔️', tier: 'platinum', name: 'Everesting', desc: 'Climb 8849 m in total', check: (c) => c.elevTotal >= 8849 },
+
+  // number of workouts: 10 … 1000 (ids count-25 / count-100 kept so earned ones stay)
+  { id: 'count-10', icon: '✋', tier: 'bronze', name: 'Getting Going', desc: 'Record 10 activities', check: (c) => c.count >= 10 },
   { id: 'count-25', icon: '📅', tier: 'bronze', name: 'Regular', desc: 'Record 25 activities', check: (c) => c.count >= 25 },
+  { id: 'count-50', icon: '🎯', tier: 'silver', name: 'Half Century', desc: 'Record 50 activities', check: (c) => c.count >= 50 },
   { id: 'count-100', icon: '💯', tier: 'gold', name: 'Centurion', desc: 'Record 100 activities', check: (c) => c.count >= 100 },
+  { id: 'count-200', icon: '🧱', tier: 'gold', name: 'Double Century', desc: 'Record 200 activities', check: (c) => c.count >= 200 },
+  { id: 'count-300', icon: '🛡️', tier: 'gold', name: 'Spartan', desc: 'Record 300 activities', check: (c) => c.count >= 300 },
+  { id: 'count-500', icon: '💎', tier: 'platinum', name: 'Five Hundred', desc: 'Record 500 activities', check: (c) => c.count >= 500 },
+  { id: 'count-750', icon: '🌟', tier: 'platinum', name: 'Relentless', desc: 'Record 750 activities', check: (c) => c.count >= 750 },
+  { id: 'count-1000', icon: '🏆', tier: 'platinum', name: 'Legend', desc: 'Record 1000 activities', check: (c) => c.count >= 1000 },
 
   // gym
   { id: 'gym-10', icon: '💪', tier: 'bronze', name: 'Gym Regular', desc: 'Log 10 gym sessions', check: (c) => c.bySport.gym.count >= 10 },

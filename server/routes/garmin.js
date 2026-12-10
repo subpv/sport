@@ -1,6 +1,6 @@
 // Garmin Connect link for the signed-in user.
 import { Router } from 'express';
-import { status, link, mfa, unlink, syncUser } from '../garmin/sync.js';
+import { status, link, mfa, unlink, syncSoon } from '../garmin/sync.js';
 
 const r = Router();
 const fail = (res, e) => {
@@ -21,7 +21,7 @@ r.post('/garmin/mfa', async (req, res) => {
 });
 
 r.post('/garmin/sync', async (req, res) => {
-  try { res.json({ ...(await syncUser(req.user.id)), status: status(req.user.id) }); } catch (e) { fail(res, e); }
+  try { res.json({ ...(await syncSoon(req.user.id)), status: status(req.user.id) }); } catch (e) { fail(res, e); }
 });
 
 r.delete('/garmin', (req, res) => { unlink(req.user.id); res.json(status(req.user.id)); });

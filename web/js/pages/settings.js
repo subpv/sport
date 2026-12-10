@@ -66,10 +66,13 @@ async function garminCard(el, st = null) {
     $('#gLink', el).onclick = () => linkModal(el);
     return;
   }
-  const bad = st.status !== 'ok';
+  const bad = st.status !== 'ok' && !st.syncing;
+  // a history import runs in the background: show the count growing until it's done
+  clearTimeout(el._poll);
+  if (st.syncing) el._poll = setTimeout(() => { if (el.isConnected) garminCard(el); }, 4000);
   el.innerHTML = head(`<button class="icon-btn" id="gSync" title="Sync now">${icon('refresh-cw')}</button><button class="icon-btn" id="gOff" title="Disconnect">${icon('trash-2')}</button>`)
     + `<div class="row small muted" style="margin-top:10px;gap:14px">
-        <span class="row nowrap" style="gap:4px">${icon(bad ? 'triangle-alert' : 'circle-check')} ${st.status === 'relink' ? 'Login expired' : bad ? 'Sync failed' : 'Syncing'}${st.autoMinutes && !bad ? ` every ${st.autoMinutes} min` : ''}</span>
+        <span class="row nowrap" style="gap:4px">${st.syncing ? `<span class="spinner sm"></span> Importing…` : `${icon(bad ? 'triangle-alert' : 'circle-check')} ${st.status === 'relink' ? 'Login expired' : bad ? 'Sync failed' : 'Syncing'}${st.autoMinutes && !bad ? ` every ${st.autoMinutes} min` : ''}`}</span>
         ${st.last_sync ? `<span class="row nowrap" style="gap:4px">${icon('history')} ${when(sqlDate(st.last_sync))}</span>` : ''}
         <span class="row nowrap" style="gap:4px">${icon('download')} ${st.imported || 0}</span></div>
       ${bad && st.error ? `<p class="small" style="color:#ff6b70;margin:8px 0 0">${esc(st.error)}</p>` : ''}
@@ -79,7 +82,7 @@ async function garminCard(el, st = null) {
     const b = e.currentTarget; b.disabled = true; b.classList.add('spin');
     try {
       const r = await post('/garmin/sync');
-      toast(r.imported ? `${r.imported} new from Garmin` : 'Up to date', 'ok');
+      toast(r.running || r.busy ? 'Importing in the background' : r.imported ? `${r.imported} new from Garmin` : 'Up to date', 'ok');
       garminCard(el, r.status);
     } catch (err) { toast(err.message, 'error'); garminCard(el); }
   };
@@ -96,7 +99,8 @@ function linkModal(el) {
       <label>${icon('user-round')} Garmin email</label><input name="email" type="email" autocomplete="username" required>
       <label>${icon('lock')} Password</label><input name="password" type="password" autocomplete="current-password" required>
       <label>${icon('history')} Import past</label>
-      <div class="chips" id="gDays">${[[0, 'None'], [7, '7 days'], [30, '30 days']].map(([d, l]) => `<span class="chip ${d === days ? 'on' : ''}" data-d="${d}">${l}</span>`).join('')}</div>
+      <div class="chips" id="gDays">${[[0, 'None'], [7, '7 days'], [30, '30 days'], [365, '1 year'], [-1, 'All']].map(([d, l]) => `<span class="chip ${d === days ? 'on' : ''}" data-d="${d}">${l}</span>`).join('')}</div>
+      <p class="small muted" id="gAllNote" style="margin:10px 0 0" hidden>${icon('clock')} Imports your whole history in the background. Years of activities can take a while.</p>
       <p class="small muted" style="margin:12px 0 0">${icon('lock')} Your password is only used once to log in. The server keeps Garmin's login token, encrypted.</p>
       <button class="btn primary big block" style="margin-top:14px" id="gGo">${icon('watch')} Connect</button>
     </form>
@@ -108,8 +112,8 @@ function linkModal(el) {
     <p class="small" id="gErr" style="color:#ff6b70"></p>`, {
     onMount: (m, close) => {
       const busy = (b, on) => { b.disabled = on; if (on) b.dataset.html = b.innerHTML, b.innerHTML = '<span class="spinner"></span>'; else if (b.dataset.html) b.innerHTML = b.dataset.html; };
-      const done = (r) => { close(); toast(r.imported ? `Garmin connected: ${r.imported} imported` : 'Garmin connected', 'ok'); garminCard(el, r.status); };
-      $('#gDays', m).onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; days = Number(c.dataset.d); [...$('#gDays', m).children].forEach((x) => x.classList.toggle('on', x === c)); };
+      const done = (r) => { close(); toast(r.running ? 'Garmin connected, importing your history' : r.imported ? `Garmin connected: ${r.imported} imported` : 'Garmin connected', 'ok'); garminCard(el, r.status); };
+      $('#gDays', m).onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; days = Number(c.dataset.d); [...$('#gDays', m).children].forEach((x) => x.classList.toggle('on', x === c)); $('#gAllNote', m).hidden = days >= 0 && days < 365; };
       $('#gf', m).onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));

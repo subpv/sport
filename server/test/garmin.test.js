@@ -90,4 +90,13 @@ test('garmin link, import, dedupe, mfa, relink, unlink', async () => {
 
   r = await call('/garmin', { method: 'DELETE', token });
   assert.equal(r.body.linked, false);
+
+  // "All": the whole history, including the 30-day-old ride
+  r = await call('/garmin/link', { method: 'POST', token, body: { email: 'run@test', password: 'pw', days: -1 } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.imported, 1, 'old ride imported, nothing twice');
+  assert.ok((await call('/activities?limit=50', { token })).body.some((a) => a.title === 'Old Ride'));
+  // later syncs only look back 30 days, not the whole history again
+  const from = Date.parse((await call('/garmin', { token })).body.import_from);
+  assert.ok(Date.now() - from < 31 * 86400e3);
 });

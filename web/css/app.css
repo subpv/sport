@@ -123,6 +123,7 @@ label.check input { width: auto; }
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; color: #0b0d10; font-weight: 800; flex: none; }
 .loading { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 30px 0; justify-content: center; }
 .spinner { width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; flex: none; }
+.spinner.sm { width: 13px; height: 13px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .empty { text-align: center; color: var(--muted); padding: 34px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .empty p { margin: 0; max-width: 300px; }
