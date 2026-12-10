@@ -216,8 +216,9 @@ label.check input { width: auto; }
 .act-body { padding: 8px 16px 12px; display: block; }
 .act-title { font-size: 1.12rem; font-weight: 800; margin: 2px 0 8px; display: block; }
 .act-desc { color: var(--muted); font-size: .88rem; margin: -4px 0 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.static-map { position: relative; overflow: hidden; background: #dfe4e8; }
-.static-map img { position: absolute; width: 256px; height: 256px; }
+.static-map { position: relative; overflow: hidden; background: #e9e6df; }
+.static-map img.base { position: absolute; inset: 0; width: 100%; height: 100%; animation: fadein .3s ease; }
+@keyframes fadein { from { opacity: 0; } }
 .static-map svg { position: absolute; inset: 0; }
 .static-map .attrib { position: absolute; right: 4px; bottom: 2px; font-size: 9px; color: #333; background: rgba(255,255,255,.7); padding: 0 4px; border-radius: 4px; }
 .media-strip { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }

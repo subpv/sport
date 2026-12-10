@@ -5,9 +5,50 @@ import { esc, km, duration, paceLabel } from './ui.js';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-const THUMB_TILES = (z, x, y) => `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`;
-const ATTRIB = '© OpenStreetMap contributors © CARTO';
+const ATTRIB = '© OpenFreeMap © OpenStreetMap';
 const ACCENT = '#f76707';
+
+// ---- feed thumbnails: one hidden MapLibre map renders each thumbnail in turn ---------
+// (same free OpenFreeMap style as the big maps; no API key, no WebGL context per card)
+const shots = new Map(); // key -> Promise<dataURL|null>, small in-memory cache
+let shotMap = null, shotQueue = Promise.resolve();
+
+function shotRenderer() {
+  if (shotMap) return shotMap;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:180px;pointer-events:none';
+  document.body.appendChild(box);
+  const map = new maplibregl.Map({
+    container: box, style: STYLE_URL, interactive: false, attributionControl: false, fadeDuration: 0,
+    canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
+  });
+  shotMap = { map, box, ready: new Promise((r) => map.once('load', r)) };
+  return shotMap;
+}
+
+const idle = (map, ms) => new Promise((r) => { const t = setTimeout(r, ms); map.once('idle', () => { clearTimeout(t); r(); }); });
+
+/** JPEG of the base map at Web-Mercator (256px) zoom z, centred on pixel (cx, cy), W×H CSS px. */
+function mapShot(W, H, z, cx, cy) {
+  const key = `${W}x${H}/${z}/${Math.round(cx)}/${Math.round(cy)}`;
+  if (shots.has(key)) return shots.get(key);
+  const job = shotQueue.then(async () => {
+    if (typeof maplibregl === 'undefined') return null;
+    const r = shotRenderer();
+    await Promise.race([r.ready, new Promise((ok) => setTimeout(ok, 10000))]);
+    if (!r.map.isStyleLoaded()) return null;
+    r.box.style.width = W + 'px'; r.box.style.height = H + 'px'; r.map.resize();
+    const world = 256 * 2 ** z, lng = (cx / world) * 360 - 180;
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * cy) / world))) * 180) / Math.PI;
+    r.map.jumpTo({ center: [lng, lat], zoom: z - 1 }); // MapLibre counts zoom in 512px tiles
+    await idle(r.map, 8000);
+    try { return r.map.getCanvas().toDataURL('image/jpeg', 0.82); } catch { return null; }
+  }).catch(() => null);
+  shotQueue = job;
+  shots.set(key, job);
+  if (shots.size > 150) shots.delete(shots.keys().next().value);
+  return job;
+}
 
 // ---- Web Mercator helpers ---------------------------------------------------
 const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;
@@ -32,17 +73,15 @@ function renderStatic(el, route) {
   while (z > 2 && (lon2x(maxLon, z) - lon2x(minLon, z) > W - 2 * pad || lat2y(minLat, z) - lat2y(maxLat, z) > H - 2 * pad)) z--;
   const cx = (lon2x(minLon, z) + lon2x(maxLon, z)) / 2, cy = (lat2y(minLat, z) + lat2y(maxLat, z)) / 2;
   const ox = cx - W / 2, oy = cy - H / 2;
-  let tiles = '';
-  const n = 2 ** z;
-  for (let tx = Math.floor(ox / 256); tx <= Math.floor((ox + W) / 256); tx++) {
-    for (let ty = Math.floor(oy / 256); ty <= Math.floor((oy + H) / 256); ty++) {
-      if (ty < 0 || ty >= n) continue;
-      tiles += `<img src="${THUMB_TILES(z, ((tx % n) + n) % n, ty)}" style="left:${tx * 256 - ox}px;top:${ty * 256 - oy}px" loading="lazy" alt="">`;
-    }
-  }
+  // base map arrives a moment later; the route is drawn straight away
+  mapShot(W, H, z, cx, cy).then((url) => {
+    if (!url || !el.isConnected) return;
+    const img = new Image(); img.alt = ''; img.className = 'base'; img.src = url;
+    el.prepend(img);
+  });
   const pts = route.map((p) => `${(lon2x(p[1], z) - ox).toFixed(1)},${(lat2y(p[0], z) - oy).toFixed(1)}`);
   const [sx, sy] = pts[0].split(','), [ex, ey] = pts[pts.length - 1].split(',');
-  el.innerHTML = `${tiles}<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
     <polyline points="${pts.join(' ')}" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>
     <polyline points="${pts.join(' ')}" fill="none" stroke="${ACCENT}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${sx}" cy="${sy}" r="5" fill="#22c55e" stroke="#fff" stroke-width="2"/>

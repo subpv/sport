@@ -73,4 +73,4 @@ deploy/          TrueNAS YAML
 Server settings (environment variables): `PORT`, `DATA_DIR`, `INVITE_CODE`, `APP_NAME`, `COACH_MODE` (`claude`|`mock`),
 `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_MODEL`, `CLAUDE_TIMEOUT_MS`, `MAX_UPLOAD_MB`.
 
-Maps: © OpenStreetMap contributors, [OpenFreeMap](https://openfreemap.org), CARTO; terrain from the AWS Terrain Tiles open dataset.
+Maps: © OpenStreetMap contributors, [OpenFreeMap](https://openfreemap.org); terrain from the AWS Terrain Tiles open dataset.
