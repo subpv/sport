@@ -1,9 +1,9 @@
 // Gyms & equipment. Shared by everyone on the server: type your gym in once and the coach
 // only prescribes exercises (and weights) that are possible there.
 import { get, post, put, del, patch } from '../api.js';
-import { $, esc, modal, confirmBox, toast } from '../ui.js';
+import { $, esc, icon, modal, confirmBox, toast, empty, sportBadge } from '../ui.js';
 
-const CATS = { barbell: '🏋️ Barbells & racks', plates: '⚫ Plates', dumbbell: '💪 Dumbbells', kettlebell: '🔔 Kettlebells', machine: '⚙️ Machines', cable: '🪢 Cable stations', bodyweight: '🤸 Bodyweight / bars', cardio: '🏃 Cardio machines', other: '📦 Other' };
+const CATS = { barbell: ['dumbbell', 'Barbells & racks'], plates: ['weight', 'Plates'], dumbbell: ['dumbbell', 'Dumbbells'], kettlebell: ['weight', 'Kettlebells'], machine: ['cog', 'Machines'], cable: ['cable', 'Cables'], bodyweight: ['biceps-flexed', 'Bodyweight'], cardio: ['heart-pulse', 'Cardio'], other: ['ellipsis', 'Other'] };
 
 // One-tap starter list, edit afterwards.
 const PRESETS = [
@@ -30,10 +30,10 @@ export async function render(view, { params }) {
   if (params[0]) return gymPage(view, Number(params[0]));
   const gyms = await get('/gyms');
   view.innerHTML = `
-    <h1>🏋️ Gyms</h1>
-    <p class="muted">Write down the equipment at your gym. The coach only gives you exercises and weights that are possible there. Gyms are shared with your friends on this server.</p>
-    ${gyms.map((g) => `<a class="card row between" href="#/gym/${g.id}" style="display:flex"><div><b>${esc(g.name)}</b><div class="small muted">${g.items} items${g.notes ? ' · ' + esc(g.notes) : ''}</div></div><span>›</span></a>`).join('')}
-    <form class="card row" id="nf"><input name="name" placeholder="New gym name, e.g. Basic-Fit Centrum or Home gym" style="flex:1" required><button class="btn primary">Add gym</button></form>`;
+    <h1>Gyms</h1>
+    ${gyms.length ? '' : `<div class="card">${empty('dumbbell', 'Add your gym and its equipment. The coach only picks exercises you can do there.')}</div>`}
+    ${gyms.map((g) => `<a class="card list-row" href="#/gym/${g.id}">${sportBadge('gym', 44)}<div class="grow"><b>${esc(g.name)}</b><div class="small muted">${icon('list-checks')} ${g.items}${g.notes ? ' · ' + esc(g.notes) : ''}</div></div><span class="chev">${icon('chevron-right')}</span></a>`).join('')}
+    <form class="card row nowrap" id="nf"><input name="name" placeholder="New gym name" class="grow" required><button class="fab" style="background:var(--accent);color:#fff" title="Add gym">${icon('plus')}</button></form>`;
   $('#nf').onsubmit = async (e) => {
     e.preventDefault();
     const g = await post('/gyms', { name: e.target.name.value });
@@ -46,20 +46,20 @@ async function gymPage(view, id) {
   const groups = {};
   g.equipment.forEach((e) => (groups[e.category] ||= []).push(e));
   view.innerHTML = `
-    <div class="row" style="margin-bottom:10px"><a class="icon-btn" href="#/gym">← Gyms</a></div>
-    <div class="row between"><h1 style="margin:0">${esc(g.name)}</h1><div><button class="icon-btn" id="rename">✏️</button><button class="icon-btn" id="delGym">🗑️</button></div></div>
+    <div class="row nowrap" style="margin-bottom:12px"><a class="icon-btn" href="#/gym">${icon('arrow-left')}</a><h1 style="margin:0" class="grow ellipsis">${esc(g.name)}</h1>
+      <button class="icon-btn" id="rename" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="delGym" title="Delete">${icon('trash-2')}</button></div>
     ${g.notes ? `<p class="muted">${esc(g.notes)}</p>` : ''}
-    <div class="row" style="margin:12px 0"><button class="btn primary" id="add">+ Add equipment</button>${g.equipment.length ? '' : `<button class="btn" id="preset">⚡ Add a typical gym</button>`}</div>
-    <div class="card">${g.equipment.length ? Object.keys(CATS).filter((c) => groups[c]).map((c) => `<div class="eq-cat">${CATS[c]}</div>${groups[c].map((e) => `
+    <div class="row" style="margin:0 0 12px"><button class="btn primary" id="add">${icon('plus')} Equipment</button>${g.equipment.length ? '' : `<button class="btn" id="preset">${icon('zap')} Typical gym</button>`}</div>
+    <div class="card">${g.equipment.length ? Object.keys(CATS).filter((c) => groups[c]).map((c) => `<div class="eq-cat">${icon(CATS[c][0])} ${CATS[c][1]}</div>${groups[c].map((e) => `
       <div class="eq" data-id="${e.id}"><div><b>${esc(e.name)}</b>${e.count > 1 ? ` <span class="muted">×${e.count}</span>` : ''}
         <div class="small muted">${e.min_kg != null || e.max_kg != null ? `${e.min_kg ?? '?'}–${e.max_kg ?? '?'} kg` : ''}${e.step_kg ? ` · steps of ${e.step_kg} kg` : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}</div></div>
-        <div><button class="icon-btn" data-edit="${e.id}">✏️</button><button class="icon-btn" data-del="${e.id}">✕</button></div></div>`).join('')}`).join('')
-      : `<div class="empty"><div class="big">🏗️</div>No equipment yet. Add items one by one, or start from a typical gym and remove what yours doesn't have.</div>`}</div>`;
+        <div class="row nowrap" style="gap:0"><button class="icon-btn" data-edit="${e.id}" title="Edit">${icon('pencil')}</button><button class="icon-btn" data-del="${e.id}" title="Remove">${icon('x')}</button></div></div>`).join('')}`).join('')
+      : empty('dumbbell', 'No equipment yet. Tap <b>Typical gym</b> and remove what yours doesn\'t have.')}</div>`;
 
   $('#add').onclick = () => itemModal(null, async (item) => { await post(`/gyms/${id}/equipment`, item); gymPage(view, id); });
-  $('#preset')?.addEventListener('click', async () => { await post(`/gyms/${id}/equipment`, PRESETS); toast('Added a typical gym: remove what yours doesn\'t have'); gymPage(view, id); });
-  $('#rename').onclick = () => modal(`<h2>Edit gym</h2><form id="gf"><label>Name</label><input name="name" value="${esc(g.name)}"><label>Notes</label><input name="notes" value="${esc(g.notes || '')}" placeholder="e.g. busy after 17:00, no deadlift platform">
-      <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">Save</button></div></form>`, {
+  $('#preset')?.addEventListener('click', async () => { await post(`/gyms/${id}/equipment`, PRESETS); toast('Typical gym added: remove what yours doesn\'t have', 'ok'); gymPage(view, id); });
+  $('#rename').onclick = () => modal(`<h2>${icon('pencil')} Gym</h2><form id="gf"><label>Name</label><input name="name" value="${esc(g.name)}" required><label>Notes</label><input name="notes" value="${esc(g.notes || '')}" placeholder="Busy after 17:00, no deadlift platform">
+      <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => { m.querySelector('#gf').onsubmit = async (e) => { e.preventDefault(); await patch(`/gyms/${id}`, Object.fromEntries(new FormData(e.target))); close(); gymPage(view, id); }; },
   });
   $('#delGym').onclick = async () => { if (await confirmBox(`Delete ${g.name} and all its equipment? This affects everyone using it.`, 'Delete')) { await del(`/gyms/${id}`); location.hash = '#/gym'; } };
@@ -75,15 +75,23 @@ async function gymPage(view, id) {
 
 function itemModal(item, onSave) {
   const v = item || { category: 'dumbbell', count: 1 };
-  modal(`<h2>${item ? 'Edit' : 'Add'} equipment</h2><form id="ef">
-    <label>Name</label><input name="name" value="${esc(v.name || '')}" placeholder="e.g. Dumbbells, Smith machine, Hack squat" required>
-    <label>Type</label><select name="category">${Object.entries(CATS).map(([k, l]) => `<option value="${k}" ${v.category === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <div class="grid3"><div><label>Min kg</label><input name="min_kg" type="number" step="any" value="${v.min_kg ?? ''}"></div>
-      <div><label>Max kg</label><input name="max_kg" type="number" step="any" value="${v.max_kg ?? ''}"></div>
-      <div><label>Step kg</label><input name="step_kg" type="number" step="any" value="${v.step_kg ?? ''}"></div></div>
-    <label>How many</label><input name="count" type="number" min="1" value="${v.count || 1}">
-    <label>Notes</label><input name="notes" value="${esc(v.notes || '')}" placeholder="e.g. pin-loaded, 1.25 kg plates available">
-    <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">Save</button></div></form>`, {
-    onMount: (m, close) => { m.querySelector('#ef').onsubmit = async (e) => { e.preventDefault(); await onSave(Object.fromEntries(new FormData(e.target))); close(); }; },
+  modal(`<h2>${icon(item ? 'pencil' : 'plus')} Equipment</h2><form id="ef">
+    <input name="name" value="${esc(v.name || '')}" placeholder="Name, e.g. Smith machine" required style="font-weight:700">
+    <label>Type</label><div class="chips" id="cat">${Object.entries(CATS).map(([k, [ic, l]]) => `<span class="chip ${v.category === k ? 'on' : ''}" data-v="${k}">${icon(ic)} ${l}</span>`).join('')}</div>
+    <div class="grid3"><div><label>Min kg</label><input name="min_kg" type="number" step="any" inputmode="decimal" value="${v.min_kg ?? ''}"></div>
+      <div><label>Max kg</label><input name="max_kg" type="number" step="any" inputmode="decimal" value="${v.max_kg ?? ''}"></div>
+      <div><label>Step kg</label><input name="step_kg" type="number" step="any" inputmode="decimal" value="${v.step_kg ?? ''}"></div></div>
+    <div class="grid2"><div><label>Count</label><input name="count" type="number" min="1" value="${v.count || 1}"></div>
+    <div><label>Notes</label><input name="notes" value="${esc(v.notes || '')}" placeholder="Pin-loaded…"></div></div>
+    <div class="row end" style="margin-top:14px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
+    onMount: (m, close) => {
+      $('#cat', m).onclick = (e) => { const c = e.target.closest('.chip'); if (c) [...$('#cat', m).children].forEach((x) => x.classList.toggle('on', x === c)); };
+      m.querySelector('#ef').onsubmit = async (e) => {
+        e.preventDefault();
+        const body = Object.fromEntries(new FormData(e.target));
+        body.category = $('#cat .chip.on', m)?.dataset.v || 'other';
+        try { await onSave(body); close(); } catch (err) { toast(err.message, 'error'); }
+      };
+    },
   });
 }

@@ -1,73 +1,81 @@
 import { get, tz } from '../api.js';
 import { state, refreshMe } from '../state.js';
-import { $, esc, avatar, loading, errorBox, sportIcon, SPORTS, niceDate } from '../ui.js';
+import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, durationWords } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
 
-export function streakCard(streaks) {
-  const s = streaks;
-  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/** Streak hero: flame with the day streak, last 7 days, week streak. */
+export function streakCard(s, week = null) {
   const todayIdx = (new Date().getDay() + 6) % 7;
-  const labels = s.last7.map((_, i) => days[(todayIdx - 6 + i + 14) % 7]);
-  const msg = s.day.current === 0 ? 'Start a streak today!' : s.day.trainedToday ? 'Streak secured for today 💪' : 'Train today to keep it alive!';
-  return `<div class="card streak-card">
-    <div class="streak-flame">${s.day.current ? '🔥' : '🌱'}</div>
-    <div>
-      <div class="row between"><div><span class="streak-num">${s.day.current}</span> <span class="muted">day streak</span></div>
-      <div class="muted small" title="Weeks in a row with at least one activity">📅 ${s.week.current} wk</div></div>
-      <div class="small muted">${msg} · best ${s.day.longest} days</div>
-      <div class="week-dots">${s.last7.map((on, i) => `<span class="${on ? 'on' : ''}">${labels[i]}</span>`).join('')}</div>
+  const labels = s.last7.map((_, i) => DAY_LETTERS[(todayIdx - 6 + i + 14) % 7]);
+  return `<div class="card hero">
+    <div class="flame ${s.day.current ? '' : 'cold'}" title="Day streak">${icon('flame')}<b>${s.day.current}</b></div>
+    <div class="grow">
+      <div class="top"><b>${s.day.current ? `${s.day.current} day streak` : 'No streak yet'}</b>
+        <span class="pill" title="Weeks in a row with an activity">${icon('calendar')} ${s.week.current} wk</span></div>
+      <div class="dots">${s.last7.map((on, i) => `<span class="${on ? 'on' : ''} ${i === 6 ? 'today' : ''}">${on ? icon('check') : labels[i]}</span>`).join('')}</div>
+      ${week ? `<div class="week-row">${stat('route', km(week.distance_m, 1), 'km', 'This week')}${stat('clock', durationWords(week.moving_s), '', 'This week')}${stat('activity', week.count, week.count === 1 ? 'workout' : 'workouts', 'This week')}</div>` : ''}
     </div></div>`;
 }
 
-export function sessionSummary(s, { title = true } = {}) {
+/** Compact planned-session card. */
+export function sessionCard(s, { actions = '', label = '' } = {}) {
   const d = s.details || {};
-  const bits = [d.duration_min ? `${d.duration_min} min` : '', d.distance_km ? `${d.distance_km} km` : '', d.target || ''].filter(Boolean).join(' · ');
-  return `${title ? `<div class="row between"><h3 style="margin:0">${sportIcon(s.sport)} ${esc(s.title)}</h3>${d.intensity ? `<span class="pill ${d.intensity}">${d.intensity}</span>` : ''}</div>` : d.intensity ? `<span class="pill ${d.intensity}">${d.intensity}</span>` : ''}
-    ${bits ? `<p class="small muted">${esc(bits)}</p>` : ''}
-    ${d.intervals ? `<p class="small">⏱ ${esc(d.intervals)}</p>` : ''}
-    ${d.description ? `<p class="small">${esc(d.description)}</p>` : ''}
-    ${d.exercises?.length ? `<ul class="session-ex">${d.exercises.map((e) => `<li>${esc(e.name)}: ${e.sets}×${esc(e.reps)}${e.weight_kg ? ` @ ${e.weight_kg} kg` : ''}</li>`).join('')}</ul>` : ''}`;
+  const meta = [
+    d.duration_min ? `<span>${icon('clock')}${d.duration_min} min</span>` : '',
+    d.distance_km ? `<span>${icon('route')}${d.distance_km} km</span>` : '',
+    d.target ? `<span>${icon('gauge')}${esc(d.target)}</span>` : '',
+    d.intervals ? `<span>${icon('timer')}${esc(d.intervals)}</span>` : '',
+  ].join('');
+  return `<div class="card session-card" style="--c:${sportColor(s.sport)}">
+    <div class="session-head">${sportBadge(s.sport, 46)}<div class="grow">${label ? `<small class="muted">${label}</small>` : ''}<b>${esc(s.title)}</b></div>
+      ${s.activity_id ? `<span class="pill done">${icon('check')} done</span>` : d.intensity ? `<span class="pill ${d.intensity}">${d.intensity}</span>` : ''}</div>
+    ${meta ? `<div class="session-meta">${meta}</div>` : ''}
+    ${d.description ? `<div class="session-desc">${esc(d.description)}</div>` : ''}
+    ${d.exercises?.length ? `<ul class="ex-list">${d.exercises.map((e) => `<li><span class="ellipsis">${esc(e.name)}</span><b>${e.sets}×${esc(e.reps)}${e.weight_kg ? ` · ${e.weight_kg} kg` : ''}</b></li>`).join('')}</ul>` : ''}
+    ${actions}
+  </div>`;
 }
+
+const sumWeek = (totals) => Object.values(totals.week || {}).reduce((a, t) => ({ distance_m: a.distance_m + t.distance_m, moving_s: a.moving_s + t.moving_s, count: a.count + t.count }), { distance_m: 0, moving_s: 0, count: 0 });
 
 export async function render(view) {
   const me = state.me;
-  const h = new Date().getHours();
   view.innerHTML = `
-    <div class="hello"><div><div class="muted small">${h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'}</div><h1 style="margin:0">${esc(me.display_name)}</h1></div>
-      <a href="#/settings">${avatar(me, 42)}</a></div>
-    <div id="streak"></div>
+    <div class="topbar"><div class="brandline">${logo(34)}Sport</div><a href="#/settings">${avatar(me, 38)}</a></div>
+    <div id="streak">${streakCard(state.streaks)}</div>
     <div id="today"></div>
-    <div class="card"><h3>Start training</h3><div class="quick">
-      ${['run', 'ride', 'walk', 'gym'].map((s) => `<button data-sport="${s}"><span>${SPORTS[s].icon}</span>${SPORTS[s].label}</button>`).join('')}
-    </div></div>
+    <div class="quick">${['run', 'ride', 'walk', 'gym'].map((s) => `<button data-sport="${s}">${sportBadge(s, 40)}${SPORTS[s].label}</button>`).join('')}</div>
     <div id="friends"></div>
-    <h2 style="margin-top:20px">Feed</h2>
+    <div class="sec-title"><span>Feed</span>${icon('activity')}</div>
     <div id="feed">${loading()}</div>
-    <div class="row" style="justify-content:center"><button class="btn ghost hidden" id="more">Load more</button></div>`;
+    <div class="row" style="justify-content:center"><button class="btn ghost hidden" id="more">${icon('chevron-right')} More</button></div>`;
 
   view.querySelectorAll('.quick button').forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.sport}`)));
 
-  refreshMe().then(() => ($('#streak').innerHTML = streakCard(state.streaks))).catch(() => {});
-  $('#streak').innerHTML = streakCard(state.streaks);
+  Promise.all([refreshMe(), get(`/stats?tz=${tz()}`)]).then(([, st]) => { $('#streak') && ($('#streak').innerHTML = streakCard(state.streaks, sumWeek(st.totals))); }).catch(() => {});
 
   get(`/coach/upcoming?tz=${tz()}`).then(({ today, sessions }) => {
+    const el = $('#today');
+    if (!el) return;
     const todays = sessions.filter((s) => s.date === today && !s.skipped);
     const next = sessions.find((s) => s.date > today && !s.activity_id && !s.skipped);
     if (!todays.length && !next) {
-      $('#today').innerHTML = `<div class="card today-card"><div class="row between"><div><h3 style="margin:0">🧠 No plan for today</h3><p class="small muted">Let the coach build a plan or a gym workout for you.</p></div><a class="btn sm" href="#/coach">Open coach</a></div></div>`;
+      el.innerHTML = `<a class="card row nowrap" href="#/coach" style="display:flex">${logo(40)}<div class="grow"><b>Ask your coach</b><div class="small muted">Plan or gym workout</div></div>${icon('chevron-right', 'muted')}</a>`;
       return;
     }
-    $('#today').innerHTML = todays.map((s) => `<div class="card today-card">
-        <div class="muted small">TODAY'S SESSION ${s.activity_id ? '· <span class="pill done">done ✓</span>' : ''}</div>
-        ${sessionSummary(s)}
-        ${s.activity_id ? `<a class="btn ghost block" style="margin-top:10px" href="#/activity/${s.activity_id}">View activity</a>` : `<a class="btn primary big block" href="#/record/session/${s.id}">▶ Start training</a>`}
-      </div>`).join('') + (next && !todays.some((s) => !s.activity_id) ? `<div class="card"><div class="muted small">NEXT UP · ${niceDate(next.date)}</div>${sessionSummary(next)}</div>` : '');
+    el.innerHTML = todays.map((s) => sessionCard(s, {
+      label: 'Today',
+      actions: s.activity_id ? `<a class="btn ghost block" style="margin-top:12px" href="#/activity/${s.activity_id}">${icon('eye')} View</a>`
+        : `<a class="btn primary big block" style="margin-top:12px" href="#/record/session/${s.id}">${icon('play')} Start training</a>`,
+    })).join('') + (next && !todays.some((s) => !s.activity_id) ? sessionCard(next, { label: niceDate(next.date) }) : '');
   }).catch(() => {});
 
   get(`/users?tz=${tz()}`).then((users) => {
-    if (users.length < 2) return;
-    $('#friends').innerHTML = `<div class="card"><div class="row between"><h3 style="margin:0">Friends</h3><a class="small muted" href="#/friends">Leaderboard ›</a></div>
-      <div class="friends-strip" style="margin-top:10px">${users.map((u) => `<a href="#/athlete/${u.id}">${avatar(u, 46)}${u.streaks.day.current ? `<span class="fire">🔥${u.streaks.day.current}</span>` : ''}<span>${esc(u.display_name.split(' ')[0])}</span></a>`).join('')}</div></div>`;
+    if (users.length < 2 || !$('#friends')) return;
+    $('#friends').innerHTML = `<div class="sec-title"><span>Friends</span><a href="#/friends" class="icon-btn">${icon('trophy')}</a></div>
+      <div class="friends-strip">${users.map((u) => `<a href="#/athlete/${u.id}">${avatar(u, 50)}${u.streaks.day.current ? `<span class="fire">${u.streaks.day.current}</span>` : ''}<span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span></a>`).join('')}</div>`;
   }).catch(() => {});
 
   const feed = $('#feed');
@@ -76,7 +84,7 @@ export async function render(view) {
   async function load() {
     try {
       const items = await get(`/activities?limit=15${last ? `&before=${encodeURIComponent(last)}` : ''}`);
-      if (!last) feed.innerHTML = items.length ? '' : `<div class="empty"><div class="big">🏁</div>No activities yet. Hit record and get moving!</div>`;
+      if (!last) feed.innerHTML = items.length ? '' : empty('person-running', 'No activities yet. Hit <b>+</b> and get moving!');
       feed.insertAdjacentHTML('beforeend', items.map(feedCard).join(''));
       last = items.at(-1)?.start_time;
       $('#more').classList.toggle('hidden', items.length < 15);

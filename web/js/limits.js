@@ -1,0 +1,66 @@
+// Claude subscription limits (5-hour window + weekly), shared by everyone on the server.
+// The server attaches them to every coach answer; widgets here update live.
+import { get } from './api.js';
+import { icon, esc } from './ui.js';
+
+let last = null;
+const EVT = 'sport:limits';
+window.addEventListener('sport:job-limits', (e) => setLimits(e.detail));
+
+export function setLimits(l) {
+  if (!l) return;
+  last = l;
+  window.dispatchEvent(new CustomEvent(EVT, { detail: l }));
+}
+export const currentLimits = () => last;
+
+export async function loadLimits(refresh = false) {
+  try { setLimits(await get(`/coach/limits${refresh ? '?refresh=1' : ''}`)); } catch { /* offline: keep last */ }
+  return last;
+}
+
+/** "16:30" today, "Tue 09:00" this week, otherwise "12 Mar". */
+export function resetLabel(isoTime) {
+  if (!isoTime) return '';
+  const d = new Date(isoTime), now = new Date();
+  const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString()) return hm;
+  if (d - now < 6 * 86400e3) return `${d.toLocaleDateString([], { weekday: 'short' })} ${hm}`;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+const level = (p) => (p == null ? '' : p >= 100 ? 'out' : p >= 80 ? 'high' : p >= 50 ? 'mid' : 'low');
+
+function bar(ic, label, w) {
+  const p = w?.pct;
+  return `<div class="lim ${level(p)}" title="${label}${w?.resets_at ? ` · resets ${esc(resetLabel(w.resets_at))}` : ''}">
+    <div class="lim-top">${icon(ic)}<b>${p == null ? '–' : Math.round(p) + '%'}</b><span>${label}</span></div>
+    <div class="lim-bar"><i style="width:${p == null ? 0 : Math.min(100, p)}%"></i></div>
+    <div class="lim-reset">${w?.resets_at ? `${icon('rotate-ccw')} ${esc(resetLabel(w.resets_at))}` : '&nbsp;'}</div></div>`;
+}
+
+/** Full widget: two bars, or a red "out of tokens" banner. Empty string when nothing is known. */
+export function limitsHtml(l = last) {
+  if (!l || !l.known) return '';
+  if (l.limited) return `<div class="lim-out" title="Claude usage limit reached">${icon('battery-low')}<div><b>No tokens</b><span>${icon('rotate-ccw')} ${esc(resetLabel(l.limited_until))}</span></div></div>`;
+  return `<div class="lims">${bar('clock', '5h', l.five_hour)}${bar('calendar', 'Week', l.seven_day)}</div>`;
+}
+
+/** One-line version for small spots (gym logger, chat). */
+export function limitsLine(l = last) {
+  if (!l || !l.known) return '';
+  if (l.limited) return `<span class="lim-inline out">${icon('battery-low')} back ${esc(resetLabel(l.limited_until))}</span>`;
+  const p = (w) => (w?.pct == null ? '–' : Math.round(w.pct) + '%');
+  return `<span class="lim-inline ${level(Math.max(l.five_hour?.pct ?? 0, l.seven_day?.pct ?? 0))}" title="Claude usage: 5-hour window / week">${icon('clock')} ${p(l.five_hour)} ${icon('calendar')} ${p(l.seven_day)}</span>`;
+}
+
+/** Keeps an element's content in sync with the latest limits. Returns an unsubscribe fn. */
+export function bindLimits(el, render = limitsHtml) {
+  const upd = (e) => {
+    if (e && !el.isConnected) return window.removeEventListener(EVT, upd); // element gone: stop listening
+    el.innerHTML = render(last);
+  };
+  upd();
+  window.addEventListener(EVT, upd);
+  return () => window.removeEventListener(EVT, upd);
+}

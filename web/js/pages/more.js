@@ -1,5 +1,10 @@
+import { icon, avatar, esc } from '../ui.js';
+import { state } from '../state.js';
+
+const ITEMS = [['#/trophies', 'trophy', 'Trophies', '#f2a541'], ['#/friends', 'users', 'Friends', '#4f9dff'], ['#/gym', 'dumbbell', 'Gyms', '#8065ab'], ['#/settings', 'settings', 'Settings', '#8d96a7']];
+
 export async function render(view) {
-  view.innerHTML = `<h1>More</h1>
-    ${[['#/trophies', '🏆', 'Trophies'], ['#/friends', '👥', 'Friends & leaderboard'], ['#/gym', '🏋️', 'Gyms & equipment'], ['#/settings', '⚙️', 'Settings']]
-      .map(([h, i, l]) => `<a class="card row between" href="${h}" style="display:flex"><span style="font-size:1.05rem">${i}&nbsp;&nbsp;${l}</span><span class="muted">›</span></a>`).join('')}`;
+  view.innerHTML = `
+    <a class="card list-row" href="#/athlete/${state.me.id}">${avatar(state.me, 52)}<div class="grow"><b style="font-size:1.15rem">${esc(state.me.display_name)}</b><div class="small muted">@${esc(state.me.username)}</div></div><span class="chev">${icon('chevron-right')}</span></a>
+    <div class="grid2">${ITEMS.map(([h, ic, l, c]) => `<a class="card" href="${h}" style="display:flex;flex-direction:column;gap:10px;margin:0"><span class="badge" style="--c:${c};width:44px;height:44px">${icon(ic)}</span><b>${l}</b></a>`).join('')}</div>`;
 }

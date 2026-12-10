@@ -1,20 +1,35 @@
-// Small UI helpers: escaping, formatting, toasts and modals.
+// Small UI helpers: icons, escaping, formatting, toasts and modals.
+import ICONS from './icon-data.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+/** Inline SVG icon (Lucide). */
+export const icon = (name, cls = '') =>
+  `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.zap}</svg>`;
+
 export const SPORTS = {
-  run: { label: 'Run', icon: '🏃', gps: true },
-  ride: { label: 'Ride', icon: '🚴', gps: true },
-  walk: { label: 'Walk', icon: '🚶', gps: true },
-  hike: { label: 'Hike', icon: '🥾', gps: true },
-  swim: { label: 'Swim', icon: '🏊', gps: false },
-  gym: { label: 'Gym', icon: '🏋️', gps: false },
-  other: { label: 'Workout', icon: '⚡', gps: false },
+  run: { label: 'Run', icon: 'person-running', color: '#f76707', gps: true },
+  ride: { label: 'Ride', icon: 'bike', color: '#4caf98', gps: true },
+  walk: { label: 'Walk', icon: 'person-walking', color: '#4f9dff', gps: true },
+  hike: { label: 'Hike', icon: 'mountain', color: '#a3a948', gps: true },
+  swim: { label: 'Swim', icon: 'person-swimming', color: '#22b8cf', gps: false },
+  gym: { label: 'Gym', icon: 'dumbbell', color: '#8065ab', gps: false },
+  other: { label: 'Workout', icon: 'zap', color: '#f2a541', gps: false },
 };
-export const sportIcon = (s) => SPORTS[s]?.icon || '⚡';
-export const sportLabel = (s) => SPORTS[s]?.label || s;
+const sp = (s) => SPORTS[s] || SPORTS.other;
+/** Small inline sport icon in the sport's colour. */
+export const sportIcon = (s) => `<span class="sport-ic" style="color:${sp(s).color}">${icon(sp(s).icon)}</span>`;
+/** Coloured rounded badge with the sport icon. */
+export const sportBadge = (s, size = 40) => `<span class="badge" style="--c:${sp(s).color};width:${size}px;height:${size}px">${icon(sp(s).icon)}</span>`;
+export const sportLabel = (s) => sp(s).label;
+export const sportColor = (s) => sp(s).color;
+
+/** A metric with an icon: value big, unit small. */
+export const stat = (ic, value, unit = '', title = '') => `<div class="stat" ${title ? `title="${esc(title)}"` : ''}>${icon(ic)}<b>${value}</b>${unit ? `<small>${unit}</small>` : ''}</div>`;
+
+export const FEELINGS = [['angry', 'Awful'], ['frown', 'Bad'], ['meh', 'OK'], ['smile', 'Good'], ['laugh', 'Great']];
 
 export function duration(s) {
   s = Math.max(0, Math.round(s || 0));
@@ -36,30 +51,37 @@ export function pace(m, s) {
 }
 export const speed = (m, s) => (m && s ? ((m / s) * 3.6).toFixed(1) : '–');
 
-/** "4:52 /km" for foot sports, "28.1 km/h" for rides, "1:45 /100m" for swims. */
-export function paceLabel(sport, m, s) {
-  if (sport === 'ride') return `${speed(m, s)} km/h`;
-  if (sport === 'swim') return m ? `${duration((s / m) * 100)} /100m` : '–';
-  return `${pace(m, s)} /km`;
+/** [value, unit] for pace (foot sports), speed (ride) or /100m (swim). */
+export function paceParts(sport, m, s) {
+  if (sport === 'ride') return [speed(m, s), 'km/h'];
+  if (sport === 'swim') return [m ? mmss((s / m) * 100) : '–', '/100m'];
+  return [pace(m, s), '/km'];
 }
+export const paceLabel = (sport, m, s) => paceParts(sport, m, s).join(' ');
 
-export const distLabel = (d) => ({ 400: '400 m', 1000: '1 km', 1609: '1 mile', 5000: '5 km', 10000: '10 km', 20000: '20 km', 21097: 'Half marathon', 40000: '40 km', 42195: 'Marathon', 100000: '100 km', 100: '100 m', 1500: '1500 m' }[d] || `${d >= 1000 ? d / 1000 + ' km' : d + ' m'}`);
+export const distLabel = (d) => ({ 400: '400 m', 1000: '1K', 1609: 'Mile', 5000: '5K', 10000: '10K', 20000: '20K', 21097: 'Half', 40000: '40K', 42195: 'Marathon', 100000: '100K', 100: '100 m', 1500: '1500 m' }[d] || `${d >= 1000 ? d / 1000 + 'K' : d + ' m'}`);
 
 export function when(iso) {
   const d = new Date(iso);
-  const days = Math.floor((Date.now() - d) / 86400000);
+  const now = new Date();
   const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  if (days < 1 && d.getDate() === new Date().getDate()) return `Today at ${time}`;
-  if (days < 2) return `Yesterday at ${time}`;
-  return d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }) + ` · ${time}`;
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Yesterday ${time}`;
+  if (days < 7) return `${d.toLocaleDateString([], { weekday: 'long' })} ${time}`;
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined });
 }
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const niceDate = (s) => new Date(s + 'T12:00:00').toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+/** SQLite "YYYY-MM-DD HH:MM:SS" (UTC) -> Date */
+export const sqlDate = (s) => new Date(String(s).replace(' ', 'T') + (String(s).endsWith('Z') ? '' : 'Z'));
 
 export const avatar = (u, size = 36) =>
-  `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${size * 0.42}px;background:${esc(u?.avatar_color || '#3ddc97')}">${esc((u?.display_name || '?').slice(0, 1).toUpperCase())}</span>`;
+  `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${size * 0.42}px;background:${esc(u?.avatar_color || '#4caf98')}">${esc((u?.display_name || '?').slice(0, 1).toUpperCase())}</span>`;
 
-/** Minimal markdown for coach messages: **bold**, *italic*, lists, line breaks. */
+export const logo = (size = 36) => `<img class="logo" src="icons/logo.svg" width="${size}" height="${size}" alt="">`;
+
+/** Minimal markdown for coach messages: **bold**, *italic*, lists, headings. */
 export function md(text) {
   const lines = esc(text).split('\n');
   let out = '', inList = false;
@@ -74,10 +96,11 @@ export function md(text) {
 }
 const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`(.+?)`/g, '<code>$1</code>');
 
+const TOAST_ICON = { info: 'info', error: 'triangle-alert', ok: 'circle-check' };
 export function toast(msg, type = 'info', ms = 3500) {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = msg;
+  el.innerHTML = type === 'trophy' ? msg : `${icon(TOAST_ICON[type] || 'info')}<span>${msg}</span>`;
   document.getElementById('toasts').append(el);
   setTimeout(() => el.classList.add('out'), ms);
   setTimeout(() => el.remove(), ms + 400);
@@ -85,14 +108,22 @@ export function toast(msg, type = 'info', ms = 3500) {
 
 /** Shows trophies earned by an activity save. */
 export function celebrate(trophies = []) {
-  trophies.forEach((t, i) => setTimeout(() => toast(`<span class="big">${esc(t.icon)}</span><div><strong>Trophy unlocked!</strong><br>${esc(t.name)}</div>`, 'trophy', 5000), i * 700));
+  trophies.forEach((t, i) => setTimeout(() => toast(`<span class="medal ${esc(t.tier)}">${esc(t.icon)}</span><div><small>Trophy unlocked</small><br><b>${esc(t.name)}</b></div>`, 'trophy', 5000), i * 700));
 }
 
-export function modal(html, { onMount, wide = false } = {}) {
+const openModals = [];
+/** Closes the top-most modal. Returns true if one was open (used by Esc and Android back). */
+export function closeTopModal() { const c = openModals.at(-1); if (!c) return false; c(); return true; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTopModal(); });
+window.addEventListener('hashchange', () => { while (closeTopModal()); });
+
+export function modal(html, { onMount, wide = false, onClose } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'modal-back';
   wrap.innerHTML = `<div class="modal ${wide ? 'wide' : ''}">${html}</div>`;
-  const close = () => wrap.remove();
+  let closed = false;
+  const close = () => { if (closed) return; closed = true; openModals.splice(openModals.indexOf(close), 1); wrap.remove(); onClose?.(); };
+  openModals.push(close);
   wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
   document.body.append(wrap);
   onMount?.(wrap.firstElementChild, close);
@@ -101,17 +132,17 @@ export function modal(html, { onMount, wide = false } = {}) {
 
 export function confirmBox(text, okLabel = 'OK') {
   return new Promise((resolve) => {
-    modal(`<p>${esc(text)}</p><div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn danger" data-ok>${esc(okLabel)}</button></div>`, {
-      onMount: (m, close) => {
-        m.querySelector('[data-ok]').onclick = () => { close(); resolve(true); };
-        m.parentElement.addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target === m.parentElement) resolve(false); });
-      },
+    let ok = false;
+    modal(`<p class="confirm-text">${esc(text)}</p><div class="row end"><button class="btn ghost" data-close>Cancel</button><button class="btn danger" data-ok>${esc(okLabel)}</button></div>`, {
+      onMount: (m, close) => { m.querySelector('[data-ok]').onclick = () => { ok = true; close(); }; },
+      onClose: () => resolve(ok),
     });
   });
 }
 
-export const loading = (text = 'Loading…') => `<div class="loading"><span class="spinner"></span>${esc(text)}</div>`;
-export const errorBox = (e) => `<div class="card error">⚠️ ${esc(e.message || e)}</div>`;
+export const loading = (text = '') => `<div class="loading"><span class="spinner"></span>${esc(text)}</div>`;
+export const errorBox = (e) => `<div class="card error">${icon('triangle-alert')} ${esc(e.message || e)}</div>`;
+export const empty = (ic, text) => `<div class="empty">${icon(ic, 'xl')}<p>${text}</p></div>`;
 
 export function uuid() {
   return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16); });

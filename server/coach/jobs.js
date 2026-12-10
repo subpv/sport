@@ -4,6 +4,7 @@ import { db, json, tx } from '../db.js';
 import { config } from '../config.js';
 import { askClaude, extractJson } from './claude.js';
 import { mockReply } from './mock.js';
+import { limits, mockTick } from './limits.js';
 import { buildCoachContext, getProfile } from './context.js';
 import { COACH_SYSTEM, planPrompt, workoutPrompt, chatPrompt, feedbackPrompt } from './prompts.js';
 import { todayLocal } from '../lib/streaks.js';
@@ -11,7 +12,7 @@ import { todayLocal } from '../lib/streaks.js';
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
 
 async function ask(kind, prompt) {
-  if (config.coachMode === 'mock') return mockReply(kind, prompt);
+  if (config.coachMode === 'mock') { mockTick(); return mockReply(kind, prompt); }
   return askClaude(COACH_SYSTEM, prompt);
 }
 
@@ -24,7 +25,7 @@ export function createJob(userId, kind, input) {
 
 export function getJob(id, userId) {
   const j = db.prepare('SELECT * FROM coach_jobs WHERE id = ? AND user_id = ?').get(id, userId);
-  return j && { id: j.id, kind: j.kind, status: j.status, result: json(j.result), error: j.error };
+  return j && { id: j.id, kind: j.kind, status: j.status, result: json(j.result), error: j.error, limits: limits() };
 }
 
 async function run(id) {

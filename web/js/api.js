@@ -56,8 +56,15 @@ export async function waitForJob(jobId, onTick) {
     await new Promise((r) => setTimeout(r, 2000));
     onTick?.(Math.round((Date.now() - started) / 1000));
     const j = await get(`/coach/jobs/${jobId}`);
+    if (j.limits) window.dispatchEvent(new CustomEvent('sport:job-limits', { detail: j.limits }));
     if (j.status === 'done') return j.result;
-    if (j.status === 'error') throw new ApiError(j.error || 'Coach failed', 500);
+    if (j.status === 'error') {
+      if (j.limits?.limited) {
+        const t = j.limits.limited_until ? new Date(j.limits.limited_until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'later';
+        throw new ApiError(`Coach is out of Claude tokens. Back ${t}.`, 429);
+      }
+      throw new ApiError(j.error || 'Coach failed', 500);
+    }
   }
 }
 

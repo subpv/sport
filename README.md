@@ -25,6 +25,11 @@ The server container includes the **Claude Code CLI**. It runs in headless mode 
 through a long-lived token that you create once with `claude setup-token`. Every coach request (plan, workout, chat, feedback)
 becomes one CLI call with your training data as context. Calls run one at a time, so they count against your normal Claude usage limits.
 
+**Usage limits are visible to everyone.** After every coach call the server reads your subscription's **5-hour** and **weekly**
+usage (from the CLI's rate-limit events and the same usage endpoint Claude Code's `/usage` uses; neither costs tokens).
+The coach screen shows both as bars with their reset times, and the gym logger and chat show a compact version. When a
+limit is reached, the coach shows *No tokens* with the time it comes back, and new requests fail instantly instead of waiting.
+
 Set `COACH_MODE=mock` to try the app without Claude.
 
 ## Install

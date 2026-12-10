@@ -3,6 +3,7 @@ import { db, json } from '../db.js';
 import { createJob, getJob } from '../coach/jobs.js';
 import { getProfile } from '../coach/context.js';
 import { todayLocal } from '../lib/streaks.js';
+import { limits, refreshLimits } from '../coach/limits.js';
 
 const r = Router();
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
@@ -54,6 +55,12 @@ r.get('/coach/jobs/:id', (req, res) => {
   const j = getJob(req.params.id, req.user.id);
   if (!j) return res.status(404).json({ error: 'Job not found' });
   res.json(j);
+});
+
+// Claude subscription limits (5-hour + weekly), shared by everyone on this server.
+r.get('/coach/limits', async (req, res) => {
+  await refreshLimits(req.query.refresh === '1').catch(() => {});
+  res.json(limits());
 });
 
 r.get('/coach/messages', (req, res) => {

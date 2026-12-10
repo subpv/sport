@@ -23,6 +23,7 @@ export function userStats(userId, tzOffsetMin = 0, includePrivate = true) {
   const records = {};    // sport -> {longest:{}, biggestClimb:{}, longestTime:{}}
   const lifts = {};      // exercise -> {max_kg, best_e1rm, best_set, date, activity_id, history:[]}
   const weekly = new Map(); // weekIndex -> {sport -> {distance_m, moving_s, count}}
+  const days = {};          // YYYY-MM-DD -> minutes, last ~26 weeks, for the heatmap
 
   for (const a of acts) {
     const ymd = localDate(a.start_time, a.tz_offset_min);
@@ -31,6 +32,7 @@ export function userStats(userId, tzOffsetMin = 0, includePrivate = true) {
     if (ymd.startsWith(yearPrefix)) add(totals.year, a);
     if (ymd.startsWith(monthPrefix)) add(totals.month, a);
     if (n >= weekStart) add(totals.week, a);
+    if (todayN - n < 190) days[ymd] = (days[ymd] || 0) + Math.round((a.moving_s || a.elapsed_s) / 60);
 
     const wk = Math.floor((weekStart + 6 - n) / 7); // 0 = this week
     if (wk < 12) {
@@ -78,5 +80,6 @@ export function userStats(userId, tzOffsetMin = 0, includePrivate = true) {
     records,
     lifts: Object.values(lifts).sort((a, b) => b.sessions - a.sessions).map((l) => ({ ...l, history: l.history.slice(-20) })),
     weeks,
+    days,
   };
 }

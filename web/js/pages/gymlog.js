@@ -2,11 +2,14 @@
 // tick off each set with what you actually did. The effort rating per exercise tells the
 // coach whether to add weight next time.
 import { get, post, tz, waitForJob } from '../api.js';
-import { $, $$, esc, duration, toast, confirmBox } from '../ui.js';
+import { $, esc, icon, logo, duration, toast, confirmBox } from '../ui.js';
 import { saveScreen } from './record.js';
+import { loadLimits, limitsLine, currentLimits } from '../limits.js';
 
 const STORE = 'gymlog';
 const firstNum = (s) => { const m = String(s ?? '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
+const EFFORTS = [['easy', 'laugh', 'Easy'], ['ok', 'smile', 'OK'], ['hard', 'frown', 'Hard'], ['failed', 'circle-x', 'Fail']];
+const FOCUS = [['full body', 'Full body'], ['legs', 'Legs'], ['push', 'Push'], ['pull', 'Pull'], ['upper body', 'Upper'], ['core', 'Core']];
 
 function fromPrescription(ex) {
   return {
@@ -21,79 +24,91 @@ export async function gymLogger(view, { session = null }) {
   if (st && session && st.sessionId !== session.id) {
     if (await confirmBox('You have an unfinished gym session. Discard it and start this one?', 'Start new')) st = null;
   }
-  if (!st) {
-    st = { sessionId: session?.id || null, title: session?.title || '', startedAt: null, exercises: (session?.details?.exercises || []).map(fromPrescription), details: session?.details || null };
-  }
+  if (!st) st = { sessionId: session?.id || null, title: session?.title || '', startedAt: null, exercises: (session?.details?.exercises || []).map(fromPrescription), details: session?.details || null };
   const save = () => localStorage.setItem(STORE, JSON.stringify(st));
 
   let restEnd = null, restEl = null;
   const tick = setInterval(() => {
-    if (st.startedAt) $('#clock') && ($('#clock').textContent = duration((Date.now() - st.startedAt) / 1000));
+    if (st.startedAt && $('#clock b')) $('#clock b').textContent = duration((Date.now() - st.startedAt) / 1000);
     if (restEnd) {
       const left = Math.round((restEnd - Date.now()) / 1000);
-      if (left <= 0) { restEnd = null; restEl?.remove(); restEl = null; navigator.vibrate?.([200, 100, 200]); toast('Rest over: next set! 💪'); }
-      else if (restEl) restEl.textContent = `Rest ${duration(left)} · tap to skip`;
+      if (left <= 0) { restEnd = null; restEl?.remove(); restEl = null; navigator.vibrate?.([200, 100, 200]); toast('Rest over: next set!', 'ok'); }
+      else if (restEl) restEl.innerHTML = `${icon('hourglass')} ${duration(left)} ${icon('skip-forward')}`;
     }
   }, 250);
 
   function startRest(sec) {
     if (!sec) return;
     restEnd = Date.now() + sec * 1000;
-    if (!restEl) { restEl = document.createElement('div'); restEl.className = 'rest-timer'; restEl.onclick = () => { restEnd = null; restEl.remove(); restEl = null; }; document.body.append(restEl); }
+    if (!restEl) { restEl = document.createElement('div'); restEl.className = 'rest-timer'; restEl.title = 'Skip rest'; restEl.onclick = () => { restEnd = null; restEl.remove(); restEl = null; }; document.body.append(restEl); }
   }
+
+  const progress = () => {
+    const all = st.exercises.reduce((n, e) => n + e.sets.length, 0);
+    const done = st.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+    return all ? (done / all) * 100 : 0;
+  };
 
   function draw() {
     const d = st.details;
     view.innerHTML = `
-      <div class="gym-top"><div><div class="muted small">🏋️ ${esc(st.title || 'Gym session')}</div><div class="clock" id="clock">${st.startedAt ? duration((Date.now() - st.startedAt) / 1000) : '0:00'}</div></div>
-        <div class="row">${st.startedAt ? `<button class="btn primary" id="finish">Finish</button>` : `<button class="btn primary" id="start">▶ Start</button>`}</div></div>
-      ${d?.warmup ? `<div class="card small"><b>Warm-up:</b> ${esc(d.warmup)}</div>` : ''}
-      ${!st.exercises.length ? `<div class="card"><h3>No exercises yet</h3><p class="small muted">Let the coach pick exercises, weights, sets and reps from your gym's equipment, or add your own.</p>
-          <label>Focus (optional)</label><input id="focus" placeholder="e.g. legs, push, full body, upper body">
-          <div class="grid2"><div><label>Minutes</label><input id="mins" type="number" value="45"></div><div style="align-self:end"><button class="btn green block" id="ask">🧠 Ask coach</button></div></div>
-          <p class="small muted" id="askStatus"></p></div>` : ''}
+      <div class="gym-top"><div class="grow"><div class="muted small ellipsis">${esc(st.title || 'Gym session')}</div><div class="clock" id="clock">${icon('timer')}<b>${st.startedAt ? duration((Date.now() - st.startedAt) / 1000) : '0:00'}</b></div></div>
+        ${st.startedAt ? `<button class="btn primary" id="finish">${icon('check')} Finish</button>` : `<button class="btn primary" id="start">${icon('play')} Start</button>`}</div>
+      <div class="gym-progress"><div style="width:${progress()}%"></div></div>
+      ${d?.warmup ? `<div class="plan-hint">${icon('flame')}<span>${esc(d.warmup)}</span></div>` : ''}
+      ${!st.exercises.length ? `<div class="card"><div class="row nowrap" style="margin-bottom:10px">${logo(40)}<div><b>What do you want to train?</b><div class="small muted">The coach picks exercises and weights for your gym.</div></div></div>
+          <div class="chips" id="focus">${FOCUS.map(([v, l], i) => `<span class="chip ${i === 0 ? 'on' : ''}" data-v="${v}">${l}</span>`).join('')}</div>
+          <div class="row nowrap" style="margin-top:12px"><span class="chip" style="cursor:default">${icon('clock')}<input id="mins" type="number" value="45" min="10" max="180" style="width:56px;padding:2px 4px;border:0;background:none"> min</span>
+          <button class="btn primary grow" id="ask">${icon('sparkles')} Build workout</button></div>
+          <p class="small muted row between" style="margin:8px 0 0"><span id="askStatus"></span><span id="limLine">${limitsLine()}</span></p></div>` : ''}
       <div id="exs">${st.exercises.map(exHtml).join('')}</div>
-      <div class="card"><div class="row"><input id="newEx" placeholder="Add exercise…" list="exList" class="grow" style="flex:1"><button class="btn" id="addEx">Add</button></div><datalist id="exList"></datalist></div>
-      ${d?.cooldown ? `<div class="card small"><b>Cool-down:</b> ${esc(d.cooldown)}</div>` : ''}
-      <div class="row"><button class="btn ghost" id="discard">Discard session</button></div>`;
+      <div class="card row nowrap"><input id="newEx" placeholder="Add exercise" list="exList" class="grow"><button class="fab" id="addEx" title="Add">${icon('plus')}</button><datalist id="exList"></datalist></div>
+      ${d?.cooldown ? `<div class="plan-hint">${icon('moon')}<span>${esc(d.cooldown)}</span></div>` : ''}
+      <div class="row" style="justify-content:center"><button class="btn ghost sm" id="discard">${icon('trash-2')} Discard</button></div>`;
     bind();
   }
 
   function exHtml(ex, i) {
     const p = ex.presc;
     return `<div class="card ex" data-i="${i}">
-      <div class="ex-head"><div><h3>${esc(ex.name)}</h3>${ex.equipment ? `<div class="small muted">${esc(ex.equipment)}</div>` : ''}</div><button class="icon-btn" data-act="rm" title="Remove">✕</button></div>
-      ${p ? `<div class="presc">🧠 ${p.sets}×${esc(p.reps)}${p.weight_kg != null ? ` @ <b>${p.weight_kg} kg</b>` : ' bodyweight'} · rest ${p.rest_s || 90}s${p.notes ? ` · ${esc(p.notes)}` : ''}</div>` : ''}
-      <table class="sets"><tr><th>Set</th><th>kg</th><th>Reps</th><th></th></tr>
-      ${ex.sets.map((s, j) => `<tr class="${s.done ? 'done' : ''}" data-j="${j}"><td>${j + 1}</td>
+      <div class="ex-head"><div class="grow"><h3>${esc(ex.name)}</h3>${ex.equipment ? `<div class="small muted">${esc(ex.equipment)}</div>` : ''}</div><button class="icon-btn" data-act="rm" title="Remove">${icon('x')}</button></div>
+      ${p ? `<div class="presc"><span class="pill">${icon('list-checks')} ${p.sets}×${esc(p.reps)}</span>${p.weight_kg != null ? `<span class="pill">${icon('weight')} ${p.weight_kg} kg</span>` : `<span class="pill">${icon('biceps-flexed')} bodyweight</span>`}<span class="pill">${icon('hourglass')} ${p.rest_s || 90}s</span></div>${p.notes ? `<p class="note">${esc(p.notes)}</p>` : ''}` : ''}
+      <table class="sets"><tr><th>#</th><th>kg</th><th>reps</th><th></th></tr>
+      ${ex.sets.map((s, j) => `<tr class="${s.done ? 'done' : ''}" data-j="${j}"><td class="muted">${j + 1}</td>
         <td><input type="number" inputmode="decimal" step="any" value="${s.weight_kg}" data-f="weight_kg"></td>
         <td><input type="number" inputmode="numeric" value="${s.reps}" data-f="reps"></td>
-        <td><button class="done-btn" data-act="done">✓</button></td></tr>`).join('')}
+        <td><button class="done-btn" data-act="done" title="Done">${icon('check')}</button></td></tr>`).join('')}
       </table>
-      <div class="row between"><button class="btn sm ghost" data-act="addset">+ Set</button>
-      <div class="effort">${['easy', 'ok', 'hard', 'failed'].map((e) => `<span class="chip ${ex.effort === e ? 'on' : ''}" data-act="effort" data-v="${e}">${{ easy: '😌 easy', ok: '👍 ok', hard: '🥵 hard', failed: '❌ failed' }[e]}</span>`).join('')}</div></div>
+      <div class="ex-foot"><button class="icon-btn" data-act="addset" title="Add set">${icon('plus')}</button>
+      <div class="effort">${EFFORTS.map(([v, ic, l]) => `<button class="${ex.effort === v ? 'on' : ''}" data-act="effort" data-v="${v}" title="${l}">${icon(ic)}${l}</button>`).join('')}</div></div>
     </div>`;
   }
 
   function bind() {
     $('#start')?.addEventListener('click', () => { st.startedAt = Date.now(); save(); draw(); });
     $('#finish')?.addEventListener('click', finish);
-    $('#discard').onclick = async () => { if (await confirmBox('Discard this gym session?', 'Discard')) { localStorage.removeItem(STORE); location.hash = '#/'; } };
-    $('#addEx').onclick = () => {
+    $('#discard').onclick = async () => { if (await confirmBox('Discard this gym session?', 'Discard')) { localStorage.removeItem(STORE); restEl?.remove(); location.hash = '#/'; } };
+    const add = () => {
       const name = $('#newEx').value.trim();
       if (!name) return;
       st.exercises.push({ name, equipment: '', presc: null, sets: [{ reps: 10, weight_kg: 0, done: false }], effort: null });
       save(); draw();
     };
+    $('#addEx').onclick = add;
+    $('#newEx').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    $('#focus')?.addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) [...$('#focus').children].forEach((x) => x.classList.toggle('on', x === c)); });
+    if ($('#limLine') && !currentLimits()) loadLimits().then(() => { if ($('#limLine')) $('#limLine').innerHTML = limitsLine(); });
     $('#ask')?.addEventListener('click', async () => {
       $('#ask').disabled = true;
       try {
-        const { job } = await post('/coach/workout', { focus: $('#focus').value, minutes: $('#mins').value, tz: tz() });
-        const r = await waitForJob(job, (s) => ($('#askStatus').innerHTML = `<span class="spinner"></span> Coach is building your workout… ${s}s`));
+        const focus = $('#focus .chip.on')?.dataset.v || '';
+        const { job } = await post('/coach/workout', { focus, minutes: $('#mins').value, tz: tz() });
+        const r = await waitForJob(job, (s) => { if ($('#askStatus')) $('#askStatus').innerHTML = `<span class="thinking"><span class="spinner"></span>Coach is thinking… ${s}s</span>`; });
         const s = await get(`/coach/sessions/${r.session_id}`);
         st = { ...st, sessionId: s.id, title: s.title, details: s.details, exercises: s.details.exercises.map(fromPrescription) };
         save(); draw();
-      } catch (e) { $('#askStatus').textContent = '⚠️ ' + e.message; $('#ask').disabled = false; }
+      } catch (e) { if ($('#askStatus')) { $('#askStatus').textContent = e.message; $('#ask').disabled = false; } }
+      finally { if ($('#limLine')) $('#limLine').innerHTML = limitsLine(currentLimits()); }
     });
     const exs = $('#exs');
     exs.addEventListener('input', (e) => {
@@ -117,24 +132,24 @@ export async function gymLogger(view, { session = null }) {
         ex.sets.push({ reps: last.reps, weight_kg: last.weight_kg, done: false });
       } else if (b.dataset.act === 'effort') ex.effort = ex.effort === b.dataset.v ? null : b.dataset.v;
       else if (b.dataset.act === 'rm') { if (!(await confirmBox(`Remove ${ex.name}?`, 'Remove'))) return; st.exercises.splice(i, 1); }
-      save(); draw();
+      save();
+      const y = scrollY; draw(); scrollTo(0, y);
     });
-    // suggestions: equipment names + exercises done before
-    get('/stats').then((s) => { $('#exList') && ($('#exList').innerHTML = s.lifts.map((l) => `<option value="${esc(l.name)}">`).join('')); }).catch(() => {});
+    get('/stats').then((s) => { if ($('#exList')) $('#exList').innerHTML = s.lifts.map((l) => `<option value="${esc(l.name)}">`).join(''); }).catch(() => {});
   }
 
   async function finish() {
     const done = st.exercises.filter((e) => e.sets.some((s) => s.done));
+    if (!st.exercises.length) { toast('Add at least one exercise', 'error'); return; }
     if (!done.length && !(await confirmBox('No sets ticked off. Save anyway (all sets count as done)?', 'Save anyway'))) return;
     const exercises = (done.length ? done : st.exercises).map((e) => ({ name: e.name, equipment: e.equipment, effort: e.effort, sets: e.sets.map((s) => ({ ...s, done: done.length ? s.done : true })) }));
-    const missingEffort = exercises.some((e) => !e.effort);
-    if (missingEffort) toast('Tip: rate each exercise (easy / ok / hard) so the coach knows when to add weight.');
-    clearInterval(tick); restEl?.remove();
+    if (exercises.some((e) => !e.effort)) toast('Tip: rate each exercise so the coach knows when to add weight');
+    restEnd = null; restEl?.remove(); restEl = null;
     const startedAt = st.startedAt || Date.now();
     saveScreen(view, {
       sport: 'gym', title: st.title, start_time: new Date(startedAt).toISOString(),
       elapsed_s: Math.round((Date.now() - startedAt) / 1000), gym: { exercises }, plan_session_id: st.sessionId,
-    }, () => localStorage.removeItem(STORE));
+    }, () => localStorage.removeItem(STORE), () => draw());
   }
 
   draw();

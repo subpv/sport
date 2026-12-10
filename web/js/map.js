@@ -7,7 +7,7 @@ export const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const THUMB_TILES = (z, x, y) => `https://${'abcd'[(x + y) % 4]}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}@2x.png`;
 const ATTRIB = '© OpenStreetMap contributors © CARTO';
-const ACCENT = '#ff5a1f';
+const ACCENT = '#f76707';
 
 // ---- Web Mercator helpers ---------------------------------------------------
 const lon2x = (lon, z) => ((lon + 180) / 360) * 256 * 2 ** z;

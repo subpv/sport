@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { config } from '../config.js';
+import { applyEvent, applyError, refreshLimits, limits } from './limits.js';
 
 const workDir = join(config.dataDir, 'claude-work'); // empty dir: no CLAUDE.md or project files leak in
 mkdirSync(workDir, { recursive: true });
@@ -19,10 +20,14 @@ export function askClaude(systemPrompt, userPrompt) {
 }
 
 function callOnce(systemPrompt, userPrompt) {
+  // Already known to be out of tokens: fail fast instead of waiting on the CLI.
+  const l = limits();
+  if (l.limited) return Promise.reject(limitError(l.limited_until));
   return new Promise((resolve, reject) => {
     const args = [
       '-p',
-      '--output-format', 'json',
+      '--output-format', 'stream-json', // one JSON event per line, incl. rate_limit_event
+      '--verbose',                       // required by the CLI for stream-json in print mode
       '--tools', '',                  // pure text answers: no shell, no file access
       '--strict-mcp-config',
       '--no-session-persistence',
@@ -45,15 +50,37 @@ function callOnce(systemPrompt, userPrompt) {
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      let parsed = null;
-      try { parsed = JSON.parse(out); } catch { /* not json */ }
+      const parsed = readEvents(out);
+      refreshLimits(true).catch(() => {}); // exact percentages for both windows, after every call
       if (parsed && !parsed.is_error && typeof parsed.result === 'string') return resolve(parsed.result);
-      const msg = parsed?.result || err.trim() || out.trim() || `claude exited with code ${code}`;
+      const msg = String(parsed?.result || parsed?.error || err.trim() || out.trim().split('\n').pop() || `claude exited with code ${code}`);
+      if (applyError(msg)) return reject(limitError(limits().limited_until));
       if (/log ?in|auth|token|credential|401/i.test(msg)) return reject(new Error(`Claude is not logged in: set CLAUDE_CODE_OAUTH_TOKEN (run "claude setup-token" on your PC). Details: ${msg.slice(0, 300)}`));
       reject(new Error(msg.slice(0, 500)));
     });
     child.stdin.end(userPrompt);
   });
+}
+
+/** Parses stream-json (or plain json) output: applies rate-limit events, returns the result event. */
+export function readEvents(out) {
+  let result = null;
+  for (const line of String(out).split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    let ev;
+    try { ev = JSON.parse(t); } catch { continue; }
+    if (ev.type === 'rate_limit_event' || ev.rate_limit_info) applyEvent(ev);
+    if (ev.type === 'result' || (ev.result !== undefined && ev.is_error !== undefined)) result = ev;
+  }
+  return result;
+}
+
+function limitError(until) {
+  const when = until ? new Date(until) : null;
+  const e = new Error(`Claude usage limit reached${when ? `: available again ${when.toISOString()}` : ''}.`);
+  e.code = 'LIMIT';
+  return e;
 }
 
 /** Pulls the first JSON object out of a reply (tolerates ```json fences and chatter). */

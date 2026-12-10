@@ -1,44 +1,46 @@
 import { get, post, patch, del, api, mediaUrl, isNative } from '../api.js';
 import { routeMap, flyover } from '../map.js';
 import { state } from '../state.js';
-import { $, $$, esc, avatar, when, km, duration, durationWords, paceLabel, pace, sportIcon, distLabel, toast, confirmBox, modal, SPORTS } from '../ui.js';
+import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md } from '../ui.js';
 
 export async function render(view, { params }) {
   const a = await get(`/activities/${params[0]}`);
   const t = a.moving_s || a.elapsed_s;
   const hasMap = a.track?.length > 1;
   let map = null;
+  const [pv, pu] = paceParts(a.sport, a.distance_m, t);
 
-  const metrics = a.sport === 'gym'
-    ? [[durationWords(t), 'Time'], [a.gym?.exercises?.length || 0, 'Exercises'], [`${Math.round(a.volume_kg).toLocaleString()} kg`, 'Volume']]
-    : [[`${km(a.distance_m)} km`, 'Distance'], [duration(t), 'Moving time'], [paceLabel(a.sport, a.distance_m, t), a.sport === 'ride' ? 'Avg speed' : 'Avg pace'],
-       [`${Math.round(a.elev_gain_m)} m`, 'Elevation'], [duration(a.elapsed_s), 'Elapsed'], [a.feeling ? ['😫', '😕', '🙂', '😀', '🤩'][a.feeling - 1] : '–', 'Feeling']];
+  const tiles = a.sport === 'gym'
+    ? [['clock', durationWords(t), 'Time'], ['dumbbell', a.gym?.exercises?.length || 0, 'Exercises'], ['weight', `${Math.round(a.volume_kg).toLocaleString()}`, 'kg lifted']]
+    : [['route', km(a.distance_m), 'km'], ['timer', duration(t), 'Moving'], ['gauge', pv, pu],
+       ['trending-up', Math.round(a.elev_gain_m), 'm climb'], ['clock', duration(a.elapsed_s), 'Elapsed'],
+       [a.feeling ? FEELINGS[a.feeling - 1][0] : 'meh', a.feeling ? FEELINGS[a.feeling - 1][1] : '–', 'Feeling']];
 
   view.innerHTML = `
-    <div class="row" style="margin-bottom:10px"><button class="icon-btn" onclick="history.back()">← Back</button></div>
-    <div class="row" style="margin-bottom:10px">${avatar(a.user, 44)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${sportIcon(a.sport)} ${when(a.start_time)}${a.visibility === 'private' ? ' · 🔒 Only you' : ''}</div></div>
-      ${a.mine ? `<button class="icon-btn" id="edit" title="Edit">✏️</button><button class="icon-btn" id="del" title="Delete">🗑️</button>` : ''}</div>
-    <h1>${esc(a.title)}</h1>
-    ${a.description ? `<p>${esc(a.description).replace(/\n/g, '<br>')}</p>` : ''}
-    ${hasMap ? `<div class="detail-map" id="map"></div>
-      <div class="row" style="margin:-4px 0 14px"><button class="btn primary" id="fly">🎬 3D flyover</button><button class="btn ghost" id="terrain">⛰️ 3D terrain</button></div>` : ''}
-    <div class="card"><div class="big-metrics">${metrics.map(([v, l]) => `<div><b>${v}</b><small>${l}</small></div>`).join('')}</div></div>
+    <div class="row nowrap" style="margin-bottom:12px"><button class="icon-btn" id="back" title="Back">${icon('arrow-left')}</button>
+      <a href="#/athlete/${a.user.id}" class="row nowrap grow" style="gap:10px">${avatar(a.user, 40)}<div class="grow"><b>${esc(a.user.display_name)}</b><div class="muted small">${when(a.start_time)}${a.visibility === 'private' ? ` · ${icon('lock')}` : ''}</div></div></a>
+      ${a.mine ? `<button class="icon-btn" id="edit" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="del" title="Delete">${icon('trash-2')}</button>` : ''}</div>
+    <div class="row nowrap" style="margin-bottom:8px">${sportBadge(a.sport, 40)}<h1 style="margin:0" class="grow">${esc(a.title)}</h1></div>
+    ${a.description ? `<div class="md muted">${md(a.description)}</div>` : ''}
+    ${hasMap ? `<div class="detail-map" id="map"><div class="map-actions"><button class="btn primary" id="fly">${icon('clapperboard')} Flyover</button><button class="btn" id="terrain">${icon('layers')} 3D</button></div></div>` : ''}
+    <div class="card"><div class="tiles">${tiles.map(([ic, v, l]) => `<div class="tile">${icon(ic)}<b>${v}</b><small>${l}</small></div>`).join('')}</div></div>
     ${bestsHtml(a)}
     ${a.gym ? gymHtml(a) : ''}
     ${a.splits?.length ? splitsHtml(a) : ''}
-    ${hasMap && a.track.some((p) => p[2] != null) ? `<div class="card"><h3>Elevation</h3>${elevationSvg(a.track)}</div>` : ''}
-    <div class="card" id="mediaCard"><h2>Photos & videos ${a.mine ? `<label class="btn sm" style="margin:0;color:var(--text)">+ Add<input type="file" id="up" accept="image/*,video/*" multiple hidden></label>` : ''}</h2>
-      <div class="media-grid" id="media">${mediaHtml(a)}</div>${a.media.length ? '' : `<p class="muted small" id="noMedia">${a.mine ? 'Add photos or a video of your session, or record a 3D flyover.' : 'No media.'}</p>`}</div>
+    ${hasMap && a.track.some((p) => p[2] != null) ? `<div class="card"><h3>${icon('mountain')} Elevation</h3>${elevationSvg(a.track)}</div>` : ''}
+    ${a.media.length || a.mine ? `<div class="card" id="mediaCard"><h3 class="row between" style="display:flex"><span class="row" style="gap:8px">${icon('image')} Media</span>${a.mine ? `<label class="btn sm" style="margin:0;color:var(--text);font-size:.85rem">${icon('plus')} Add<input type="file" id="up" accept="image/*,video/*" multiple hidden></label>` : ''}</h3>
+      <div class="media-grid" id="media">${mediaHtml(a)}</div></div>` : ''}
     <div class="card" id="comments">
-      <div class="row between"><button class="btn ${a.kudoed ? 'primary' : 'ghost'}" id="kudo" ${a.mine ? 'disabled' : ''}>👏 ${a.kudos} kudos</button>
-        <span class="small muted">${a.kudos_by.map((u) => esc(u.display_name)).join(', ')}</span></div>
+      <div class="kudos-row"><button class="btn ${a.kudoed ? 'primary' : 'ghost'}" id="kudo" ${a.mine ? 'disabled' : ''}>${icon('thumbs-up')} <span>${a.kudos}</span></button>
+        <div class="avatars">${a.kudos_by.slice(0, 8).map((u) => avatar(u, 30)).join('')}</div></div>
       <div id="clist">${commentsHtml(a.comments)}</div>
-      <form class="row" id="cform" style="margin-top:8px"><input name="text" placeholder="Add a comment…" class="grow" style="flex:1" maxlength="1000"><button class="btn">Send</button></form>
+      <form class="row nowrap" id="cform" style="margin-top:10px"><input name="text" placeholder="Comment" class="grow" maxlength="1000"><button class="fab" title="Send" style="background:var(--accent);color:#fff">${icon('send')}</button></form>
     </div>`;
 
+  $('#back').onclick = () => (history.length > 1 ? history.back() : (location.hash = '#/'));
   if (hasMap) {
     const mk = (terrain) => { map?.remove(); map = routeMap($('#map'), a.track, { terrain }); if (terrain) map.once('load', () => map.easeTo({ pitch: 60, duration: 1200 })); };
-    const waitLib = setInterval(() => { if (window.maplibregl) { clearInterval(waitLib); mk(false); } }, 100);
+    const waitLib = setInterval(() => { if (window.maplibregl) { clearInterval(waitLib); try { mk(false); } catch (e) { console.warn(e); } } }, 100);
     let terrainOn = false;
     $('#terrain').onclick = () => { terrainOn = !terrainOn; mk(terrainOn); $('#terrain').classList.toggle('primary', terrainOn); };
     $('#fly').onclick = () => openFlyover(a);
@@ -47,7 +49,7 @@ export async function render(view, { params }) {
   $('#kudo').onclick = async () => {
     const r = await post(`/activities/${a.id}/kudos`);
     $('#kudo').className = `btn ${r.kudoed ? 'primary' : 'ghost'}`;
-    $('#kudo').textContent = `👏 ${r.kudos} kudos`;
+    $('#kudo span').textContent = r.kudos;
   };
   $('#cform').onsubmit = async (e) => {
     e.preventDefault();
@@ -67,17 +69,17 @@ export async function render(view, { params }) {
     $('#del').onclick = async () => {
       if (!(await confirmBox('Delete this activity permanently?', 'Delete'))) return;
       await del(`/activities/${a.id}`);
-      toast('Activity deleted');
+      toast('Activity deleted', 'ok');
       location.hash = '#/';
     };
     $('#edit').onclick = () => editModal(a);
     $('#up').onchange = async (e) => {
       const files = [...e.target.files];
       if (!files.length) return;
-      toast(`Uploading ${files.length} file(s)…`);
+      toast(`Uploading ${files.length}…`);
       const fd = new FormData();
       files.forEach((f) => fd.append('files', f));
-      try { a.media = await api('POST', `/activities/${a.id}/media`, fd); $('#media').innerHTML = mediaHtml(a); $('#noMedia')?.remove(); toast('Uploaded ✅'); } catch (err) { toast(err.message, 'error'); }
+      try { a.media = await api('POST', `/activities/${a.id}/media`, fd); $('#media').innerHTML = mediaHtml(a); toast('Uploaded', 'ok'); } catch (err) { toast(err.message, 'error'); }
     };
     $('#media').onclick = async (e) => {
       const b = e.target.closest('[data-del-media]');
@@ -93,25 +95,26 @@ export async function render(view, { params }) {
 function bestsHtml(a) {
   const entries = Object.entries(a.bests || {});
   if (!entries.length) return '';
-  return `<div class="card"><h3>Best efforts</h3><table>${entries.map(([d, s]) => `<tr><td>${distLabel(Number(d))}</td><td><b>${duration(s)}</b></td><td class="muted">${a.sport === 'ride' ? `${((Number(d) / s) * 3.6).toFixed(1)} km/h` : `${pace(Number(d), s)} /km`}</td></tr>`).join('')}</table></div>`;
+  return `<div class="card"><h3>${icon('medal')} Best efforts</h3><table>${entries.map(([d, s]) => `<tr><td><b>${distLabel(Number(d))}</b></td><td><b>${duration(s)}</b></td><td class="muted">${a.sport === 'ride' ? `${((Number(d) / s) * 3.6).toFixed(1)} km/h` : `${pace(Number(d), s)} /km`}</td></tr>`).join('')}</table></div>`;
 }
 
 function gymHtml(a) {
-  return `<div class="card"><h3>Exercises</h3>${a.gym.exercises.map((ex) => `
-    <div style="margin:10px 0"><div class="row between"><b>${esc(ex.name)}</b>${ex.effort ? `<span class="pill">${esc(ex.effort)}</span>` : ''}</div>
-    <div class="small muted">${ex.sets.map((s) => `<span style="${s.done ? '' : 'text-decoration:line-through'}">${s.reps} × ${s.weight_kg} kg</span>`).join(' · ')}</div></div>`).join('')}</div>`;
+  const EFF = { easy: 'laugh', ok: 'smile', hard: 'frown', failed: 'circle-x' };
+  return `<div class="card"><h3>${icon('dumbbell')} Exercises</h3>${a.gym.exercises.map((ex) => `
+    <div class="pr-row"><div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${ex.sets.map((s) => `<span style="${s.done ? '' : 'text-decoration:line-through'}">${s.reps}×${s.weight_kg}</span>`).join(' · ')}</div></div>
+    ${ex.effort ? `<span class="pill" title="${esc(ex.effort)}">${icon(EFF[ex.effort] || 'meh')} ${esc(ex.effort)}</span>` : ''}</div>`).join('')}</div>`;
 }
 
 function splitsHtml(a) {
   const unit = a.sport === 'ride' ? 5 : 1;
   const times = a.splits.filter((s) => !s.partial).map((s) => s.time_s);
   const fastest = Math.min(...times), slowest = Math.max(...times);
-  return `<div class="card"><h3>Splits</h3><table><tr><th>${unit === 1 ? 'Km' : '5 km'}</th><th>${a.sport === 'ride' ? 'Speed' : 'Pace'}</th><th style="width:40%"></th><th>Elev</th></tr>
+  return `<div class="card"><h3>${icon('list-checks')} Splits</h3><table><tr><th>${unit === 1 ? 'Km' : '5 km'}</th><th>${a.sport === 'ride' ? 'Speed' : 'Pace'}</th><th style="width:40%"></th><th>Elev</th></tr>
     ${a.splits.map((s) => {
       const p = a.sport === 'ride' ? `${((s.dist_m / s.time_s) * 3.6).toFixed(1)} km/h` : pace(s.dist_m, s.time_s);
       const norm = s.partial ? (s.time_s * unit * 1000) / s.dist_m : s.time_s;
       const w = slowest === fastest ? 100 : 40 + 60 * ((slowest - norm) / (slowest - fastest));
-      return `<tr><td>${s.partial ? (s.dist_m / 1000).toFixed(2) : s.n * unit}</td><td><b>${p}</b></td><td><div class="bar" style="width:${Math.max(5, Math.min(100, w))}%;${s.time_s === fastest ? 'background:var(--accent2)' : ''}"></div></td><td class="muted">${s.elev_m != null ? (s.elev_m > 0 ? '+' : '') + s.elev_m : ''}</td></tr>`;
+      return `<tr><td>${s.partial ? (s.dist_m / 1000).toFixed(2) : s.n * unit}</td><td><b>${p}</b></td><td><div class="bar" style="width:${Math.max(5, Math.min(100, w))}%;${s.time_s === fastest ? 'background:var(--teal)' : ''}"></div></td><td class="muted">${s.elev_m != null ? (s.elev_m > 0 ? '+' : '') + s.elev_m : ''}</td></tr>`;
     }).join('')}</table></div>`;
 }
 
@@ -125,31 +128,32 @@ function elevationSvg(track) {
   const W = 600, H = 110;
   const path = pts.map((p, i) => `${((xs[i] / (d || 1)) * W).toFixed(1)},${(H - 8 - ((p[2] - lo) / span) * (H - 20)).toFixed(1)}`);
   return `<svg class="elev" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-    <polygon points="0,${H} ${path.join(' ')} ${W},${H}" fill="rgba(255,90,31,.25)"/>
-    <polyline points="${path.join(' ')}" fill="none" stroke="#ff5a1f" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
-    <div class="row between small muted"><span>min ${Math.round(lo)} m</span><span>max ${Math.round(hi)} m</span></div>`;
+    <polygon points="0,${H} ${path.join(' ')} ${W},${H}" fill="rgba(247,103,7,.25)"/>
+    <polyline points="${path.join(' ')}" fill="none" stroke="#f76707" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="row between small muted"><span>${icon('minus')} ${Math.round(lo)} m</span><span>${icon('trending-up')} ${Math.round(hi)} m</span></div>`;
 }
 
 const mediaHtml = (a) => a.media.map((m) => `<div class="m">${m.mime.startsWith('video')
   ? `<video src="${mediaUrl(m.id)}" controls playsinline preload="metadata"></video>` : `<a href="${mediaUrl(m.id)}" target="_blank"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`}
-  ${m.kind === 'flyover' ? '<span class="tag">🎬 3D flyover</span>' : ''}${a.mine ? `<button class="icon-btn" data-del-media="${m.id}">✕</button>` : ''}</div>`).join('');
+  ${m.kind === 'flyover' ? `<span class="tag">${icon('clapperboard')} 3D</span>` : ''}${a.mine ? `<button class="icon-btn" data-del-media="${m.id}">${icon('x')}</button>` : ''}</div>`).join('');
 
 const commentsHtml = (list) => list.map((c) => `<div class="comment">${avatar({ display_name: c.display_name, avatar_color: c.avatar_color }, 32)}
-  <div class="bubble"><b class="small">${esc(c.display_name)}</b> <span class="muted small">${when(c.created_at.replace(' ', 'T') + 'Z')}</span>
-  ${c.user_id !== state.me?.id ? '' : `<button class="icon-btn small" style="float:right" data-del-comment="${c.id}" title="Delete">✕</button>`}<div>${esc(c.text)}</div></div></div>`).join('');
+  <div class="bubble"><b class="small">${esc(c.display_name)}</b> <span class="muted small">${when(sqlDate(c.created_at))}</span>
+  ${c.user_id !== state.me?.id ? '' : `<button class="icon-btn" style="position:absolute;top:2px;right:2px;padding:4px" data-del-comment="${c.id}" title="Delete">${icon('x')}</button>`}<div>${esc(c.text)}</div></div></div>`).join('');
 
 function editModal(a) {
-  modal(`<h2>Edit activity</h2><form id="ef">
-    <label>Title</label><input name="title" value="${esc(a.title)}">
-    <label>Description</label><textarea name="description">${esc(a.description || '')}</textarea>
-    <label>Sport</label><select name="sport">${Object.entries(SPORTS).map(([k, s]) => `<option value="${k}" ${k === a.sport ? 'selected' : ''}>${s.icon} ${s.label}</option>`).join('')}</select>
-    <label class="check"><input type="checkbox" name="private" ${a.visibility === 'private' ? 'checked' : ''}> 🔒 Only visible to me</label>
-    <div class="row end"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">Save</button></div></form>`, {
+  modal(`<h2>${icon('pencil')} Edit</h2><form id="ef">
+    <label>${icon('pencil')} Title</label><input name="title" value="${esc(a.title)}" required>
+    <label>${icon('message-circle')} Notes</label><textarea name="description">${esc(a.description || '')}</textarea>
+    ${a.sport === 'gym' || a.track ? '' : `<label>${icon('activity')} Sport</label><div class="chips" id="esport">${Object.entries(SPORTS).filter(([k]) => k !== 'gym').map(([k, s]) => `<span class="chip ${k === a.sport ? 'on' : ''}" data-v="${k}">${sportIcon(k)} ${s.label}</span>`).join('')}</div>`}
+    <label class="check"><input type="checkbox" name="private" ${a.visibility === 'private' ? 'checked' : ''}> ${icon('lock')} Only me</label>
+    <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {
+      m.querySelector('#esport')?.addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) $$('#esport .chip', m).forEach((x) => x.classList.toggle('on', x === c)); });
       m.querySelector('#ef').onsubmit = async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
-        await patch(`/activities/${a.id}`, { title: f.get('title'), description: f.get('description'), sport: f.get('sport'), visibility: f.get('private') ? 'private' : 'everyone' });
+        await patch(`/activities/${a.id}`, { title: f.get('title'), description: f.get('description'), sport: $('#esport .chip.on', m)?.dataset.v, visibility: f.get('private') ? 'private' : 'everyone' });
         close();
         location.reload();
       };
@@ -162,11 +166,11 @@ function openFlyover(a) {
   const el = document.createElement('div');
   el.className = 'fly';
   el.innerHTML = `<div class="fly-map" id="flymap"></div>
-    <button class="btn fly-close" id="flyClose">✕ Close</button>
+    <button class="fab fly-close" id="flyClose" title="Close">${icon('x')}</button>
     <div class="fly-status hidden" id="flyStatus"></div>
     <div class="fly-bar" id="flyBar">
-      <button class="btn primary" id="flyPlay">▶ Play</button>
-      ${a.mine ? `<button class="btn green" id="flyRec">⏺ Record video</button>` : ''}
+      <button class="btn primary big" id="flyPlay">${icon('play')} Play</button>
+      ${a.mine ? `<button class="btn teal big" id="flyRec">${icon('video')} Record</button>` : ''}
     </div>`;
   document.body.append(el);
   const fo = flyover($('#flymap', el), a);
@@ -184,20 +188,20 @@ function openFlyover(a) {
     busy(false);
     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const url = URL.createObjectURL(blob);
-    bar.innerHTML = `<button class="btn green" id="flySave">⬆ Add to activity</button>${isNative() ? '' : `<a class="btn" href="${url}" download="${a.title.replace(/[^\w-]+/g, '_')}-flyover.${ext}">⬇ Download</a>`}<button class="btn ghost" id="flyAgain">↺ Again</button>`;
+    bar.innerHTML = `<button class="btn teal" id="flySave">${icon('upload')} Post</button>${isNative() ? '' : `<a class="btn" href="${url}" download="${a.title.replace(/[^\w-]+/g, '_')}-flyover.${ext}">${icon('download')} Save</a>`}<button class="btn" id="flyAgain">${icon('rotate-ccw')}</button>`;
     $('#flyAgain', el).onclick = () => { URL.revokeObjectURL(url); close(); openFlyover(a); };
     $('#flySave', el).onclick = async () => {
       $('#flySave', el).disabled = true;
-      $('#flySave', el).textContent = 'Uploading…';
+      $('#flySave', el).innerHTML = '<span class="spinner"></span>';
       const fd = new FormData();
       fd.append('kind', 'flyover');
       fd.append('files', new File([blob], `flyover.${ext}`, { type: blob.type }));
       try {
         await api('POST', `/activities/${a.id}/media`, fd);
-        toast('Flyover added to your activity 🎬 Everyone can watch it in the feed.');
+        toast('Flyover posted', 'ok');
         close();
         location.reload();
-      } catch (e) { toast(e.message, 'error'); $('#flySave', el).disabled = false; $('#flySave', el).textContent = '⬆ Add to activity'; }
+      } catch (e) { toast(e.message, 'error'); $('#flySave', el).disabled = false; $('#flySave', el).innerHTML = `${icon('upload')} Post`; }
     };
   });
 }

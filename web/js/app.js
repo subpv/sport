@@ -1,6 +1,15 @@
 import { token, serverUrl, isNative, flushOutbox } from './api.js';
 import { state, refreshMe } from './state.js';
-import { $, $$, toast, errorBox } from './ui.js';
+import { $, $$, toast, errorBox, icon, logo, closeTopModal } from './ui.js';
+
+const NAV = [
+  ['home', '#/', 'house', 'Home'], ['stats', '#/stats', 'chart-column', 'Stats'], ['record', '#/record', 'plus', 'Record'],
+  ['coach', '#/coach', 'sparkles', 'Coach'], ['more', '#/more', 'menu', 'More'],
+];
+const EXTRA = [['trophies', '#/trophies', 'trophy', 'Trophies'], ['gym', '#/gym', 'dumbbell', 'Gym'], ['friends', '#/friends', 'users', 'Friends'], ['settings', '#/settings', 'settings', 'Settings']];
+$('#nav').innerHTML = `<div class="brand">${logo(34)}<span>Sport</span></div>`
+  + NAV.map(([k, h, i, l]) => `<a href="${h}" data-nav="${k}" ${k === 'record' ? 'class="record-btn"' : ''}>${icon(i)}<em>${l}</em></a>`).join('')
+  + `<div class="nav-extra">${EXTRA.map(([k, h, i, l]) => `<a href="${h}" data-nav="${k}">${icon(i)}<em>${l}</em></a>`).join('')}</div>`;
 
 // Lazy-loaded pages. Each module exports render(view, params) and may return a cleanup function.
 const routes = [
@@ -42,8 +51,10 @@ async function route() {
     try { await refreshMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
   }
   $('#nav').classList.toggle('hidden', !!isPublic);
-  const section = hash.split('/')[1] || 'home';
-  $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === (section || 'home') || (section === '' && a.dataset.nav === 'home')));
+  const raw = hash.split('/')[1] || 'home';
+  const section = { activity: 'home', athlete: 'friends' }[raw] || raw;
+  const inMore = ['trophies', 'gym', 'friends', 'settings'].includes(section);
+  $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === section || (a.dataset.nav === 'more' && inMore && innerWidth < 900)));
 
   view.className = '';
   view.innerHTML = '';
@@ -64,13 +75,14 @@ const retryBtn = () => `<button class="btn" id="retry">Try again</button>`;
 const bindRetry = () => { const b = $('#retry'); if (b) b.onclick = () => { state.me = null; route(); }; };
 
 window.addEventListener('hashchange', route);
-window.addEventListener('online', async () => { const n = await flushOutbox(); if (n) toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline ✅`); });
+window.addEventListener('online', async () => { const n = await flushOutbox(); if (n) toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok'); });
 
 // Android back button: go back in the app instead of closing it
 window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
+  if (closeTopModal()) return;
   if (location.hash && location.hash !== '#/' && canGoBack !== false) history.back();
   else window.Capacitor.Plugins.App.exitApp();
 });
 
 route();
-if (token()) flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline ✅`)).catch(() => {});
+if (token()) flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});
