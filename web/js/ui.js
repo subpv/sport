@@ -120,6 +120,8 @@ export function celebrate(trophies = []) {
 
 const openModals = [];
 /** Closes the top-most modal. Returns true if one was open (used by Esc and Android back). */
+/** Lets a custom overlay close with Esc / Android back like a modal. Returns an unregister function. */
+export function onBack(close) { openModals.push(close); return () => { const i = openModals.indexOf(close); if (i >= 0) openModals.splice(i, 1); }; }
 export function closeTopModal() { const c = openModals.at(-1); if (!c) return false; c(); return true; }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTopModal(); });
 window.addEventListener('hashchange', () => { while (closeTopModal()); });

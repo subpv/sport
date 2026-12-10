@@ -1,9 +1,10 @@
 import { get, del, saveActivity, api, tz } from '../api.js';
 import { Recorder } from '../gps.js';
 import { liveMap } from '../map.js';
-import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, celebrate, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
+import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
 import { sessionCard } from './home.js';
 import { gymLogger } from './gymlog.js';
+import { celebrateSave } from '../celebrate.js';
 
 let stopActive = null; // cleanup of the GPS recorder currently on screen
 
@@ -105,8 +106,8 @@ function manualEntry() {
         if (!res) return;
         close();
         if (res.queued) { toast('Saved offline: uploads when you are online'); return; }
-        celebrate(res.newTrophies);
         location.hash = `#/activity/${res.activity.id}`;
+        celebrateSave(res.activity, res);
       };
     },
   });
@@ -309,8 +310,8 @@ export function saveScreen(view, data, onSaved = () => {}, onResume = null, onDi
         files.forEach((x) => fd.append('files', x));
         await api('POST', `/activities/${res.activity.id}/media`, fd).catch((err) => toast('Upload failed: ' + err.message, 'error'));
       }
-      celebrate(res.newTrophies);
       location.hash = `#/activity/${res.activity.id}`;
+      celebrateSave(res.activity, res);
     } catch (err) {
       $('#save').disabled = false;
       $('#status').textContent = err.message;

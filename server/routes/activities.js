@@ -7,6 +7,7 @@ import { db, json, tx } from '../db.js';
 import { config } from '../config.js';
 import { cleanTrack, summarize, bestEfforts, splits, downsample } from '../lib/geo.js';
 import { evaluateTrophies } from '../lib/trophies.js';
+import { computeStreaks } from '../lib/streaks.js';
 import { queueFeedback } from '../coach/jobs.js';
 
 const r = Router();
@@ -150,7 +151,24 @@ export function createActivity(userId, b, { source = null } = {}) {
 
   const newTrophies = evaluateTrophies(userId, id);
   if (b.coach_feedback !== false) queueFeedback(userId, id);
-  return { activity: present(loadVisible(id, userId), userId), newTrophies, duplicate: false };
+  const out = { activity: present(loadVisible(id, userId), userId), newTrophies, duplicate: false };
+  if (!source) out.celebration = celebration(userId, id, row);
+  return out;
+}
+
+/** What the "saved!" screen shows: streak, how many activities so far, and new personal records. */
+function celebration(userId, id, row) {
+  const count = db.prepare('SELECT COUNT(*) n FROM activities WHERE user_id = ?').get(userId).n;
+  const mine = JSON.parse(row.bests || '{}');
+  const prs = [];
+  if (Object.keys(mine).length) {
+    const others = db.prepare('SELECT bests FROM activities WHERE user_id = ? AND sport = ? AND id != ?').all(userId, row.sport, id);
+    for (const [dist, t] of Object.entries(mine)) {
+      const prev = others.map((o) => JSON.parse(o.bests || '{}')[dist]).filter(Boolean);
+      if (prev.length && t < Math.min(...prev)) prs.push({ distance_m: Number(dist), time_s: t, previous_s: Math.min(...prev) });
+    }
+  }
+  return { streak: computeStreaks(userId, row.tz_offset_min || 0), count, prs };
 }
 
 function defaultTitle(sport, iso, tz = 0) {

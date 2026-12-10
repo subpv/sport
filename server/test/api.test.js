@@ -35,6 +35,9 @@ test('activity save computes stats, trophies and is idempotent', async () => {
   assert.equal(r.status, 201);
   assert.ok(r.body.activity.distance_m > 6000);
   assert.ok(r.body.newTrophies.some((t) => t.id === 'run-5k'));
+  assert.equal(r.body.celebration.count, 1);
+  assert.equal(r.body.celebration.streak.day.current, 1);
+  assert.deepEqual(r.body.celebration.prs, []); // nothing to beat yet
   const again = await call('POST', '/activities', { sport: 'run', track, client_uuid: 'abc' });
   assert.equal(again.body.duplicate, true);
   assert.equal((await call('GET', '/activities')).body.length, 1);
