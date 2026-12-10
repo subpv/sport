@@ -72,24 +72,28 @@ raise the app's athlete limit (the form is linked on the strava.com/settings/api
 ## Updating
 
 Every push to the repository's default branch builds a new `ghcr.io/subpv/sport:latest` (the tests run first).
-By hand: *Apps → sport → Update* (or edit the app and save, which pulls `latest` again).
+The bottom of *Settings* shows the running version (`Sport 1.0.N · abc1234`), so you can see if an update worked.
+
+Update by hand (TrueNAS shell), the same way as Juice: Watchtower pulls the newest image and recreates the
+container with it:
+
+```bash
+sudo docker run --rm -v /var/run/docker.sock:/var/run/docker.sock nickfedor/watchtower --run-once sport
+```
+
+`sport` is the `container_name` from the YAML. Your data stays in the dataset.
 
 ### Automatic updates (nightly)
 
 *System → Advanced Settings → Cron Jobs → Add*:
 
 * Description: `Update Sport`
-* Command (one line):
-  ```bash
-  docker pull -q ghcr.io/subpv/sport:latest >/dev/null && [ "$(docker image inspect -f '{{.Id}}' ghcr.io/subpv/sport:latest)" != "$(docker inspect -f '{{.Image}}' sport)" ] && midclt call -job app.redeploy sport
-  ```
+* Command: `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock nickfedor/watchtower --run-once sport`
 * Run As User: `root`
 * Schedule: *Custom*, e.g. minute `30`, hour `4` (every night at 04:30)
 
-It downloads the newest image and restarts the app **only if the image changed** (a few seconds of downtime;
-a coach answer that is being written at that moment is lost). Your data stays in the dataset.
-Press **Run Now** once after saving: if the app is already up to date it does nothing; if it updates, the app
-restarts. If you see an error about `app.redeploy`, open *Apps → sport* and use *Update* by hand, and report it.
+If there is no new image it does nothing. If there is, the app restarts (a few seconds of downtime; a coach
+answer that is being written at that moment is lost).
 
 ## Troubleshooting
 
