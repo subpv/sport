@@ -83,7 +83,31 @@ sudo docker run --rm -v /var/run/docker.sock:/var/run/docker.sock nickfedor/watc
 
 `sport` is the `container_name` from the YAML. Your data stays in the dataset.
 
-### Automatic updates (nightly)
+### Automatic updates (Watchtower in the YAML, hourly)
+
+If Juice's YAML already has a `watchtower` service with `WATCHTOWER_LABEL_ENABLE: "true"`, it watches every
+container on the TrueNAS with the label below, so Sport only needs the label (already in `deploy/truenas-compose.yaml`):
+
+```yaml
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+```
+
+No Watchtower running yet? Add it as a second service in Sport's YAML, next to `sport`:
+
+```yaml
+  watchtower:
+    image: nickfedor/watchtower:latest
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WATCHTOWER_POLL_INTERVAL: "3600"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_LABEL_ENABLE: "true"
+```
+
+### Automatic updates (cron instead, nightly)
 
 *System → Advanced Settings → Cron Jobs → Add*:
 
