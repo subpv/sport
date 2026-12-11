@@ -54,7 +54,7 @@ export function aboutCard(p, latestScan) {
   return `<div class="card about" id="about">
       <b>${icon('user-round')} About you</b>
       <div class="grid2">
-        <div><label>${icon('cake')} Age</label>${birthdayField(v.birthdate, v.birthdate ? v.age : null)}</div>
+        <div><label>${icon('cake')} Age</label>${birthdayField(v.birthdate, ageFrom(v.birthdate))}</div>
         <div><label>${icon('user-round')} Sex</label><div class="ob-seg pick-seg" id="sexPick">${[['male', 'Male'], ['female', 'Female']].map(([x, l]) => `<button type="button" class="${v.sex === x ? 'on' : ''}" data-v="${x}">${l}</button>`).join('')}</div></div>
         <div><label>${icon('scale')} Weight kg</label><input name="weight_kg" type="number" step="any" inputmode="decimal" ${minmax('weight_kg')} value="${v.weight_kg ?? ''}"></div>
         <div><label>${icon('ruler')} Height cm</label><input name="height_cm" type="number" inputmode="numeric" ${minmax('height_cm')} value="${v.height_cm ?? ''}"></div>

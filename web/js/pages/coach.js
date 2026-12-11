@@ -4,6 +4,7 @@ import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDat
 import { useSessions } from '../reminders.js';
 import { sessionCard } from './home.js';
 import { loadLimits, bindLimits, limitsLine, poweredBy, limitsModal } from '../limits.js';
+import { ageFrom } from './about.js';
 
 const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Chat'], ['profile', 'user-round', 'Profile']];
 
@@ -232,6 +233,7 @@ async function profileTab(pane, show) {
   const v = p || { sports: ['run'], level: 'beginner', days_per_week: 2, session_min: 45, preferred_days: [] };
   const days = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const LEVELS = ['beginner', 'intermediate', 'advanced'];
+  const age = v.birthdate ? ageFrom(v.birthdate) : v.age; // by the phone's clock: goes up on the birthday
   pane.innerHTML = `
     ${p ? '' : `<div class="card row nowrap">${logo(44)}<div><b>Hi, I'm your coach!</b><div class="small muted">Tell me about you. I use it for every plan and workout.</div></div></div>`}
     <form class="card" id="pf">
@@ -248,7 +250,7 @@ async function profileTab(pane, show) {
       <div class="row nowrap" style="align-items:flex-start"><div class="chips grow" id="gymPick"><span class="chip ${v.gym_id ? '' : 'on'}" data-v="">None (bodyweight)</span>${gyms.map((g) => `<span class="chip ${v.gym_id === g.id ? 'on' : ''}" data-v="${g.id}"><span data-noi18n>${esc(g.name)}</span> <small class="muted">${g.items}</small></span>`).join('')}</div><a class="fab" href="#/gym" title="Manage gyms">${icon('settings')}</a></div>
       <label>${icon('map-pin')} City <span class="muted">(for the weather)</span></label><input name="city" autocomplete="address-level2" placeholder="Berlin" value="${esc(v.city || '')}">
       <div class="small muted city-found" id="cityFound" data-noi18n>${v.city && v.lat != null ? `${icon('cloud-sun')} ${esc(v.city)}` : ''}</div>
-      <a class="card list-row body-link" href="#/body">${icon('user-round')}<div class="grow"><b>Age, weight, height, injuries</b><div class="small muted">${[v.age != null ? (isGerman() ? `${v.age} Jahre` : `${v.age} years`) : '', v.weight_kg ? `${v.weight_kg} kg` : '', v.height_cm ? `${v.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'On the Body page'}</div></div><span class="chev">${icon('chevron-right')}</span></a>
+      <a class="card list-row body-link" href="#/body">${icon('user-round')}<div class="grow"><b>Age, weight, height, injuries</b><div class="small muted">${[age != null ? (isGerman() ? `${age} Jahre` : `${age} years`) : '', v.weight_kg ? `${v.weight_kg} kg` : '', v.height_cm ? `${v.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'On the Body page'}</div></div><span class="chev">${icon('chevron-right')}</span></a>
       <button class="btn primary big block" style="margin-top:14px">${icon('check')} Save</button>
     </form>`;
   $$('#sports .chip, #pdays .chip').forEach((c) => (c.onclick = () => c.classList.toggle('on')));

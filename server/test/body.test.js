@@ -37,3 +37,14 @@ test('the coach answers in the language of the app', async () => {
   db.prepare(`UPDATE users SET lang = 'en' WHERE id = ?`).run(id);
   assert.match(buildCoachContext(id), /LANGUAGE: .*English, even if/); // a German chat history doesn't switch it
 });
+
+test('the age goes up on the birthday', async () => {
+  const { ageFrom } = await import('../coach/context.js');
+  const on = (ymd) => new Date(ymd + 'T12:00:00');
+  assert.equal(ageFrom('2003-03-14', on('2026-03-13')), 22, 'the day before');
+  assert.equal(ageFrom('2003-03-14', on('2026-03-14')), 23, 'on the birthday');
+  assert.equal(ageFrom('2003-03-14', on('2026-12-31')), 23);
+  assert.equal(ageFrom('2003-03-14', on('2027-03-14')), 24, 'a year later, with nothing saved again');
+  assert.equal(ageFrom('2004-02-29', on('2026-02-28')), 21, 'born on 29 February');
+  assert.equal(ageFrom('2004-02-29', on('2026-03-01')), 22);
+});

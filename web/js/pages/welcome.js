@@ -7,7 +7,7 @@ import { haptic, confetti } from '../celebrate.js';
 import { cropModal } from './settings.js';
 import { minmax } from '../ranges.js';
 import { t } from '../i18n.js';
-import { birthdayField, bindBirthday, youAre } from './about.js';
+import { birthdayField, bindBirthday, youAre, ageFrom } from './about.js';
 
 const GOALS = [
   ['Run a 5K', 'person-running'], ['Run a 10K', 'person-running'], ['Half marathon', 'route'], ['Marathon', 'medal'],
@@ -22,7 +22,7 @@ export async function render(view) {
   const me = state.me;
   const existing = await get('/coach/profile').catch(() => null);
   const v = {
-    sports: existing?.sports?.length ? existing.sports : [], sex: existing?.sex || '', birthdate: existing?.birthdate || '', age: existing?.birthdate ? existing.age : null,
+    sports: existing?.sports?.length ? existing.sports : [], sex: existing?.sex || '', birthdate: existing?.birthdate || '', age: ageFrom(existing?.birthdate),
     height_cm: existing?.height_cm || 175, weight_kg: existing?.weight_kg || 75, level: existing?.level || '',
     days_per_week: existing?.days_per_week || 2, session_min: existing?.session_min || 45,
     goals: [], goalText: existing?.goals || '', injuries: existing?.injuries || '', city: existing?.city || '',
