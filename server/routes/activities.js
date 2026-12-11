@@ -101,6 +101,13 @@ r.get('/activities', (req, res) => {
   res.json(rows.map((a) => present(a, req.user.id)));
 });
 
+/** Your Garmin/Strava imports from the last 2 days that don't say how they felt yet: the app asks. */
+r.get('/activities/feeling-due', (req, res) => {
+  const since = new Date(Date.now() - 2 * 86400000).toISOString();
+  res.json(db.prepare(`SELECT id, sport, title, start_time, tz_offset_min, distance_m, moving_s, elapsed_s, source FROM activities
+    WHERE user_id = ? AND feeling IS NULL AND source IN ('garmin', 'strava') AND start_time >= ? ORDER BY start_time DESC LIMIT 5`).all(req.user.id, since));
+});
+
 r.get('/activities/:id', (req, res) => {
   const a = loadVisible(req.params.id, req.user.id);
   if (!a) return res.status(404).json({ error: 'Activity not found' });

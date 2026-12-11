@@ -766,3 +766,4 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 /* body scan with several pages: side by side, swipe */
 .scan-pages.multi { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .scan-pages.multi .scan-file { flex: 0 0 78%; scroll-snap-align: start; }
+.feel-sheet h2 { font-size: 1.2rem; }

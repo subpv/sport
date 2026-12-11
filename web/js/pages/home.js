@@ -4,6 +4,7 @@ import { state, refreshMe } from '../state.js';
 import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, duration, durationWords, toast, weatherChip, weatherWarn } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
 import { useSessions } from '../reminders.js';
+import { askFeelings, initFeelAsk } from '../feel-ask.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -109,6 +110,8 @@ export async function render(view) {
 
   const feed = $('#feed');
   bindFeed(feed);
+  initFeelAsk();
+  setTimeout(askFeelings, 1200); // new Garmin/Strava imports: how did it feel?
   let last = null;
   async function load() {
     try {

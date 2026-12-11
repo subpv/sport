@@ -39,7 +39,7 @@ export function feedCard(a) {
       ${lifts}
       ${bests.length ? `<div class="pr-badges">${bests.map((d) => `<span>${icon('medal')} ${distLabel(Number(d))} ${duration(a.bests[d])}</span>`).join('')}</div>` : ''}
     </a>
-    ${a.mine && !a.feeling && Date.now() - Date.parse(a.start_time) < 3 * 86400e3 ? `<div class="act-feel" data-feel="${a.id}"><small>How did it feel?</small>${feelPicker(null, `feel${a.id}`)}</div>` : ''}
+    ${a.mine && !a.feeling && Date.now() - Date.parse(a.start_time) < 2 * 86400e3 ? `<div class="act-feel" data-feel="${a.id}"><small>How did it feel?</small>${feelPicker(null, `feel${a.id}`)}</div>` : ''}
     ${slides}
     <div class="act-foot">
       <button class="kudo ${a.kudoed ? 'on' : ''}" ${a.mine ? 'disabled' : ''} title="Kudos">${icon('thumbs-up')} <span>${a.kudos}</span></button>

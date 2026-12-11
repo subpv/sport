@@ -145,6 +145,7 @@ const DE = {
   'Rain warnings': 'Regenwarnungen', 'The evening before a rainy outdoor session': 'Am Vorabend, wenn es bei einer Einheit draußen regnet', 'Time': 'Uhrzeit',
   'One scan': 'Ein Scan', 'Pages or photos of the same printout': 'Seiten oder Fotos vom selben Ausdruck', 'Separate scans': 'Getrennte Scans',
   'Up to 10 files at once': 'Höchstens 10 Dateien auf einmal',
+  'Not now': 'Nicht jetzt',
   'Rest day': 'Ruhetag', 'Ask me anything about your training.': 'Frag mich alles zu deinem Training.',
   'How did my week go?': 'Wie lief meine Woche?', 'Make tomorrow easier': 'Mach morgen leichter', 'Swap a session': 'Einheit tauschen',
   'My legs are sore': 'Ich habe Muskelkater in den Beinen', 'Tips for my next race': 'Tipps für meinen nächsten Wettkampf',
