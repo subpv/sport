@@ -15,7 +15,7 @@ const mapLocale = () => (isGerman() ? {
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/fiord'; // dark blue-grey, fits the app
 const TERRAIN_TILES = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
-const ATTRIB = '© OpenFreeMap © OpenStreetMap';
+const ATTRIB = '© OpenStreetMap'; // the data licence asks for it on the map; OpenFreeMap is credited in Settings
 const ACCENT = '#f76707';
 
 // ---- feed thumbnails: one hidden MapLibre map renders each thumbnail in turn ---------
