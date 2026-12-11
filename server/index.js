@@ -13,6 +13,7 @@ import coach from './routes/coach.js';
 import garmin from './routes/garmin.js';
 import strava, { stravaCallback } from './routes/strava.js';
 import body from './routes/body.js';
+import widget from './routes/widget.js';
 import { startGarminSync } from './garmin/sync.js';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -37,7 +38,7 @@ const version = { version: process.env.SPORT_VERSION || 'dev', commit: (process.
 app.get('/api/health', (req, res) => res.json({ ok: true, name: config.appName, ...version }));
 app.get('/api/strava/callback', stravaCallback); // public: Strava sends the browser here
 app.use('/api', users);
-app.use('/api', authenticate, activities, stats, gyms, coach, garmin, strava, body);
+app.use('/api', authenticate, activities, stats, gyms, coach, garmin, strava, body, widget);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Android app updates (public, no login): the app compares its version with latest.json and downloads

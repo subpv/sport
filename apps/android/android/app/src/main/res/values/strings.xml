@@ -4,4 +4,13 @@
     <string name="title_activity_main">Sport</string>
     <string name="package_name">app.sport.training</string>
     <string name="custom_url_scheme">app.sport.training</string>
+    <string name="widget_streak_name">Streak</string>
+    <string name="widget_streak_desc">Your week streak and the days you trained</string>
+    <string name="widget_week_name">Week and next session</string>
+    <string name="widget_week_desc">Streak, distance and time this week, and your next session</string>
+    <string name="widget_streak_title">Week streak</string>
+    <string name="widget_this_week">This week</string>
+    <string name="widget_next">Next</string>
+    <string name="widget_open_app">Open Sport once to show your streak</string>
+    <string name="widget_logged_out">Log in to Sport to show your streak</string>
 </resources>

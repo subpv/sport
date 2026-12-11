@@ -248,3 +248,17 @@ test('birthday sets the age; body details are kept when the coach profile is sav
   assert.equal(p.age, null);
   assert.equal(p.birthdate, null);
 });
+
+test('widget data: streak, this week and the next session, in the app language', async () => {
+  const w = (await call('GET', '/widget?tz=60')).body;
+  assert.equal(typeof w.streak, 'number');
+  assert.equal(w.week_days.length, 7);
+  assert.ok(w.text.totals.includes('km'));
+  assert.ok(w.text.status && w.text.next);
+  assert.ok(w.next_url.startsWith('#/'));
+  const r = await fetch(`${B}/widget`, { headers: { authorization: `Bearer ${token}`, 'x-lang': 'de' } });
+  const de = await r.json();
+  assert.equal(de.lang, 'de');
+  assert.match(de.text.unit, /Woche/);
+  assert.equal((await fetch(`${B}/widget`)).status, 401);
+});

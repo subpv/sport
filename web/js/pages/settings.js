@@ -4,6 +4,7 @@ import { checkForUpdate, installedVersion } from '../update.js';
 import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
 import { LANGS, lang, setLang } from '../i18n.js';
 import { reminderSettings, setReminderSettings, remindersSupported, clearReminders } from '../reminders.js';
+import { widgetStatus, pinWidget, clearWidgets } from '../widgets.js';
 
 const COLORS = ['#4caf98', '#4f9dff', '#f76707', '#8065ab', '#f2a541', '#e9879a', '#22b8cf', '#a3e635'];
 
@@ -24,6 +25,7 @@ export async function render(view) {
     <div class="card"><label style="margin-top:0">${icon('languages')} Language</label>
       <div class="chips" id="langs" data-noi18n>${LANGS.map(([k, l]) => `<span class="chip ${lang() === k ? 'on' : ''}" data-l="${k}">${l}</span>`).join('')}</div></div>
     ${remindersSupported() ? remindersCard() : ''}
+    <div id="widgetCard"></div>
     <div class="card" id="garmin"></div>
     <div class="card" id="strava"></div>
     <div class="card">
@@ -71,6 +73,7 @@ export async function render(view) {
     location.reload();
   }));
   bindReminders();
+  widgetCard($('#widgetCard'));
   garminCard($('#garmin'));
   linkCard($('#strava'), 'strava');
   if (isNative()) {
@@ -85,7 +88,7 @@ export async function render(view) {
   }
   $('#logout').onclick = async () => {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
-    await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); clearCache(); clearReminders(); location.hash = '#/login';
+    await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); clearCache(); clearReminders(); clearWidgets(); location.hash = '#/login';
   };
 }
 
@@ -288,6 +291,23 @@ function linkModal(el) {
       };
     },
   });
+}
+
+// ---- home-screen widgets (Android app) ---------------------------------------
+async function widgetCard(el) {
+  const s = await widgetStatus();
+  if (!s || !el) return; // web, or an app version without widgets
+  const how = 'Long-press your home screen, tap Widgets and pick Sport.';
+  el.innerHTML = `<div class="card widget-card"><label style="margin-top:0">${icon('layout-grid')} Home-screen widgets</label>
+    <p class="small muted" style="margin:0 0 10px">${s.placed ? 'Your widgets update every half hour and whenever you open the app.' : 'See your streak and next session without opening the app.'}</p>
+    ${s.canPin ? `<div class="row" style="gap:8px">
+      <button class="btn grow" data-pin="streak">${icon('flame')} Streak <small class="muted">2×2</small></button>
+      <button class="btn grow" data-pin="week">${icon('calendar-days')} Week <small class="muted">4×2</small></button>
+    </div>` : `<p class="small muted" style="margin:0">${how}</p>`}
+  </div>`;
+  el.querySelectorAll('[data-pin]').forEach((b) => (b.onclick = async () => {
+    try { if (!(await pinWidget(b.dataset.pin))) toast(how); } catch { toast(how); }
+  }));
 }
 
 // ---- reminders (Android app) ----------------------------------------------

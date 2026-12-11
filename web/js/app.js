@@ -1,6 +1,7 @@
 import { token, serverUrl, isNative, flushOutbox, outbox } from './api.js';
 import { state, refreshMe } from './state.js';
 import { initReminders } from './reminders.js';
+import { initWidgets } from './widgets.js';
 import { startUpdateChecks } from './update.js';
 import { startI18n } from './i18n.js';
 import { $, $$, toast, errorBox, icon, logo, closeTopModal, loading } from './ui.js';
@@ -56,6 +57,7 @@ async function route() {
     try { await refreshMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
     flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});
     initReminders();
+    initWidgets();
   }
   // New here (or never told the coach anything): the welcome flow, once.
   if (!isPublic && page === 'home' && !state.me.has_profile && !localStorage.getItem(`welcome-skip-${state.me.id}`)) { location.hash = '#/welcome'; return; }

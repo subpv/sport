@@ -21,6 +21,7 @@ Runs on your TrueNAS SCALE server. Use it in the browser, the **Android app**, o
 | **Friends** | Leaderboard by streak, km, time or workouts in the last 7 days. Athlete pages. |
 | **Offline** | The Android app works without internet: pages show what was last loaded, and activities you save (photos included) wait on the phone and upload by themselves once the server can be reached. |
 | **Weather** | Put your city in the coach profile and plans take the 16-day forecast into account. Outdoor sessions on rainy, stormy or very hot days get a warning with the dry hours, a button to move them to a dry day, and a phone notification the evening before. Forecast from [Open-Meteo](https://open-meteo.com) (free, no key); only the city's coordinates are sent. |
+| **Widgets** | Android home-screen widgets: the week streak (2×2, glows orange while the streak is alive) and streak + this week's distance and time + the next session (4×2). Tap to open the app, or the next session to start it. They refresh every half hour and whenever you open the app. Add them under Settings or by long-pressing the home screen. |
 | **Drinking** | After a workout the app estimates your sweat loss (sport, time, pace, body weight) and tells you how much to drink; the coach mentions it too. |
 
 ## How the coach uses Claude (no API key)
