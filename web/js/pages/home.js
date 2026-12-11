@@ -12,7 +12,10 @@ const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T'
 export function streakCard(s, week = null) {
   const w = s.week, days = s.weekDays || [];
   const goal = w.goal || 2, left = Math.max(0, goal - (w.sessions || 0));
-  return `<div class="card hero">
+  // Active streak: the card burns, a little hotter every week (up to 6 weeks).
+  const heat = w.current ? Math.min(1, 0.55 + w.current * 0.075).toFixed(2) : 0;
+  return `<div class="card hero ${w.current ? 'lit' : ''}" style="--heat:${heat}">
+    ${w.current ? `<div class="fire" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="embers" aria-hidden="true">${'<i></i>'.repeat(9)}</div>` : ''}
     <div class="flame ${w.current ? '' : 'cold'}" title="Weeks in a row with training on ${goal}+ days">${icon('flame')}<b>${w.current}</b></div>
     <div class="grow">
       <div class="top"><b>${w.current ? `${w.current} week streak` : 'No streak yet'}</b>
@@ -60,7 +63,6 @@ export async function render(view) {
     <div class="home-grid"><aside class="home-side">
       <div id="streak">${streakCard(state.streaks)}</div>
       <div id="today"></div>
-      <div class="quick">${['run', 'ride', 'walk', 'gym'].map((s) => `<button data-sport="${s}">${sportBadge(s, 40)}${SPORTS[s].label}</button>`).join('')}</div>
       <div id="friends"></div>
     </aside><section class="home-main">
       <div class="sec-title"><span>Feed</span>${icon('activity')}</div>
@@ -81,7 +83,6 @@ export async function render(view) {
   };
   renderPending();
 
-  view.querySelectorAll('.quick button').forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.sport}`)));
 
   Promise.all([refreshMe(), get(`/stats?tz=${tz()}`)]).then(([, st]) => { $('#streak') && ($('#streak').innerHTML = streakCard(state.streaks, sumWeek(st.totals))); }).catch(() => {});
 
@@ -91,10 +92,7 @@ export async function render(view) {
     if (!el) return;
     const todays = sessions.filter((s) => s.date === today && !s.skipped);
     const next = sessions.find((s) => s.date > today && !s.activity_id && !s.skipped);
-    if (!todays.length && !next) {
-      el.innerHTML = `<a class="card row nowrap" href="#/coach" style="display:flex">${logo(40)}<div class="grow"><b>Ask your coach</b><div class="small muted">Plan or gym workout</div></div>${icon('chevron-right', 'muted')}</a>`;
-      return;
-    }
+    if (!todays.length && !next) { el.innerHTML = ''; return; } // nothing planned: the coach is one tap away in the nav
     el.innerHTML = todays.map((s) => sessionCard(s, {
       label: 'Today',
       actions: s.activity_id ? `<a class="btn ghost block" style="margin-top:12px" href="#/activity/${s.activity_id}">${icon('eye')} View</a>`
