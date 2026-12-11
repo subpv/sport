@@ -52,13 +52,13 @@ export const TROPHIES = [
   { id: 'bodyweight-bench', icon: '🛏️', tier: 'gold', name: 'Bodyweight Bench', desc: 'Bench press your own bodyweight', check: (c) => c.bodyweight && (c.prs.bench || 0) >= c.bodyweight },
 
   // streaks / habits
-  { id: 'streak-3', icon: '🔥', tier: 'bronze', name: 'On Fire', desc: '3-day streak', check: (c) => c.streaks.day.longest >= 3 },
-  { id: 'streak-7', icon: '🔥', tier: 'silver', name: 'Week Warrior', desc: '7-day streak', check: (c) => c.streaks.day.longest >= 7 },
-  { id: 'streak-30', icon: '☄️', tier: 'platinum', name: 'Unstoppable', desc: '30-day streak', check: (c) => c.streaks.day.longest >= 30 },
+  // week streaks: weeks in a row with training on 2+ days
+  { id: 'wstreak-2', icon: '🔥', tier: 'bronze', name: 'On Fire', desc: '2-week streak', check: (c) => c.streaks.week.longest >= 2 },
   { id: 'wstreak-4', icon: '🗓️', tier: 'bronze', name: 'Month of Motion', desc: '4-week streak', check: (c) => c.streaks.week.longest >= 4 },
+  { id: 'wstreak-8', icon: '🔥', tier: 'silver', name: 'Two Months Strong', desc: '8-week streak', check: (c) => c.streaks.week.longest >= 8 },
   { id: 'wstreak-12', icon: '🗓️', tier: 'silver', name: 'Quarter Strong', desc: '12-week streak', check: (c) => c.streaks.week.longest >= 12 },
+  { id: 'wstreak-26', icon: '☄️', tier: 'gold', name: 'Unstoppable', desc: '26-week streak', check: (c) => c.streaks.week.longest >= 26 },
   { id: 'wstreak-52', icon: '👑', tier: 'platinum', name: 'Year-Rounder', desc: '52-week streak', check: (c) => c.streaks.week.longest >= 52 },
-  // 4:00–7:00 is early morning; anything from 22:00 until 4:00 counts as night
   { id: 'early-bird', icon: '🌅', tier: 'bronze', name: 'Early Bird', desc: 'Start an activity between 4:00 and 7:00', check: (c) => c.earlyStart },
   { id: 'night-owl', icon: '🦉', tier: 'bronze', name: 'Night Owl', desc: 'Start an activity between 22:00 and 4:00', check: (c) => c.nightStart },
   { id: 'long-haul', icon: '⏳', tier: 'silver', name: 'Long Haul', desc: 'One activity lasting 2+ hours', check: (c) => c.longestMoving >= 7200 },

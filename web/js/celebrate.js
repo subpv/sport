@@ -82,12 +82,14 @@ export function confetti(canvas, x, y, { count = 140, power = 1 } = {}) {
   requestAnimationFrame(tick);
 }
 
+/** This activity completed the week (2nd training day): that's the streak moment. */
+const weekJustDone = (s) => s?.week && s.week.sessions === s.week.goal;
 function streakLine(s) {
-  if (!s) return '';
-  const d = s.day?.current || 0, w = s.week?.current || 0;
-  if (d >= 2) return `<b>${d}</b>-day streak`;
-  if (w >= 2) return `<b>${w}</b>-week streak`;
-  return 'Streak started';
+  const w = s?.week;
+  if (!w) return '';
+  if (weekJustDone(s)) return w.current > 1 ? `<b>${w.current}</b>-week streak` : 'Streak started';
+  if (w.done) return `<b>${w.current}</b>-week streak`;
+  return `${w.sessions} of ${w.goal} days this week`;
 }
 
 /**
@@ -143,7 +145,7 @@ export async function celebrateSave(a, res = {}) {
   el.classList.add('show-stats');
   el.querySelectorAll('.cele-stats b[data-v]').forEach((b, i) => setTimeout(() => countUp(b, b.dataset.v, 900, i === 0), i * 120));
   await wait(1000);
-  if (c.streak) { el.classList.add('show-streak'); haptic('streak'); }
+  if (c.streak) { el.classList.add('show-streak'); haptic(weekJustDone(c.streak) ? 'streak' : 'heavy'); }
   const cards = [...el.querySelectorAll('.cele-card')];
   for (const card of cards) {
     await wait(420);

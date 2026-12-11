@@ -13,10 +13,10 @@ export async function render(view, { params }) {
   view.innerHTML = `
     <h1>${userId === state.me.id ? 'Stats' : esc(user.display_name)}</h1>
     <div class="card"><div class="tiles four">
-      <div class="tile">${icon('flame')}<b>${s.streaks.day.current}</b><small>Day streak</small></div>
-      <div class="tile">${icon('crown')}<b>${s.streaks.day.longest}</b><small>Best days</small></div>
-      <div class="tile">${icon('calendar')}<b>${s.streaks.week.current}</b><small>Week streak</small></div>
-      <div class="tile">${icon('crown')}<b>${s.streaks.week.longest}</b><small>Best weeks</small></div>
+      <div class="tile">${icon('flame')}<b>${s.streaks.week.current}</b><small>Week streak</small></div>
+      <div class="tile">${icon('crown')}<b>${s.streaks.week.longest}</b><small>Best streak</small></div>
+      <div class="tile">${icon('calendar')}<b>${s.streaks.week.sessions}/${s.streaks.week.goal}</b><small>Days this week</small></div>
+      <div class="tile">${icon('activity')}<b>${s.streaks.activeDays}</b><small>Active days</small></div>
     </div></div>
     <div class="card"><h3>${icon('calendar-days')} Last 26 weeks</h3>${heatmap(s.days)}</div>
     ${!sports.length ? empty('chart-column', 'Stats appear after your first workout.') : `

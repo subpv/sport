@@ -19,6 +19,12 @@ const steps = [
       WHERE ((CAST(strftime('%s', start_time) AS INTEGER) + tz_offset_min * 60) % 86400) BETWEEN 4 * 3600 AND 7 * 3600 - 1)`);
     for (const u of db.prepare('SELECT DISTINCT user_id FROM activities').all()) { evaluateTrophies(u.user_id); redateTrophies(u.user_id); }
   },
+  // 2: no more day streaks. The week streak needs training on 2+ days a week, so streak
+  //    trophies are worked out again (and dated by the week that earned them).
+  () => {
+    db.exec(`DELETE FROM trophies WHERE trophy_id LIKE 'streak-%' OR trophy_id LIKE 'wstreak-%'`);
+    for (const u of db.prepare('SELECT DISTINCT user_id FROM activities').all()) evaluateTrophies(u.user_id);
+  },
 ];
 
 export function migrate() {

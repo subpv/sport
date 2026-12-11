@@ -6,16 +6,17 @@ import { feedCard, bindFeed } from './feedcard.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-/** Streak hero: flame with the day streak, last 7 days, week streak. */
+/** Streak hero: week streak (2+ training days a week), this week's days, this week's totals. */
 export function streakCard(s, week = null) {
-  const todayIdx = (new Date().getDay() + 6) % 7;
-  const labels = s.last7.map((_, i) => DAY_LETTERS[(todayIdx - 6 + i + 14) % 7]);
+  const w = s.week, days = s.weekDays || [];
+  const goal = w.goal || 2, left = Math.max(0, goal - (w.sessions || 0));
   return `<div class="card hero">
-    <div class="flame ${s.day.current ? '' : 'cold'}" title="Day streak">${icon('flame')}<b>${s.day.current}</b></div>
+    <div class="flame ${w.current ? '' : 'cold'}" title="Weeks in a row with training on ${goal}+ days">${icon('flame')}<b>${w.current}</b></div>
     <div class="grow">
-      <div class="top"><b>${s.day.current ? `${s.day.current} day streak` : s.week.current ? `${s.week.current} week streak` : 'No streak yet'}</b>
-        ${s.day.current && s.week.current ? `<span class="pill" title="Weeks in a row with an activity">${icon('calendar')} ${s.week.current} ${isGerman() ? 'Wo' : 'wk'}</span>` : ''}</div>
-      <div class="dots">${s.last7.map((on, i) => `<span class="${on ? 'on' : ''} ${i === 6 ? 'today' : ''}">${on ? icon('check') : labels[i]}</span>`).join('')}</div>
+      <div class="top"><b>${w.current ? `${w.current} week streak` : 'No streak yet'}</b>
+        <span class="pill ${w.done ? 'done' : ''}">${w.done ? `${icon('check')} Week done` : `${w.sessions || 0}/${goal}`}</span></div>
+      <div class="dots">${days.map((on, i) => `<span class="${on ? 'on' : ''} ${i === w.todayIdx ? 'today' : ''}">${on ? icon('check') : DAY_LETTERS[i]}</span>`).join('')}</div>
+      <div class="small muted streak-hint">${w.done ? (w.current > 1 ? 'Streak extended. Rest well.' : 'Streak started. Rest well.') : left === goal ? `Train on ${goal} days this week to ${w.current ? 'keep' : 'start'} your streak` : `1 more day this week to ${w.current ? 'keep' : 'start'} your streak`}</div>
       ${week ? `<div class="week-label">This week</div><div class="week-row">${stat('route', km(week.distance_m, 1), 'km', 'This week')}${stat('clock', durationWords(week.moving_s), '', 'This week')}${stat('activity', week.count, week.count === 1 ? 'workout' : 'workouts', 'This week')}</div>` : ''}
     </div></div>`;
 }
@@ -84,7 +85,7 @@ export async function render(view) {
   get(`/users?tz=${tz()}`).then((users) => {
     if (users.length < 2 || !$('#friends')) return;
     $('#friends').innerHTML = `<div class="sec-title"><span>Friends</span><a href="#/friends" class="icon-btn">${icon('trophy')}</a></div>
-      <div class="friends-strip">${users.map((u) => `<a href="#/athlete/${u.id}">${avatar(u, 50)}${u.streaks.day.current ? `<span class="fire">${u.streaks.day.current}</span>` : ''}<span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span></a>`).join('')}</div>`;
+      <div class="friends-strip">${users.map((u) => `<a href="#/athlete/${u.id}">${avatar(u, 50)}${u.streaks.week.current ? `<span class="fire">${u.streaks.week.current}</span>` : ''}<span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span></a>`).join('')}</div>`;
   }).catch(() => {});
 
   const feed = $('#feed');

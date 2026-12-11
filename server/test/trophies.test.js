@@ -34,3 +34,22 @@ test('a start after midnight is Night Owl, not Early Bird', () => {
   evaluateTrophies(user);
   assert.ok(trophy('early-bird'), 'early bird at 6:30');
 });
+
+test('week streak needs training on 2 different days a week', async () => {
+  const { computeStreaks } = await import('../lib/streaks.js');
+  const day = (n) => ({ start_time: new Date(Date.now() - n * 86400e3).toISOString(), tz_offset_min: 0 });
+  const monday = (new Date().getUTCDay() + 6) % 7; // days since Monday
+  const lastWeek = (k) => day(monday + 7 - k), twoAgo = (k) => day(monday + 14 - k);
+  // two weeks ago: 2 days, last week: 2 days, this week: nothing yet -> streak 2, not broken
+  let s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4)]);
+  assert.equal(s.week.current, 2);
+  assert.equal(s.week.sessions, 0);
+  // two workouts on the same day count once
+  s = computeStreaks(0, 0, [lastWeek(2), lastWeek(2)]);
+  assert.equal(s.week.current, 0);
+  assert.equal(s.week.longest, 0);
+  // last week only once: the streak is over
+  s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1)]);
+  assert.equal(s.week.current, 0);
+  assert.equal(s.week.longest, 1);
+});

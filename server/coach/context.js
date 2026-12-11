@@ -104,7 +104,7 @@ export function buildCoachContext(userId, tzOffsetMin = 0) {
 ATHLETE PROFILE
 ${profile}
 
-STREAKS: ${streaks.day.current}-day streak (longest ${streaks.day.longest}), ${streaks.week.current}-week streak (longest ${streaks.week.longest})
+STREAK: ${streaks.week.current} weeks in a row with training on ${streaks.week.goal}+ days (longest ${streaks.week.longest}); this week ${streaks.week.sessions} training day(s) so far. Rest days matter: never push for daily training.
 
 EQUIPMENT
 ${equipmentText(p?.gym_id)}

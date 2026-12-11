@@ -14,45 +14,42 @@ export function todayLocal(tzOffsetMin = 0) {
   return new Date(Date.now() + tzOffsetMin * 60000).toISOString().slice(0, 10);
 }
 
-function runs(sortedNums) {
-  // returns {longest, lastRunEnd, lastRunLength}
-  let longest = 0, cur = 0, prev = null;
-  for (const n of sortedNums) {
-    cur = prev != null && n === prev + 1 ? cur + 1 : 1;
-    longest = Math.max(longest, cur);
-    prev = n;
-  }
-  return { longest, last: prev, lastLen: cur };
-}
+/** Training on this many different days in a Mon–Sun week keeps the streak going. Rest days are part of training. */
+export const WEEK_GOAL = 2;
 
 /**
- * Daily streak: consecutive days with at least one activity. It stays "alive" today
- * if you trained yesterday (you still have today to keep it going).
- * Weekly streak: consecutive Mon-Sun weeks with at least one activity.
+ * Week streak: consecutive Mon–Sun weeks with training on at least WEEK_GOAL different days.
+ * The current week only adds to the streak once it is reached; until Sunday it can't break it.
  */
 export function computeStreaks(userId, tzOffsetMin = 0, rows = null) {
   rows ||= db.prepare('SELECT start_time, tz_offset_min FROM activities WHERE user_id = ?').all(userId);
   const days = [...new Set(rows.map((r) => dayNum(localDate(r.start_time, r.tz_offset_min))))].sort((a, b) => a - b);
-  const weeks = [...new Set(days.map((d) => Math.floor((d + 3) / 7)))].sort((a, b) => a - b);
+  const perWeek = new Map();
+  for (const d of days) { const w = Math.floor((d + 3) / 7); perWeek.set(w, (perWeek.get(w) || 0) + 1); }
+  const good = [...perWeek].filter(([, n]) => n >= WEEK_GOAL).map(([w]) => w).sort((a, b) => a - b);
 
   const today = dayNum(todayLocal(tzOffsetMin));
   const thisWeek = Math.floor((today + 3) / 7);
+  const goodSet = new Set(good);
 
-  const d = runs(days);
-  const w = runs(weeks);
-  const dayCurrent = d.last != null && d.last >= today - 1 ? d.lastLen : 0;
-  const weekCurrent = w.last != null && w.last >= thisWeek - 1 ? w.lastLen : 0;
+  let longest = 0, run = 0, prev = null;
+  for (const w of good) { run = prev != null && w === prev + 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = w; }
+  let current = 0;
+  for (let w = goodSet.has(thisWeek) ? thisWeek : thisWeek - 1; goodSet.has(w); w--) current++;
 
-  // last 7 days activity flags, oldest first, for the little streak bar in the UI
+  // Mon..Sun of this week: did you train that day? For the week dots in the UI.
   const set = new Set(days);
-  const last7 = [];
-  for (let k = 6; k >= 0; k--) last7.push(set.has(today - k));
+  const monday = thisWeek * 7 - 3;
+  const weekDays = Array.from({ length: 7 }, (_, i) => set.has(monday + i));
+  const sessions = perWeek.get(thisWeek) || 0;
 
   return {
-    day: { current: dayCurrent, longest: d.longest, trainedToday: set.has(today) },
-    week: { current: weekCurrent, longest: w.longest, trainedThisWeek: weeks.includes(thisWeek) },
-    last7,
+    week: { current, longest, sessions, goal: WEEK_GOAL, done: sessions >= WEEK_GOAL, todayIdx: today - monday },
+    weekDays,
     activeDays: days.length,
+    // app versions before the week streak read these
+    day: { current: 0, longest: 0, trainedToday: set.has(today) },
+    last7: Array.from({ length: 7 }, (_, k) => set.has(today - 6 + k)),
   };
 }
 
