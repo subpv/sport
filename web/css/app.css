@@ -241,7 +241,12 @@ label.btn { margin: 0; font-size: 1rem; } /* label used as a button (file picker
 .quick button { background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: var(--text); padding: 12px 4px 10px; font-size: .78rem; font-weight: 650; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .friends-strip { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
 .friends-strip a { display: flex; flex-direction: column; align-items: center; font-size: .72rem; gap: 4px; min-width: 54px; position: relative; color: var(--muted); }
-.friends-strip .fire { position: absolute; top: 30px; right: 2px; font-size: .65rem; font-weight: 800; background: var(--accent); color: #fff; border-radius: 999px; padding: 0 5px; border: 2px solid var(--bg); }
+/* an active week streak: a glowing ring round the picture and a small flame under the name (not a badge: that reads as unread messages) */
+.friends-strip .pic-ring { padding: 5px; border-radius: 50%; display: inline-grid; place-items: center; line-height: 0; }
+.friends-strip .pic-ring .avatar { box-shadow: 0 0 0 2.5px var(--bg); }
+.friends-strip .pic-ring.on { background: conic-gradient(from 210deg, #ea580c, #f97316, #fbbf24, #f97316, #ea580c); box-shadow: 0 0 14px rgba(249, 115, 22, .35); }
+.friends-strip .streak-tag { display: inline-flex; align-items: center; gap: 2px; margin-top: -3px; color: #fb923c; font-weight: 800; font-size: .74rem; line-height: 1; }
+.friends-strip .streak-tag .i { width: 13px; height: 13px; }
 
 /* ---------- feed ---------- */
 .act { padding: 0; overflow: hidden; }

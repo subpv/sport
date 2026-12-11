@@ -109,7 +109,7 @@ export async function render(view) {
   get(`/users?tz=${tz()}`).then((users) => {
     if (users.length < 2 || !$('#friends')) return;
     $('#friends').innerHTML = `<div class="sec-title"><span>Friends</span><a href="#/friends" class="icon-btn">${icon('trophy')}</a></div>
-      <div class="friends-strip">${users.map((u) => `<a href="#/athlete/${u.id}">${avatar(u, 50)}${u.streaks.week.current ? `<span class="fire">${u.streaks.week.current}</span>` : ''}<span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span></a>`).join('')}</div>`;
+      <div class="friends-strip">${users.map((u) => { const n = u.streaks.week.current; return `<a href="#/athlete/${u.id}"><span class="pic-ring ${n ? 'on' : ''}">${avatar(u, 50)}</span><span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span>${n ? `<span class="streak-tag" title="${n} week streak">${icon('flame')}${n}</span>` : ''}</a>`; }).join('')}</div>`;
   }).catch(() => {});
 
   const feed = $('#feed');
