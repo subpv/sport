@@ -91,6 +91,14 @@ CREATE TABLE IF NOT EXISTS comments (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Likes on comments (a heart, like kudos for activities).
+CREATE TABLE IF NOT EXISTS comment_likes (
+  comment_id  INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (comment_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS trophies (
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   trophy_id   TEXT NOT NULL,
@@ -126,7 +134,7 @@ CREATE TABLE IF NOT EXISTS coach_profiles (
   sports         TEXT NOT NULL DEFAULT '["run"]', -- JSON array
   goals          TEXT,
   level          TEXT DEFAULT 'beginner',
-  days_per_week  INTEGER DEFAULT 3,
+  days_per_week  INTEGER DEFAULT 2,
   session_min    INTEGER DEFAULT 45,
   preferred_days TEXT,                     -- JSON array of 1..7 (Mon..Sun)
   age            INTEGER,

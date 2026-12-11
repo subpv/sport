@@ -73,6 +73,24 @@ test('private activities are hidden from others', async () => {
   token = mine;
 });
 
+test('comments show in the feed and can be liked by others', async () => {
+  const a = (await call('POST', '/activities', { sport: 'run', elapsed_s: 900, distance_m: 2500 })).body.activity;
+  const mine = token;
+  for (const text of ['one', 'two', 'three', 'four']) await call('POST', `/activities/${a.id}/comments`, { text });
+  const feed = (await call('GET', '/activities?limit=5')).body;
+  const card = feed.find((x) => x.id === a.id);
+  assert.equal(card.comment_count, 4);
+  assert.deepEqual(card.comments_preview.map((c) => c.text), ['two', 'three', 'four'], 'newest 3, oldest first');
+  const cid = card.comments_preview[0].id;
+  assert.equal((await call('POST', `/comments/${cid}/like`)).status, 400, 'not your own');
+  token = (await call('POST', '/login', { username: 'bob', password: 'secret1' })).body.token;
+  assert.deepEqual((await call('POST', `/comments/${cid}/like`)).body, { likes: 1, liked: true });
+  const seen = (await call('GET', `/activities/${a.id}`)).body.comments.find((c) => c.id === cid);
+  assert.equal(seen.likes, 1); assert.equal(seen.liked, true);
+  assert.deepEqual((await call('POST', `/comments/${cid}/like`)).body, { likes: 0, liked: false }, 'tap again to unlike');
+  token = mine;
+});
+
 test('profile picture upload, shown to others, removed', async () => {
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(500, 7)]);
   const put = (body, type = 'image/jpeg') => fetch(B + '/me/avatar', { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': type }, body });

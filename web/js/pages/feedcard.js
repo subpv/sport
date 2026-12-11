@@ -1,7 +1,8 @@
 import { loc } from '../i18n.js';
 // Activity card used in the home feed and on athlete pages.
 import { post, mediaUrl } from '../api.js';
-import { esc, avatar, when, km, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat } from '../ui.js';
+import { state } from '../state.js';
+import { esc, avatar, when, km, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast } from '../ui.js';
 import { staticMap } from '../map.js';
 
 export function statsHtml(a) {
@@ -43,14 +44,66 @@ export function feedCard(a) {
     ${media}
     <div class="act-foot">
       <button class="kudo ${a.kudoed ? 'on' : ''}" ${a.mine ? 'disabled' : ''} title="Kudos">${icon('thumbs-up')} <span>${a.kudos}</span></button>
-      <a href="#/activity/${a.id}" title="Comments">${icon('message-circle')} ${a.comment_count}</a>
+      <a class="c-count" href="#/activity/${a.id}" title="Comments">${icon('message-circle')} ${a.comment_count}</a>
       ${a.media?.some((m) => m.kind === 'flyover') ? `<a href="#/activity/${a.id}" title="3D flyover" style="margin-left:auto">${icon('clapperboard')}</a>` : ''}
+    </div>
+    <div class="fc-comments">
+      ${a.comment_count > (a.comments_preview?.length || 0) ? `<a class="fc-all small muted" href="#/activity/${a.id}">${a.comment_count === 1 ? 'View 1 comment' : `View all ${a.comment_count} comments`}</a>` : ''}
+      <div class="fc-list">${(a.comments_preview || []).map(feedComment).join('')}</div>
+      <form class="fc-add">${state.me ? avatar(state.me, 26) : ''}<input name="text" placeholder="Add a comment…" maxlength="1000" autocomplete="off"><button class="fc-send" title="Send">${icon('send')}</button></form>
     </div>
   </article>`;
 }
 
+const feedComment = (c) => `<div class="fc-row"><a href="#/athlete/${c.user_id}">${avatar({ id: c.user_id, display_name: c.display_name, avatar_color: c.avatar_color, avatar_v: c.avatar_v }, 26)}</a>
+  <div class="fc-text grow"><a class="who" href="#/athlete/${c.user_id}">${esc(c.display_name)}</a> <span data-noi18n>${esc(c.text)}</span></div>${likeBtn(c)}</div>`;
+
+/** Heart on a comment. Your own comments only show the count. */
+export const likeBtn = (c) => `<button class="c-like ${c.liked ? 'on' : ''}" data-like="${c.id}" ${c.user_id === state.me?.id ? 'disabled' : ''} title="Like">${icon('heart')}<span>${c.likes || ''}</span></button>`;
+
+/** Click handler for comment hearts (feed and activity page). */
+export async function onLikeClick(e) {
+  const b = e.target.closest('.c-like');
+  if (!b || b.disabled) return false;
+  e.preventDefault();
+  const on = !b.classList.contains('on');
+  b.classList.toggle('on', on); // answer right away, fix up after the server replies
+  b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 300);
+  if (on) navigator.vibrate?.(8);
+  try {
+    const r = await post(`/comments/${b.dataset.like}/like`);
+    b.classList.toggle('on', r.liked);
+    b.querySelector('span').textContent = r.likes || '';
+  } catch (err) { b.classList.toggle('on', !on); toast(err.message, 'error'); }
+  return true;
+}
+
 export function bindFeed(root) {
+  // comment right in the feed
+  root.addEventListener('submit', async (e) => {
+    const f = e.target.closest('.fc-add');
+    if (!f) return;
+    e.preventDefault();
+    const input = f.querySelector('input'), text = input.value.trim();
+    if (!text) return;
+    input.disabled = true;
+    try {
+      const card = f.closest('[data-id]');
+      const all = await post(`/activities/${card.dataset.id}/comments`, { text });
+      input.value = '';
+      card.querySelector('.fc-list').innerHTML = all.slice(-3).map(feedComment).join('');
+      const more = card.querySelector('.fc-all');
+      if (all.length > 3) {
+        const html = `<a class="fc-all small muted" href="#/activity/${card.dataset.id}">View all ${all.length} comments</a>`;
+        if (more) more.outerHTML = html; else card.querySelector('.fc-comments').insertAdjacentHTML('afterbegin', html);
+      }
+      const count = card.querySelector('.c-count');
+      if (count) count.innerHTML = `${icon('message-circle')} ${all.length}`;
+    } catch (err) { toast(err.message, 'error'); }
+    input.disabled = false;
+  });
   root.addEventListener('click', async (e) => {
+    if (await onLikeClick(e)) return;
     const b = e.target.closest('.kudo');
     if (!b || b.disabled) return;
     b.disabled = true;

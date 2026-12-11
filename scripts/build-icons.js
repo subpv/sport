@@ -14,7 +14,7 @@ chevron-left arrow-left upload download send lock satellite layers target trendi
 volume-2 volume-x circle-check sparkles heart-pulse medal award crown star sunrise moon list-checks history tag
 skip-forward rotate-ccw image cloud-upload file-up info triangle-alert weight footprints share-2 eye smile frown
 meh laugh angry activity cable cog chart-line hourglass bed scale refresh-cw ellipsis sport-shoe watch rocket goal
-user-round wifi-off biceps-flexed battery-low ruler languages glass-water droplets wifi`.split(/\s+/).filter(Boolean);
+user-round wifi-off biceps-flexed battery-low ruler languages glass-water droplets wifi heart`.split(/\s+/).filter(Boolean);
 
 const out = {};
 for (const n of NAMES) {

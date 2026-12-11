@@ -280,6 +280,25 @@ th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: u
 .bar { height: 8px; border-radius: 4px; background: var(--accent); }
 .elev { width: 100%; height: 110px; display: block; }
 .comment { display: flex; gap: 10px; margin: 10px 0; }
+/* comment likes */
+.comment { align-items: flex-start; }
+.c-like { appearance: none; border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px; min-width: 28px; cursor: pointer; font-size: .7rem; font-weight: 700; flex: none; }
+.c-like .i { width: 16px; height: 16px; transition: transform .15s; }
+.c-like.on { color: #ff4d6d; }
+.c-like.on .i { fill: currentColor; }
+.c-like.pop .i { transform: scale(1.35); }
+.c-like:disabled { cursor: default; }
+.c-like:disabled .i { opacity: .45; }
+/* comments in the feed */
+.fc-comments { border-top: 1px solid var(--line); padding: 8px 16px 12px; }
+.fc-all { display: block; margin: 2px 0 6px; }
+.fc-row { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.fc-text { font-size: .9rem; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+.fc-text .who { font-weight: 700; margin-right: 2px; }
+.fc-add { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.fc-add input { flex: 1; padding: 8px 12px; border-radius: 999px; font-size: .9rem; }
+.fc-send { appearance: none; border: 0; background: none; color: var(--accent); padding: 4px; cursor: pointer; display: grid; place-items: center; }
+.fc-send .i { width: 20px; height: 20px; }
 .comment .bubble { background: var(--bg2); padding: 8px 12px; border-radius: 14px; flex: 1; position: relative; }
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
 .media-grid .m { position: relative; }

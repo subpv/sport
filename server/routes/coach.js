@@ -19,7 +19,7 @@ r.put('/coach/profile', (req, res) => {
     sports: JSON.stringify((Array.isArray(b.sports) ? b.sports : []).filter((s) => SPORTS.includes(s))),
     goals: b.goals ? String(b.goals).slice(0, 2000) : null,
     level: ['beginner', 'intermediate', 'advanced'].includes(b.level) ? b.level : 'beginner',
-    days_per_week: inRange('days_per_week', b.days_per_week) ?? 3,
+    days_per_week: inRange('days_per_week', b.days_per_week) ?? 2, // matches the week streak: 2 days
     session_min: inRange('session_min', b.session_min) ?? 45,
     preferred_days: JSON.stringify((Array.isArray(b.preferred_days) ? b.preferred_days : []).map(Number).filter((d) => d >= 1 && d <= 7)),
     age: inRange('age', b.age), sex: b.sex ? String(b.sex).slice(0, 20) : null,

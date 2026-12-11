@@ -43,6 +43,15 @@ function cleanGym(gym) {
 const volumeOf = (gym) => (gym?.exercises || []).reduce((v, ex) => v + ex.sets.filter((s) => s.done).reduce((a, s) => a + s.reps * s.weight_kg, 0), 0);
 
 /** Shape used everywhere in the UI. `full` adds the complete track and splits. */
+/** Comments with their likes, oldest first. limit: only the newest n. */
+function commentsOf(activityId, viewerId, limit = -1) {
+  return db.prepare(`SELECT c.id, c.text, c.created_at, u.id user_id, u.display_name, u.avatar_color, u.avatar_v,
+      (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) likes,
+      EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?) liked
+    FROM comments c JOIN users u ON u.id = c.user_id WHERE c.activity_id = ? ORDER BY c.id DESC LIMIT ?`)
+    .all(viewerId, activityId, limit).reverse().map((c) => ({ ...c, liked: !!c.liked }));
+}
+
 export function present(a, viewerId, full = false) {
   const track = json(a.track, []);
   const gym = json(a.gym, null);
@@ -61,11 +70,11 @@ export function present(a, viewerId, full = false) {
     media: db.prepare('SELECT id, kind, mime FROM media WHERE activity_id = ? ORDER BY id').all(a.id),
     mine: a.user_id === viewerId,
   };
+  if (!full && out.comment_count) out.comments_preview = commentsOf(a.id, viewerId, 3); // the feed shows the newest right away
   if (full) {
     out.track = track;
     out.splits = a.sport === 'run' || a.sport === 'walk' || a.sport === 'hike' ? splits(track, 1000) : a.sport === 'ride' ? splits(track, 5000) : [];
-    out.comments = db.prepare(`SELECT c.id, c.text, c.created_at, u.id user_id, u.display_name, u.avatar_color, u.avatar_v
-                               FROM comments c JOIN users u ON u.id = c.user_id WHERE c.activity_id = ? ORDER BY c.id`).all(a.id);
+    out.comments = commentsOf(a.id, viewerId);
     out.kudos_by = db.prepare('SELECT u.id, u.display_name, u.avatar_color, u.avatar_v FROM kudos k JOIN users u ON u.id = k.user_id WHERE k.activity_id = ?').all(a.id);
     if (out.mine) out.hydration = hydrationFor(a);
   }
@@ -262,6 +271,17 @@ r.post('/activities/:id/comments', (req, res) => {
   if (!text) return res.status(400).json({ error: 'Empty comment' });
   db.prepare('INSERT INTO comments (activity_id, user_id, text) VALUES (?, ?, ?)').run(a.id, req.user.id, text);
   res.status(201).json(present(a, req.user.id, true).comments);
+});
+
+/** Like / unlike someone else's comment. */
+r.post('/comments/:id/like', (req, res) => {
+  const c = db.prepare('SELECT id, activity_id, user_id FROM comments WHERE id = ?').get(req.params.id);
+  if (!c || !loadVisible(c.activity_id, req.user.id)) return res.status(404).json({ error: 'Not found' });
+  if (c.user_id === req.user.id) return res.status(400).json({ error: "You can't like your own comment" });
+  const had = db.prepare('SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?').get(c.id, req.user.id);
+  if (had) db.prepare('DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?').run(c.id, req.user.id);
+  else db.prepare('INSERT INTO comment_likes (comment_id, user_id) VALUES (?, ?)').run(c.id, req.user.id);
+  res.json({ likes: db.prepare('SELECT COUNT(*) n FROM comment_likes WHERE comment_id = ?').get(c.id).n, liked: !had });
 });
 
 r.delete('/comments/:id', (req, res) => {

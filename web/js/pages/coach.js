@@ -198,7 +198,7 @@ const msgHtml = (m) => m.role === 'coach'
 // ---------------------------------------------------------------------------
 async function profileTab(pane, show) {
   const [p, gyms] = await Promise.all([get('/coach/profile'), get('/gyms')]);
-  const v = p || { sports: ['run'], level: 'beginner', days_per_week: 3, session_min: 45, preferred_days: [] };
+  const v = p || { sports: ['run'], level: 'beginner', days_per_week: 2, session_min: 45, preferred_days: [] };
   const days = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   const LEVELS = ['beginner', 'intermediate', 'advanced'];
   pane.innerHTML = `
@@ -209,7 +209,7 @@ async function profileTab(pane, show) {
       <label>${icon('target')} Goals</label><textarea name="goals" placeholder="10K under 50 min by June · bench 100 kg · lose 5 kg">${esc(v.goals || '')}</textarea>
       <label>${icon('gauge')} Level</label>
       <div class="chips" id="level">${LEVELS.map((l) => `<span class="chip ${v.level === l ? 'on' : ''}" data-v="${l}">${l[0].toUpperCase() + l.slice(1)}</span>`).join('')}</div>
-      <div class="grid2"><div><label>${icon('calendar')} Days / week</label><input name="days_per_week" type="number" min="1" max="14" value="${v.days_per_week ?? 3}"></div>
+      <div class="grid2"><div><label>${icon('calendar')} Days / week</label><input name="days_per_week" type="number" min="1" max="14" value="${v.days_per_week ?? 2}"></div>
       <div><label>${icon('clock')} Min / session</label><input name="session_min" type="number" min="10" max="300" value="${v.session_min ?? 45}"></div></div>
       <label>${icon('calendar-days')} Preferred days</label>
       <div class="chips" id="pdays">${days.map((d, i) => `<span class="chip ${v.preferred_days.includes(i + 1) ? 'on' : ''}" data-v="${i + 1}" style="width:38px;justify-content:center">${d}</span>`).join('')}</div>

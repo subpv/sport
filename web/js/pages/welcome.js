@@ -23,7 +23,7 @@ export async function render(view) {
   const v = {
     sports: existing?.sports?.length ? existing.sports : [], sex: existing?.sex || '', age: existing?.age || 30,
     height_cm: existing?.height_cm || 175, weight_kg: existing?.weight_kg || 75, level: existing?.level || '',
-    days_per_week: existing?.days_per_week || 3, session_min: existing?.session_min || 45,
+    days_per_week: existing?.days_per_week || 2, session_min: existing?.session_min || 45,
     goals: [], goalText: existing?.goals || '', injuries: existing?.injuries || '',
     touched: { age: !!existing?.age, height_cm: !!existing?.height_cm, weight_kg: !!existing?.weight_kg },
   };

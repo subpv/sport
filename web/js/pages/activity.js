@@ -3,6 +3,7 @@ import { get, post, patch, del, api, mediaUrl, isNative } from '../api.js';
 import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
+import { likeBtn, onLikeClick } from './feedcard.js';
 import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard } from '../ui.js';
 
 export async function render(view, { params }) {
@@ -64,6 +65,7 @@ export async function render(view, { params }) {
     e.target.reset();
   };
   $('#clist').onclick = async (e) => {
+    if (await onLikeClick(e)) return;
     const b = e.target.closest('[data-del-comment]');
     if (!b || !(await confirmBox('Delete this comment?', 'Delete'))) return;
     await del(`/comments/${b.dataset.delComment}`);
@@ -144,7 +146,7 @@ const mediaHtml = (a) => a.media.map((m) => `<div class="m">${m.mime.startsWith(
 
 const commentsHtml = (list) => list.map((c) => `<div class="comment">${avatar({ id: c.user_id, display_name: c.display_name, avatar_color: c.avatar_color, avatar_v: c.avatar_v }, 32)}
   <div class="bubble"><b class="small">${esc(c.display_name)}</b> <span class="muted small">${when(sqlDate(c.created_at))}</span>
-  ${c.user_id !== state.me?.id ? '' : `<button class="icon-btn" style="position:absolute;top:2px;right:2px;padding:4px" data-del-comment="${c.id}" title="Delete">${icon('x')}</button>`}<div>${esc(c.text)}</div></div></div>`).join('');
+  ${c.user_id !== state.me?.id ? '' : `<button class="icon-btn" style="position:absolute;top:2px;right:2px;padding:4px" data-del-comment="${c.id}" title="Delete">${icon('x')}</button>`}<div data-noi18n>${esc(c.text)}</div></div>${likeBtn(c)}</div>`).join('');
 
 function editModal(a) {
   modal(`<h2>${icon('pencil')} Edit</h2><form id="ef">
