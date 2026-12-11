@@ -3,7 +3,7 @@ import { get, post, patch, del, api, mediaUrl, isNative } from '../api.js';
 import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
-import { likeBtn, onLikeClick } from './feedcard.js';
+import { likeBtn, onLikeClick, flyoverFirst } from './feedcard.js';
 import { $, $$, esc, avatar, when, km, dec, num, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel } from '../ui.js';
 
 export async function render(view, { params }) {
@@ -150,7 +150,7 @@ function elevationSvg(track) {
     <div class="row between small muted"><span>Lowest ${Math.round(lo)} m</span><span>Highest ${Math.round(hi)} m</span></div>`;
 }
 
-const mediaHtml = (a) => a.media.map((m) => `<div class="m">${m.mime.startsWith('video')
+const mediaHtml = (a) => flyoverFirst(a.media).map((m) => `<div class="m">${m.mime.startsWith('video')
   ? `<video src="${mediaUrl(m.id)}" controls playsinline preload="metadata"></video>` : `<a href="${mediaUrl(m.id)}" target="_blank"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`}
   ${m.kind === 'flyover' ? `<span class="tag">${icon('clapperboard')} 3D</span>` : ''}${a.mine ? `<button class="icon-btn" data-del-media="${m.id}">${icon('x')}</button>` : ''}</div>`).join('');
 

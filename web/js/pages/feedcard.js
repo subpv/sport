@@ -54,15 +54,22 @@ export function feedCard(a) {
   </article>`;
 }
 
-/** Map and photos/videos side by side: swipe sideways like an Instagram post. */
+/** The 3D flyover first, then the rest in upload order. */
+export const flyoverFirst = (media = []) => [...media].sort((x, y) => (y.kind === 'flyover') - (x.kind === 'flyover'));
+
+/** Flyover, map and photos/videos side by side: swipe sideways like an Instagram post. */
 function carousel(a) {
-  const media = a.media || [];
+  const all = flyoverFirst(a.media);
+  const fly = all[0]?.kind === 'flyover' ? [all[0]] : [];
+  const media = all.slice(fly.length);
   const h = a.route ? 240 : 340;
-  const items = [
-    ...(a.route ? [`<a class="car-slide" href="#/activity/${a.id}">${staticMap(a.route, { height: h })}</a>`] : []),
-    ...media.map((m) => (m.mime.startsWith('video')
+  const slide = (m) => (m.mime.startsWith('video')
       ? `<div class="car-slide vid"><video src="${mediaUrl(m.id)}#t=0.5" muted playsinline loop preload="metadata"></video><span class="car-play">${icon('play')}</span></div>`
-      : `<a class="car-slide" href="#/activity/${a.id}"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`)),
+      : `<a class="car-slide" href="#/activity/${a.id}"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`);
+  const items = [
+    ...fly.map(slide),
+    ...(a.route ? [`<a class="car-slide" href="#/activity/${a.id}">${staticMap(a.route, { height: h })}</a>`] : []),
+    ...media.map(slide),
   ];
   if (!items.length) return '';
   const n = items.length;
@@ -79,6 +86,21 @@ function onCarouselScroll(track) {
   car.querySelectorAll('.car-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
   const c = car.querySelector('.car-count'); if (c) c.textContent = `${i + 1}/${track.children.length}`;
   [...track.children].forEach((sl, k) => { const v = sl.querySelector('video'); if (!v) return; if (k === i) v.play().catch(() => {}); else v.pause(); });
+}
+
+/** A flyover in the first slide plays (muted, looping) while the post is on screen, like a reel. */
+function autoplayFirst(root) {
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const { target: v, isIntersecting } of entries) {
+      const car = v.closest('.carousel');
+      const first = !car || !car.dataset.i || car.dataset.i === '0';
+      if (isIntersecting && first) v.play().catch(() => {}); else v.pause();
+    }
+  }, { threshold: 0.6 });
+  const scan = () => root.querySelectorAll('.car-track > .car-slide.vid:first-child video:not([data-auto])').forEach((v) => { v.dataset.auto = 1; io.observe(v); });
+  scan();
+  new MutationObserver(scan).observe(root, { childList: true, subtree: true });
 }
 
 const feedComment = (c) => `<div class="fc-row"><a href="#/athlete/${c.user_id}">${avatar({ id: c.user_id, display_name: c.display_name, avatar_color: c.avatar_color, avatar_v: c.avatar_v }, 26)}</a>
@@ -131,6 +153,7 @@ export function bindFeed(root) {
   root.addEventListener('play', (e) => e.target.closest?.('.car-slide')?.classList.add('playing'), true);
   root.addEventListener('pause', (e) => e.target.closest?.('.car-slide')?.classList.remove('playing'), true);
   root.addEventListener('scroll', (e) => { if (e.target.classList?.contains('car-track')) onCarouselScroll(e.target); }, true);
+  autoplayFirst(root);
   root.addEventListener('click', async (e) => {
     const fb = e.target.closest('.act-feel button[data-v]');
     if (fb) { // "How did it feel?" on your own fresh activity (imports never ask)
