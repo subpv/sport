@@ -293,3 +293,18 @@ test('live updates: the server lists its web UI with hashes, and the app agrees 
   const java = readFileSync('apps/android/android/app/src/main/java/app/sport/training/LiveUpdatePlugin.java', 'utf8');
   assert.equal(Number(java.match(/NATIVE_API = (\d+);/)[1]), m.native, 'bump NATIVE_API in both places');
 });
+
+test('coach feedback is only written when the chat is opened, once per workout', async () => {
+  if (!(await call('GET', '/coach/profile')).body) await call('PUT', '/coach/profile', { sports: ['run'] });
+  const before = (await call('GET', '/coach/messages')).body.length;
+  const a = (await call('POST', '/activities', { sport: 'run', elapsed_s: 1500, start_time: new Date().toISOString(), client_uuid: `fb-${Date.now()}` })).body.activity;
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal((await call('GET', '/coach/messages')).body.length, before, 'nothing written in the background');
+  const { job } = (await call('POST', '/coach/feedback', {})).body;
+  assert.ok(job, 'opening the chat asks for feedback');
+  const j = await waitJob(job);
+  assert.equal(j.status, 'done');
+  assert.ok(a.id && j.result.reply.startsWith('**'), 'the reply names the workout');
+  assert.equal((await call('GET', '/coach/messages')).body.length, before + 1);
+  assert.equal((await call('POST', '/coach/feedback', {})).body.job, null, 'not twice for the same workout');
+});

@@ -12,15 +12,15 @@ const weekOf = (ymd) => Math.floor((dayNum(ymd) + 3) / 7);
 const T = {
   en: {
     weeks: (n) => (n === 1 ? 'week' : 'weeks'), streak: 'Week streak',
-    of: (s) => `${s} training day${s === 1 ? '' : 's'} this week`, done: (first) => (first ? 'Streak started. Rest well.' : 'Streak extended. Rest well.'),
-    left: (n, prev) => (prev ? `${n === 1 ? '1 more day' : `Train on ${n} days`} this week and your streak is ${prev + 1} weeks` : n === 1 ? '1 more day this week to start your streak' : `Train on ${n} days this week to start your streak`),
+    of: (s) => `${s} workout${s === 1 ? '' : 's'} this week`, done: (first) => (first ? 'Streak started. Rest well.' : 'Streak extended. Rest well.'),
+    left: (n, prev) => `${n} more workout${n === 1 ? '' : 's'} (10+ min) this week ${prev ? `and your streak is ${prev + 1} weeks` : 'to start your streak'}`,
     today: 'Today', tomorrow: 'Tomorrow', none: 'No session planned', min: 'min', hours: 'h',
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], letters: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], thisWeek: 'This week', next: 'Next',
   },
   de: {
     weeks: (n) => (n === 1 ? 'Woche' : 'Wochen'), streak: 'Wochen-Serie',
-    of: (s) => `${s} Trainingstag${s === 1 ? '' : 'e'} diese Woche`, done: (first) => (first ? 'Serie gestartet. Erhol dich gut.' : 'Serie verlängert. Erhol dich gut.'),
-    left: (n, prev) => (prev ? `${n === 1 ? 'Noch 1 Tag' : `Trainier an ${n} Tagen`} diese Woche, dann hast du ${prev + 1} Wochen Serie` : n === 1 ? 'Noch 1 Tag diese Woche, um deine Serie zu starten' : `Trainier diese Woche an ${n} Tagen, um deine Serie zu starten`),
+    of: (s) => `${s} Training${s === 1 ? '' : 's'} diese Woche`, done: (first) => (first ? 'Serie gestartet. Erhol dich gut.' : 'Serie verlängert. Erhol dich gut.'),
+    left: (n, prev) => `Noch ${n} Training${n === 1 ? '' : 's'} (ab 10 Min) diese Woche${prev ? `, dann hast du ${prev + 1} Wochen Serie` : ', um deine Serie zu starten'}`,
     today: 'Heute', tomorrow: 'Morgen', none: 'Kein Training geplant', min: 'Min', hours: 'Std',
     days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], letters: ['M', 'D', 'M', 'D', 'F', 'S', 'S'], thisWeek: 'Diese Woche', next: 'Als Nächstes',
   },

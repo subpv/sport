@@ -326,7 +326,7 @@ function remindersCard() {
   return `<div class="card rem-card"><label style="margin-top:0">${icon('bell')} Reminders</label>
     ${row('coach', 'sparkles', 'Coach sessions', 'On days with a planned session')}
     <div class="rem-time ${r.coach ? '' : 'hidden'}" id="remTimeRow"><span class="small muted">${icon('clock')} Time of day</span><input type="time" id="remTime" value="${r.coachTime}"></div>
-    ${row('streak', 'flame', 'Week streak', 'When you still need training days this week')}
+    ${row('streak', 'flame', 'Week streak', 'When you still need workouts this week')}
     ${row('weather', 'umbrella', 'Rain warnings', 'The evening before a rainy outdoor session')}
   </div>`;
 }

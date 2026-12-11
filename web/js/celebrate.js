@@ -89,7 +89,7 @@ export function confetti(canvas, x, y, { count = 140, power = 1 } = {}) {
   requestAnimationFrame(tick);
 }
 
-/** This activity completed the week (2nd training day): that's the streak moment. */
+/** This activity completed the week (2nd workout of 10+ min): that's the streak moment. */
 const weekJustDone = (s) => s?.week && s.week.sessions === s.week.goal;
 function streakLine(s) {
   const w = s?.week;
@@ -97,7 +97,7 @@ function streakLine(s) {
   if (weekJustDone(s)) return w.current > 1 ? `<b>${w.current}</b>-week streak` : 'Streak started';
   if (w.done) return `<b>${w.current}</b>-week streak`;
   const left = Math.max(1, w.goal - w.sessions), prev = w.previous ?? w.current;
-  return `${left === 1 ? '1 more day' : `Train on ${left} days`} this week ${prev ? `and your streak is ${prev + 1} weeks` : 'to start your streak'}`;
+  return `${left} more workout${left === 1 ? '' : 's'} (10+ min) this week ${prev ? `and your streak is ${prev + 1} weeks` : 'to start your streak'}`;
 }
 
 /** The whole celebration with made-up numbers (Settings → Test): nothing is saved, nothing counts. */

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { db, json } from '../db.js';
-import { createJob, getJob } from '../coach/jobs.js';
+import { createJob, getJob, feedbackOnOpen } from '../coach/jobs.js';
 import { getProfile } from '../coach/context.js';
 import { todayLocal } from '../lib/streaks.js';
 import { limits, refreshLimits } from '../coach/limits.js';
@@ -108,6 +108,9 @@ r.post('/coach/chat', (req, res) => {
   db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'user', ?)`).run(req.user.id, message);
   res.status(202).json({ job: createJob(req.user.id, 'chat', { message, tz: Number(req.body?.tz) || 0 }) });
 });
+
+// The chat was opened: now (and only now) the coach comments on the newest workout, if it hasn't yet.
+r.post('/coach/feedback', (req, res) => res.json({ job: feedbackOnOpen(req.user.id) }));
 
 r.get('/coach/jobs/:id', (req, res) => {
   const j = getJob(req.params.id, req.user.id);

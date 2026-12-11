@@ -171,13 +171,21 @@ const HANDLERS = {
     const hy = hydrationFor(a);
     const drink = hy ? `Estimated sweat loss ${hy.sweat_ml} ml; recommended to drink about ${hy.drink_ml} ml over the next 2-3 hours${hy.electrolytes ? ', with some electrolytes (salt), since it was long or sweaty' : ''}.` : null;
     const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned, drink), userId)).trim();
-    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${userLang(userId) === 'de' ? `Zu „${localTitle(a.title, 'de')}“` : `About "${a.title}"`}**\n\n${reply}`);
-    return { reply };
+    const content = `**${userLang(userId) === 'de' ? `Zu „${localTitle(a.title, 'de')}“` : `About "${a.title}"`}**\n\n${reply}`;
+    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, content);
+    return { reply: content };
   },
 };
 
-/** After saving an activity: ask the coach for feedback, but only for people who use the coach. */
-export function queueFeedback(userId, activityId) {
+/**
+ * Feedback on the newest workout, asked only when the athlete opens the chat (no tokens for chats nobody reads).
+ * Just the latest activity of the last 2 days, once; only for people who use the coach.
+ */
+export function feedbackOnOpen(userId) {
   if (!getProfile(userId)) return null;
-  return createJob(userId, 'feedback', { activity_id: activityId });
+  const a = db.prepare(`SELECT id FROM activities WHERE user_id = ? AND start_time >= ? ORDER BY start_time DESC, id DESC LIMIT 1`)
+    .get(userId, new Date(Date.now() - 48 * 3600e3).toISOString());
+  if (!a) return null;
+  const asked = db.prepare(`SELECT 1 FROM coach_jobs WHERE user_id = ? AND kind = 'feedback' AND json_extract(input, '$.activity_id') = ? AND status != 'error'`).get(userId, a.id);
+  return asked ? null : createJob(userId, 'feedback', { activity_id: a.id });
 }

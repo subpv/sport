@@ -1,7 +1,7 @@
 // Phone reminders (Android app). All are scheduled on the phone from what the app last saw, and
 // rebuilt whenever it opens, comes back to the front, or an activity is saved:
 //  - coach: on a day with a planned session, at the time you pick ("Today: Easy run · 40 min")
-//  - streak: when the week isn't done yet (2 training days a week) — Thursday evening,
+//  - streak: when the week isn't done yet (2 workouts of 10+ min a week) — Thursday evening,
 //    Saturday and Sunday morning, as long as the week can still be saved
 //  - weather: the evening before an outdoor session with rain, storm or heat
 import { get, tz, isNative, nativePlugin } from './api.js';
@@ -85,7 +85,7 @@ function streakReminders(cfg, now) {
       ? (de ? `um deine ${streak}-Wochen-Serie zu halten` : `to keep your ${streak}-week streak`)
       : (de ? (n === goal ? 'für deine Wochen-Serie' : 'um deine Serie zu starten') : (n === goal ? 'for your week streak' : 'to start your streak')));
     const left = goal - done;
-    const days = (n) => (de ? (n === 1 ? '1 Training' : `${n} Trainingstage`) : (n === 1 ? '1 workout' : `${n} training days`));
+    const days = (n) => (de ? (n === 1 ? '1 Training' : `${n} Trainings`) : (n === 1 ? '1 workout' : `${n} workouts`));
     const plan = [
       // Thursday 18:00: halfway, with 4 days left
       { when: at(mon, 3, 18), need: left, title: de ? `Noch ${days(left)} diese Woche` : `${days(left)} to go this week`, body: de ? `Trainier bis Sonntag ${keep(left)}. 🔥` : `Train before Sunday ${keep(left)}. 🔥` },

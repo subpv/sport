@@ -8,13 +8,13 @@ import { askFeelings, initFeelAsk } from '../feel-ask.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-/** What's left this week: "1 more day this week and your streak is 3 weeks" or "... to start your streak". */
+/** What's left this week: "1 more workout (10+ min) this week and your streak is 3 weeks" or "... to start your streak". */
 export function streakToGo(left, prev) {
-  const what = left === 1 ? '1 more day' : `Train on ${left} days`;
+  const what = `${left} more workout${left === 1 ? '' : 's'} (10+ min)`;
   return prev ? `${what} this week and your streak is ${prev + 1} weeks` : `${what} this week to start your streak`;
 }
 
-/** Streak hero: week streak (2+ training days a week), this week's days, this week's totals. */
+/** Streak hero: week streak (2+ workouts of 10+ min a week), this week's days, this week's totals. */
 export function streakCard(s, week = null) {
   const w = s.week, days = s.weekDays || [];
   const goal = w.goal || 2, left = Math.max(0, goal - (w.sessions || 0));
@@ -22,7 +22,7 @@ export function streakCard(s, week = null) {
   const heat = w.current ? Math.min(1, 0.55 + w.current * 0.075).toFixed(2) : 0;
   return `<div class="card hero ${w.current ? 'lit' : ''}" style="--heat:${heat}">
     ${w.current ? `<div class="fire" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="embers" aria-hidden="true">${'<i></i>'.repeat(9)}</div>` : ''}
-    <div class="flame ${w.current ? '' : 'cold'}" title="Weeks in a row with training on ${goal}+ days">${icon('flame')}<b>${w.current}</b></div>
+    <div class="flame ${w.current ? '' : 'cold'}" title="Weeks in a row with ${goal}+ workouts of 10+ min">${icon('flame')}<b>${w.current}</b></div>
     <div class="grow">
       <div class="top"><b>${w.current ? `${w.current} week streak` : (w.previous ?? 0) ? 'This week is still open' : 'No streak yet'}</b>
         ${w.done ? `<span class="pill done">${icon('check')} Week done</span>` : ''}</div>

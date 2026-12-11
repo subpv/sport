@@ -77,7 +77,9 @@ ${convo || '(new conversation)'}
 
 Athlete: ${message}
 
-Reply as Coach in plain text (short paragraphs or bullet points, light markdown allowed). Be specific to their data.`;
+Reply as Coach in plain text, light markdown allowed. Be specific to their data.
+KEEP IT SHORT: normally 1-3 sentences or at most 4 short bullet points, under 70 words. No intro, don't repeat the
+question, no closing pleasantries or offers. Only write more when the athlete explicitly asks for details, a full plan or a list.`;
 }
 
 export function feedbackPrompt(context, activityText, planned, drink = null) {
@@ -88,7 +90,7 @@ ${activityText}
 ${planned ? `It was planned as: ${planned}` : 'It was not part of a plan.'}
 ${drink ? `HYDRATION: ${drink}` : ''}
 
-Give 2-4 sentences of feedback: what went well, one thing to watch or improve, and what it means for the next session.${drink ? `
+Give 2 short sentences of feedback (under 45 words): what went well and one tip for the next session. No greeting.${drink ? `
 End with one short sentence telling them how much to drink now (use the HYDRATION estimate, round to 0.1 L; mention more in hot weather).` : ''}
 Plain text only.`;
 }

@@ -204,6 +204,19 @@ async function chatTab(pane) {
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); $('#cf').requestSubmit(); } });
   $('#sugg').onclick = (e) => { const c = e.target.closest('.chip'); if (c) { ta.value = c.textContent; $('#cf').requestSubmit(); } };
   let busy = false;
+  // Only now, with the chat open, the coach comments on the newest workout (if it hasn't yet).
+  const typing = (id = 'typing') => `<div class="msg-row" id="${id}">${logo(30)}<div class="msg coach thinking"><span class="spinner"></span></div></div>`;
+  post('/coach/feedback', {}).then(async ({ job }) => {
+    if (!job || !chat.isConnected) return;
+    if (!chat.querySelector('.msg')) chat.innerHTML = '';
+    chat.insertAdjacentHTML('beforeend', typing('fbtyping'));
+    scroll();
+    try {
+      const r = await waitForJob(job);
+      $('#fbtyping') && ($('#fbtyping').outerHTML = msgHtml({ role: 'coach', content: r.reply }));
+    } catch { $('#fbtyping')?.remove(); }
+    scroll();
+  }).catch(() => {});
   $('#cf').onsubmit = async (e) => {
     e.preventDefault();
     const message = ta.value.trim();
@@ -211,7 +224,7 @@ async function chatTab(pane) {
     busy = true;
     ta.value = ''; fit();
     if (!chat.querySelector('.msg')) chat.innerHTML = '';
-    chat.insertAdjacentHTML('beforeend', msgHtml({ role: 'user', content: message }) + `<div class="msg-row" id="typing">${logo(30)}<div class="msg coach thinking"><span class="spinner"></span></div></div>`);
+    chat.insertAdjacentHTML('beforeend', msgHtml({ role: 'user', content: message }) + typing());
     scroll();
     try {
       const { job } = await post('/coach/chat', { message, tz: tz() });

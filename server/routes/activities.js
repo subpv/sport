@@ -9,7 +9,6 @@ import { cleanTrack, summarize, bestEfforts, splits, downsample } from '../lib/g
 import { evaluateTrophies } from '../lib/trophies.js';
 import { computeStreaks } from '../lib/streaks.js';
 import { hydrationFor } from '../lib/hydration.js';
-import { queueFeedback } from '../coach/jobs.js';
 
 const r = Router();
 export const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
@@ -168,7 +167,6 @@ export function createActivity(userId, b, { source = null } = {}) {
   });
 
   const newTrophies = evaluateTrophies(userId, id);
-  if (b.coach_feedback !== false) queueFeedback(userId, id);
   const out = { activity: present(loadVisible(id, userId), userId), newTrophies, duplicate: false };
   if (!source) out.celebration = celebration(userId, id, row);
   return out;

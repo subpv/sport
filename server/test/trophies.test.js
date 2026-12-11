@@ -35,31 +35,33 @@ test('a start after midnight is Night Owl, not Early Bird', () => {
   assert.ok(trophy('early-bird'), 'early bird at 6:30');
 });
 
-test('week streak needs training on 2 different days a week', async () => {
+test('week streak needs 2 workouts of 10+ minutes a week, on any days', async () => {
   const { computeStreaks } = await import('../lib/streaks.js');
-  const day = (n) => ({ start_time: new Date(Date.now() - n * 86400e3).toISOString(), tz_offset_min: 0 });
+  const day = (n, mins = 30) => ({ start_time: new Date(Date.now() - n * 86400e3).toISOString(), tz_offset_min: 0, moving_s: mins * 60, elapsed_s: mins * 60 });
   const monday = (new Date().getUTCDay() + 6) % 7; // days since Monday
-  const lastWeek = (k) => day(monday + 7 - k), twoAgo = (k) => day(monday + 14 - k);
-  // two weeks ago: 2 days, last week: 2 days, this week: nothing yet -> 0 for now, 2 weeks to extend
+  const lastWeek = (k, m) => day(monday + 7 - k, m), twoAgo = (k, m) => day(monday + 14 - k, m);
+  // two weeks ago: 2 workouts, last week: 2 workouts, this week: nothing yet -> 0 for now, 2 weeks to extend
   let s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4)]);
   assert.equal(s.week.current, 0);
   assert.equal(s.week.previous, 2);
   assert.equal(s.week.longest, 2);
   assert.equal(s.week.sessions, 0);
-  // one day this week is not enough; the second makes it 3
-  const thisWeek = monday >= 1 ? [day(0), day(1)] : null; // needs two days of this week so far
-  if (thisWeek) {
-    s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4), thisWeek[0]]);
-    assert.equal(s.week.current, 0);
-    assert.equal(s.week.sessions, 1);
-    s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4), ...thisWeek]);
-    assert.equal(s.week.current, 3);
-    assert.equal(s.week.done, true);
-  }
-  // two workouts on the same day count once
-  s = computeStreaks(0, 0, [lastWeek(2), lastWeek(2)]);
+  // one workout this week is not enough; the second makes it 3, even on the same day
+  const past = [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4)];
+  s = computeStreaks(0, 0, [...past, day(0)]);
   assert.equal(s.week.current, 0);
-  assert.equal(s.week.longest, 0);
+  assert.equal(s.week.sessions, 1);
+  s = computeStreaks(0, 0, [...past, day(0), day(0)]);
+  assert.equal(s.week.current, 3);
+  assert.equal(s.week.done, true);
+  // shorter than 10 minutes doesn't count
+  s = computeStreaks(0, 0, [...past, day(0), day(0, 9)]);
+  assert.equal(s.week.current, 0);
+  assert.equal(s.week.sessions, 1);
+  assert.equal(s.weekDays.filter(Boolean).length, 1, 'the day still shows as trained');
+  // only elapsed time (gym, manual) counts too
+  s = computeStreaks(0, 0, [{ ...lastWeek(2), moving_s: 0 }, { ...lastWeek(2), moving_s: 0 }]);
+  assert.equal(s.week.previous, 1);
   // last week only once: the streak is over
   s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1)]);
   assert.equal(s.week.current, 0);
