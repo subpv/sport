@@ -12,15 +12,15 @@ const weekOf = (ymd) => Math.floor((dayNum(ymd) + 3) / 7);
 const T = {
   en: {
     weeks: (n) => (n === 1 ? 'week' : 'weeks'), streak: 'Week streak',
-    of: (s, g) => `${s} of ${g} days this week`, done: (first) => (first ? 'Streak started. Rest well.' : 'Streak extended. Rest well.'),
-    left: (n, keep) => (n === 1 ? `1 more day this week to ${keep ? 'keep' : 'start'} your streak` : `Train on ${n} days this week to ${keep ? 'keep' : 'start'} your streak`),
+    of: (s) => `${s} training day${s === 1 ? '' : 's'} this week`, done: (first) => (first ? 'Streak started. Rest well.' : 'Streak extended. Rest well.'),
+    left: (n, prev) => (prev ? `${n === 1 ? '1 more day' : `Train on ${n} days`} this week and your streak is ${prev + 1} weeks` : n === 1 ? '1 more day this week to start your streak' : `Train on ${n} days this week to start your streak`),
     today: 'Today', tomorrow: 'Tomorrow', none: 'No session planned', min: 'min', hours: 'h',
     days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], letters: ['M', 'T', 'W', 'T', 'F', 'S', 'S'], thisWeek: 'This week', next: 'Next',
   },
   de: {
     weeks: (n) => (n === 1 ? 'Woche' : 'Wochen'), streak: 'Wochen-Serie',
-    of: (s, g) => `${s} von ${g} Tagen diese Woche`, done: (first) => (first ? 'Serie gestartet. Erhol dich gut.' : 'Serie verlängert. Erhol dich gut.'),
-    left: (n, keep) => (n === 1 ? `Noch 1 Tag diese Woche, um deine Serie ${keep ? 'zu halten' : 'zu starten'}` : `Trainier diese Woche an ${n} Tagen, um deine Serie ${keep ? 'zu halten' : 'zu starten'}`),
+    of: (s) => `${s} Trainingstag${s === 1 ? '' : 'e'} diese Woche`, done: (first) => (first ? 'Serie gestartet. Erhol dich gut.' : 'Serie verlängert. Erhol dich gut.'),
+    left: (n, prev) => (prev ? `${n === 1 ? 'Noch 1 Tag' : `Trainier an ${n} Tagen`} diese Woche, dann hast du ${prev + 1} Wochen Serie` : n === 1 ? 'Noch 1 Tag diese Woche, um deine Serie zu starten' : `Trainier diese Woche an ${n} Tagen, um deine Serie zu starten`),
     today: 'Heute', tomorrow: 'Morgen', none: 'Kein Training geplant', min: 'Min', hours: 'Std',
     days: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], letters: ['M', 'D', 'M', 'D', 'F', 'S', 'S'], thisWeek: 'Diese Woche', next: 'Als Nächstes',
   },
@@ -45,7 +45,7 @@ export function widgetData(user, tz = 0) {
   const w = s.week;
   // the same words as the streak card in the app
   const need = Math.max(0, w.goal - w.sessions);
-  const status = w.done ? t.done(w.current <= 1) : t.left(need, w.current > 0);
+  const status = w.done ? t.done(w.current <= 1) : t.left(need, w.previous || 0);
 
   const next = db.prepare(`SELECT id, date, sport, title, details FROM plan_sessions
     WHERE user_id = ? AND date BETWEEN ? AND date(?, '+6 days') AND skipped = 0 AND activity_id IS NULL ORDER BY date, id LIMIT 1`).get(user.id, today, today);
@@ -66,7 +66,7 @@ export function widgetData(user, tz = 0) {
     km: Math.round(km * 10) / 10, seconds: secs, count: acts.length,
     next: next ? { id: next.id, date: next.date, sport: next.sport, title: next.title } : null,
     text: {
-      streak: String(w.current), unit: t.weeks(w.current), title: t.streak, week: t.of(w.sessions, w.goal), status,
+      streak: String(w.current), unit: t.weeks(w.current), title: t.streak, week: t.of(w.sessions), status,
       this_week: t.thisWeek, totals: `${kmText} · ${timeText}`, next_label: t.next, next: nextText,
     },
     next_url: nextUrl,

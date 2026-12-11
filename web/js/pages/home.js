@@ -8,6 +8,12 @@ import { askFeelings, initFeelAsk } from '../feel-ask.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
+/** What's left this week: "1 more day this week and your streak is 3 weeks" or "... to start your streak". */
+export function streakToGo(left, prev) {
+  const what = left === 1 ? '1 more day' : `Train on ${left} days`;
+  return prev ? `${what} this week and your streak is ${prev + 1} weeks` : `${what} this week to start your streak`;
+}
+
 /** Streak hero: week streak (2+ training days a week), this week's days, this week's totals. */
 export function streakCard(s, week = null) {
   const w = s.week, days = s.weekDays || [];
@@ -18,10 +24,10 @@ export function streakCard(s, week = null) {
     ${w.current ? `<div class="fire" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="embers" aria-hidden="true">${'<i></i>'.repeat(9)}</div>` : ''}
     <div class="flame ${w.current ? '' : 'cold'}" title="Weeks in a row with training on ${goal}+ days">${icon('flame')}<b>${w.current}</b></div>
     <div class="grow">
-      <div class="top"><b>${w.current ? `${w.current} week streak` : 'No streak yet'}</b>
-        <span class="pill ${w.done ? 'done' : ''}">${w.done ? `${icon('check')} Week done` : `${w.sessions || 0}/${goal}`}</span></div>
+      <div class="top"><b>${w.current ? `${w.current} week streak` : (w.previous ?? 0) ? 'This week is still open' : 'No streak yet'}</b>
+        ${w.done ? `<span class="pill done">${icon('check')} Week done</span>` : ''}</div>
       <div class="dots">${days.map((on, i) => `<span class="${on ? 'on' : ''} ${i === w.todayIdx ? 'today' : ''}">${on ? icon('check') : DAY_LETTERS[i]}</span>`).join('')}</div>
-      <div class="small muted streak-hint">${w.done ? (w.current > 1 ? 'Streak extended. Rest well.' : 'Streak started. Rest well.') : left === goal ? `Train on ${goal} days this week to ${w.current ? 'keep' : 'start'} your streak` : `1 more day this week to ${w.current ? 'keep' : 'start'} your streak`}</div>
+      <div class="small muted streak-hint">${w.done ? (w.current > 1 ? 'Streak extended. Rest well.' : 'Streak started. Rest well.') : streakToGo(left, w.previous ?? w.current)}</div>
       ${week ? `<div class="week-label">This week</div><div class="week-row">${stat('route', km(week.distance_m, 1), 'km', 'This week')}${stat('clock', durationWords(week.moving_s), '', 'This week')}${stat('activity', week.count, week.count === 1 ? 'workout' : 'workouts', 'This week')}</div>` : ''}
     </div></div>`;
 }

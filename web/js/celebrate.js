@@ -11,14 +11,19 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Haptic beats. Uses the phone's own click effects and amplitude waveforms where possible. */
 export function haptic(kind) {
   const h = native();
+  // all as waveforms: the phone's own click effects are too gentle for this moment
   const wave = {
-    success: [[0, 28, 70, 60], [0, 110, 0, 255]], // soft "da" then a firm "DUM"
-    trophy: [[0, 18, 45, 18, 45, 24, 45, 70], [0, 70, 0, 130, 0, 190, 0, 255]], // rising
-    pr: [[0, 40, 50, 40, 50, 90], [0, 160, 0, 200, 0, 255]],
-    streak: [[0, 30, 40, 40, 40, 55, 30, 120], [0, 120, 0, 170, 0, 220, 0, 255]], // a flame catching: three build-ups and a roar
+    tick: [[0, 18], [0, 190]],
+    click: [[0, 35], [0, 230]],
+    heavy: [[0, 80], [0, 255]],
+    double: [[0, 45, 70, 45], [0, 255, 0, 255]],
+    success: [[0, 45, 60, 150], [0, 200, 0, 255]], // a firm "da" then a big "DUM"
+    trophy: [[0, 32, 40, 32, 40, 45, 40, 160], [0, 160, 0, 205, 0, 240, 0, 255]], // rising
+    pr: [[0, 65, 45, 65, 45, 170], [0, 225, 0, 245, 0, 255]],
+    streak: [[0, 55, 35, 65, 35, 85, 30, 260], [0, 175, 0, 215, 0, 245, 0, 255]], // a flame catching: three build-ups and a roar
   }[kind];
   const fallback = () => {
-    const flat = { tick: 8, click: 15, heavy: 35, double: [15, 60, 15] }[kind] ?? wave?.[0].slice(1);
+    const flat = wave ? wave[0].slice(1) : 30;
     try { navigator.vibrate?.(flat); } catch { /* not allowed */ }
   };
   if (h) {
@@ -91,7 +96,8 @@ function streakLine(s) {
   if (!w) return '';
   if (weekJustDone(s)) return w.current > 1 ? `<b>${w.current}</b>-week streak` : 'Streak started';
   if (w.done) return `<b>${w.current}</b>-week streak`;
-  return `${w.sessions} of ${w.goal} days this week`;
+  const left = Math.max(1, w.goal - w.sessions), prev = w.previous ?? w.current;
+  return `${left === 1 ? '1 more day' : `Train on ${left} days`} this week ${prev ? `and your streak is ${prev + 1} weeks` : 'to start your streak'}`;
 }
 
 /** The whole celebration with made-up numbers (Settings → Test): nothing is saved, nothing counts. */

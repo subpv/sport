@@ -34,8 +34,11 @@ export function computeStreaks(userId, tzOffsetMin = 0, rows = null) {
 
   let longest = 0, run = 0, prev = null;
   for (const w of good) { run = prev != null && w === prev + 1 ? run + 1 : 1; longest = Math.max(longest, run); prev = w; }
-  let current = 0;
-  for (let w = goodSet.has(thisWeek) ? thisWeek : thisWeek - 1; goodSet.has(w); w--) current++;
+  // The flame only burns once this week counts (2+ training days); until then it shows 0.
+  // previous: the weeks in a row before this one, which this week can extend.
+  let previous = 0;
+  for (let w = thisWeek - 1; goodSet.has(w); w--) previous++;
+  const current = goodSet.has(thisWeek) ? previous + 1 : 0;
 
   // Mon..Sun of this week: did you train that day? For the week dots in the UI.
   const set = new Set(days);
@@ -44,7 +47,7 @@ export function computeStreaks(userId, tzOffsetMin = 0, rows = null) {
   const sessions = perWeek.get(thisWeek) || 0;
 
   return {
-    week: { current, longest, sessions, goal: WEEK_GOAL, done: sessions >= WEEK_GOAL, todayIdx: today - monday },
+    week: { current, previous, longest, sessions, goal: WEEK_GOAL, done: sessions >= WEEK_GOAL, todayIdx: today - monday },
     weekDays,
     activeDays: days.length,
     // app versions before the week streak read these

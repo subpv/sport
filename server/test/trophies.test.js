@@ -40,10 +40,22 @@ test('week streak needs training on 2 different days a week', async () => {
   const day = (n) => ({ start_time: new Date(Date.now() - n * 86400e3).toISOString(), tz_offset_min: 0 });
   const monday = (new Date().getUTCDay() + 6) % 7; // days since Monday
   const lastWeek = (k) => day(monday + 7 - k), twoAgo = (k) => day(monday + 14 - k);
-  // two weeks ago: 2 days, last week: 2 days, this week: nothing yet -> streak 2, not broken
+  // two weeks ago: 2 days, last week: 2 days, this week: nothing yet -> 0 for now, 2 weeks to extend
   let s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4)]);
-  assert.equal(s.week.current, 2);
+  assert.equal(s.week.current, 0);
+  assert.equal(s.week.previous, 2);
+  assert.equal(s.week.longest, 2);
   assert.equal(s.week.sessions, 0);
+  // one day this week is not enough; the second makes it 3
+  const thisWeek = monday >= 1 ? [day(0), day(1)] : null; // needs two days of this week so far
+  if (thisWeek) {
+    s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4), thisWeek[0]]);
+    assert.equal(s.week.current, 0);
+    assert.equal(s.week.sessions, 1);
+    s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1), lastWeek(4), ...thisWeek]);
+    assert.equal(s.week.current, 3);
+    assert.equal(s.week.done, true);
+  }
   // two workouts on the same day count once
   s = computeStreaks(0, 0, [lastWeek(2), lastWeek(2)]);
   assert.equal(s.week.current, 0);

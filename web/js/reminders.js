@@ -80,7 +80,7 @@ function streakReminders(cfg, now) {
     const mon = ymdOf(at(ymdOf(monday), k * 7, 0));
     const done = k === 0 ? w.sessions || 0 : 0;
     if (done >= goal) continue;
-    const streak = k === 0 ? w.current || 0 : 0;
+    const streak = k === 0 ? w.previous ?? w.current ?? 0 : 0; // the weeks in a row this week can extend
     const keep = (n) => (streak
       ? (de ? `um deine ${streak}-Wochen-Serie zu halten` : `to keep your ${streak}-week streak`)
       : (de ? (n === goal ? 'für deine Wochen-Serie' : 'um deine Serie zu starten') : (n === goal ? 'for your week streak' : 'to start your streak')));

@@ -56,7 +56,7 @@ const DE = {
   'Week streak': 'Wochen-Serie', 'Best days': 'Beste Tage', 'Best weeks': 'Beste Wochen', 'day streak': 'Tage-Serie',
   'Last 7 days': 'Letzte 7 Tage', 'Last 26 weeks': 'Letzte 26 Wochen', '12 weeks': '12 Wochen', '/ week': '/ Woche',
   'active days': 'aktive Tage', 'm climb': 'm Anstieg', 'Half': 'Halbmarathon', 'Marathon': 'Marathon',
-  'Weeks in a row with an activity': 'Wochen in Folge mit Aktivität', 'No streak yet': 'Noch keine Serie',
+  'Weeks in a row with an activity': 'Wochen in Folge mit Aktivität', 'No streak yet': 'Noch keine Serie', 'This week is still open': 'Diese Woche noch offen',
   'Stats appear after your first workout.': 'Statistiken gibt es nach deinem ersten Training.',
   'Nothing yet in this period.': 'In diesem Zeitraum noch nichts.',
 
@@ -294,6 +294,7 @@ const PATTERNS = [
   [/^(\d+) day streak$/, (m, n) => `${n}-Tage-Serie`],
   [/^(\d+) of (\d+) days this week$/, (m, a, b) => `${a} von ${b} Tagen diese Woche`],
   [/^Train on (\d+) days this week to (keep|start) your streak$/, (m, n, k) => `Trainier diese Woche an ${n} Tagen, um deine Serie ${k === 'keep' ? 'zu halten' : 'zu starten'}`],
+  [/^(?:1 more day|Train on (\d+) days) this week and your streak is (\d+) weeks$/, (m, n, w) => `${n ? `Trainier an ${n} Tagen` : 'Noch 1 Tag'} diese Woche, dann hast du ${w} Wochen Serie`],
   [/^1 more day this week to (keep|start) your streak$/, (m, k) => `Noch 1 Tag diese Woche, um deine Serie ${k === 'keep' ? 'zu halten' : 'zu starten'}`],
   [/^Weeks in a row with training on (\d+)\+ days$/, (m, n) => `Wochen in Folge mit Training an ${n}+ Tagen`],
   [/^(\d+) week streak$/, (m, n) => `${n}-Wochen-Serie`],
