@@ -3,7 +3,7 @@ import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal, weatherIcon } from '../ui.js';
 import { useSessions } from '../reminders.js';
 import { sessionCard } from './home.js';
-import { loadLimits, bindLimits, limitsLine, poweredBy, limitsModal } from '../limits.js';
+import { loadLimits, bindLimits, poweredBy, limitsModal } from '../limits.js';
 import { ageFrom } from './about.js';
 
 const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Chat'], ['profile', 'user-round', 'Profile']];
@@ -14,7 +14,7 @@ export async function render(view, { params }) {
 
   view.innerHTML = `
     <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap"></div></div>
-    <div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div>
+    <div class="tabs-sticky" id="tabsWrap"><div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div></div>
     <div id="pane"></div>`;
   const pane = $('#pane');
   const show = (t) => {
@@ -29,8 +29,12 @@ export async function render(view, { params }) {
   $('#limits').onclick = () => limitsModal();
   const unbindP = bindLimits($('#powered'), (l) => `${icon('sparkles')} ${poweredBy(l)}`);
   loadLimits(true);
+  // Plan / Chat / Profile stay on screen while scrolling (like a chat app's header)
+  const wrap = $('#tabsWrap');
+  const stuck = () => wrap.classList.toggle('stuck', wrap.getBoundingClientRect().top <= (parseFloat(getComputedStyle(wrap).top) || 0) + 1 && scrollY > 0);
+  addEventListener('scroll', stuck, { passive: true });
   show(tab);
-  return () => { unbind(); unbindP(); };
+  return () => { unbind(); unbindP(); removeEventListener('scroll', stuck); };
 }
 
 // ---------------------------------------------------------------------------
@@ -184,16 +188,12 @@ function newPlanModal(plan, show) {
 }
 
 // ---------------------------------------------------------------------------
-const SUGGEST = ['How did my week go?', 'Make tomorrow easier', 'Swap a session', 'My legs are sore', 'Tips for my next race'];
 
 async function chatTab(pane) {
   const msgs = await get('/coach/messages');
   pane.innerHTML = `
     <div class="chat" id="chat">${msgs.length ? msgs.map(msgHtml).join('') : empty('message-circle', 'Ask me anything about your training.')}</div>
-    <div class="suggest" id="sugg" style="margin-top:12px">${SUGGEST.map((s) => `<span class="chip">${esc(s)}</span>`).join('')}</div>
-    <form class="chat-input" id="cf"><textarea name="m" placeholder="Message" rows="1"></textarea><button class="fab" title="Send">${icon('send')}</button></form>
-    <div style="margin-top:8px"><span id="climits"></span></div>`;
-  bindLimits($('#climits', pane), limitsLine);
+    <form class="chat-input" id="cf"><textarea name="m" placeholder="Message" rows="1"></textarea><button class="fab" title="Send">${icon('send')}</button></form>`;
   const chat = $('#chat');
   const scroll = () => window.scrollTo(0, document.body.scrollHeight);
   scroll();
@@ -202,7 +202,6 @@ async function chatTab(pane) {
   const fit = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 140)}px`; };
   ta.addEventListener('input', fit);
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); $('#cf').requestSubmit(); } });
-  $('#sugg').onclick = (e) => { const c = e.target.closest('.chip'); if (c) { ta.value = c.textContent; $('#cf').requestSubmit(); } };
   let busy = false;
   // Only now, with the chat open, the coach comments on the newest workout (if it hasn't yet).
   const typing = (id = 'typing') => `<div class="msg-row" id="${id}">${logo(30)}<div class="msg coach thinking"><span class="spinner"></span></div></div>`;
