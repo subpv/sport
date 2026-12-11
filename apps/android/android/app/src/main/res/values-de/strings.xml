@@ -1,12 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="widget_streak_name">Streak</string>
-    <string name="widget_streak_desc">Deine Wochen-Streak und die Tage, an denen du trainiert hast</string>
+    <string name="widget_streak_name">Serie</string>
+    <string name="widget_streak_desc">Deine Wochen-Serie und die Tage, an denen du trainiert hast</string>
     <string name="widget_week_name">Woche und nächstes Training</string>
-    <string name="widget_week_desc">Streak, Strecke und Zeit dieser Woche und dein nächstes Training</string>
-    <string name="widget_streak_title">Wochen-Streak</string>
+    <string name="widget_week_desc">Serie, Strecke und Zeit dieser Woche und dein nächstes Training</string>
+    <string name="widget_streak_title">Wochen-Serie</string>
     <string name="widget_this_week">Diese Woche</string>
     <string name="widget_next">Als Nächstes</string>
-    <string name="widget_open_app">Öffne Sport einmal, um deine Streak zu sehen</string>
-    <string name="widget_logged_out">Melde dich in Sport an, um deine Streak zu sehen</string>
+    <string name="widget_open_app">Öffne Sport einmal, um deine Serie zu sehen</string>
+    <string name="widget_logged_out">Melde dich in Sport an, um deine Serie zu sehen</string>
 </resources>

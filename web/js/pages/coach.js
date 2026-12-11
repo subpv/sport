@@ -121,7 +121,7 @@ async function planTab(pane, show) {
       label: niceDate(s.date),
       move: moveButton(s),
       actions: s.activity_id ? `<a class="btn ghost block" style="margin-top:12px" href="#/activity/${s.activity_id}">${icon('eye')} View</a>`
-        : s.date >= today ? `<div class="row nowrap" style="margin-top:12px"><a class="btn primary grow" href="#/record/session/${s.id}">${icon('play')} Start</a>
+        : s.date >= today ? `<div class="row nowrap" style="margin-top:12px"><a class="btn primary grow" href="#/record/session/${s.id}">${icon('play')} Start training</a>
           <button class="btn ghost" data-skip="${s.id}" data-val="${s.skipped ? 0 : 1}" title="${s.skipped ? 'Unskip' : 'Skip'}">${icon(s.skipped ? 'rotate-ccw' : 'skip-forward')}</button></div>`
         : `<div style="margin-top:10px"><span class="pill ${status(s)}">${status(s)}</span></div>`,
     })).join('') : `<div class="card">${empty('bed', 'Rest day')}</div>`;
@@ -160,7 +160,7 @@ function newPlanModal(plan, show) {
   let weeks = 4;
   modal(`<h2>${icon('sparkles')} ${plan ? 'New plan' : 'Create plan'}</h2>
     <div class="grid2"><div><label>${icon('calendar')} Weeks</label><div class="row nowrap"><button class="fab" id="wm">${icon('minus')}</button><b id="wv" style="font-size:1.4rem;min-width:30px;text-align:center">4</b><button class="fab" id="wp">${icon('plus')}</button></div></div>
-    <div><label>${icon('play')} Start</label><input id="start" type="date" value="${ymd()}"></div></div>
+    <div><label>${icon('calendar')} Start date</label><input id="start" type="date" value="${ymd()}"></div></div>
     <label>${icon('message-circle')} Wishes (optional)</label><textarea id="notes" placeholder="Race on 12 April, away in week 2, more upper body…"></textarea>
     ${plan ? `<p class="small muted">${icon('info')} Replaces your current plan. Finished sessions stay.</p>` : ''}
     <button class="btn primary big block" id="gen" style="margin-top:12px">${icon('sparkles')} Build</button>

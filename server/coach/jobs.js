@@ -12,6 +12,7 @@ import { COACH_SYSTEM, planPrompt, workoutPrompt, chatPrompt, feedbackPrompt } f
 import { todayLocal } from '../lib/streaks.js';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { localTitle } from '../lib/titles.js';
 import { SCAN_SYSTEM, scanPrompt, cleanValues, cleanDate, syncProfileWeight } from '../lib/body.js';
 
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
@@ -170,7 +171,7 @@ const HANDLERS = {
     const hy = hydrationFor(a);
     const drink = hy ? `Estimated sweat loss ${hy.sweat_ml} ml; recommended to drink about ${hy.drink_ml} ml over the next 2-3 hours${hy.electrolytes ? ', with some electrolytes (salt), since it was long or sweaty' : ''}.` : null;
     const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned, drink), userId)).trim();
-    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${userLang(userId) === 'de' ? `Zu „${a.title}“` : `About "${a.title}"`}**\n\n${reply}`);
+    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${userLang(userId) === 'de' ? `Zu „${localTitle(a.title, 'de')}“` : `About "${a.title}"`}**\n\n${reply}`);
     return { reply };
   },
 };

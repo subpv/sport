@@ -1,6 +1,7 @@
 import { get, tz } from '../api.js';
+import { loc } from '../i18n.js';
 import { state } from '../state.js';
-import { $, $$, esc, icon, km, duration, durationWords, pace, distLabel, sportIcon, sportBadge, sportLabel, sportColor, empty, ymd } from '../ui.js';
+import { $, $$, esc, icon, km, dec, duration, durationWords, pace, distLabel, sportIcon, sportBadge, sportLabel, sportColor, empty, ymd } from '../ui.js';
 
 const PERIODS = [['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']];
 
@@ -36,9 +37,9 @@ export async function render(view, { params }) {
     $('#totals').innerHTML = keys.length ? keys.map((k) => {
       const x = t[k];
       return `<div class="card"><div class="row nowrap" style="margin-bottom:10px">${sportBadge(k, 34)}<b class="grow">${sportLabel(k)}</b><span class="pill">${icon('activity')} ${x.count}</span></div><div class="tiles">
-        ${k === 'gym' ? `<div class="tile">${icon('weight')}<b>${(x.volume_kg / 1000).toFixed(1)}</b><small>Tonnes</small></div>` : `<div class="tile">${icon('route')}<b>${km(x.distance_m, 1)}</b><small>km</small></div>`}
+        ${k === 'gym' ? `<div class="tile">${icon('weight')}<b>${dec(x.volume_kg / 1000, 1)}</b><small>Tonnes</small></div>` : `<div class="tile">${icon('route')}<b>${km(x.distance_m, 1)}</b><small>km</small></div>`}
         <div class="tile">${icon('clock')}<b>${durationWords(x.moving_s)}</b><small>Time</small></div>
-        ${k === 'gym' ? `<div class="tile">${icon('dumbbell')}<b>${x.count}</b><small>Sessions</small></div>` : `<div class="tile">${icon('trending-up')}<b>${Math.round(x.elev_gain_m)}</b><small>m climb</small></div>`}
+        ${k === 'gym' ? `<div class="tile">${icon('dumbbell')}<b>${x.count}</b><small>${x.count === 1 ? 'Workout' : 'Workouts'}</small></div>` : `<div class="tile">${icon('trending-up')}<b>${Math.round(x.elev_gain_m)}</b><small>m climb</small></div>`}
       </div></div>`;
     }).join('') : `<div class="card">${empty('calendar', 'Nothing yet in this period.')}</div>`;
   };
@@ -51,7 +52,7 @@ export async function render(view, { params }) {
     const W = 600, H = 160, bw = W / 12, color = sportColor(chartSport);
     $('#chart').innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H + 20}">
       ${ys.map((y, i) => { const h = (y / max) * (H - 22); return `<rect x="${i * bw + 7}" y="${H - h}" width="${bw - 14}" height="${Math.max(h, 3)}" rx="5" fill="${color}" opacity="${i === 11 ? 1 : 0.45}"><title>${y.toFixed(1)} ${useDist ? 'km' : 'h'}</title></rect>
-        ${y ? `<text x="${i * bw + bw / 2}" y="${H - h - 6}" text-anchor="middle" fill="#8d96a7" font-size="12" font-weight="600">${y.toFixed(useDist ? 0 : 1)}</text>` : ''}
+        ${y ? `<text x="${i * bw + bw / 2}" y="${H - h - 6}" text-anchor="middle" fill="#8d96a7" font-size="12" font-weight="600">${dec(y, useDist ? 0 : 1)}</text>` : ''}
         <text x="${i * bw + bw / 2}" y="${H + 16}" text-anchor="middle" fill="#8d96a7" font-size="10">${s.weeks[i].start.slice(8, 10)}/${s.weeks[i].start.slice(5, 7)}</text>`; }).join('')}
     </svg><div class="small muted" style="text-align:right">${useDist ? 'km' : 'hours'} / week</div>`;
   };
@@ -59,6 +60,8 @@ export async function render(view, { params }) {
   $('#chartSport').onclick = (e) => { const c = e.target.closest('.chip'); if (c) { chartSport = c.dataset.v; drawChart(); } };
   drawTotals(); drawChart();
 }
+
+const dayLabel = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 /** GitHub-style heatmap of active minutes per day, Monday-first columns. */
 function heatmap(days = {}) {
@@ -70,7 +73,7 @@ function heatmap(days = {}) {
     const d = new Date(start); d.setDate(start.getDate() + i);
     const key = ymd(d), min = days[key] || 0;
     const lvl = d > today ? 'future' : min === 0 ? '' : min < 30 ? 'l1' : min < 60 ? 'l2' : min < 90 ? 'l3' : 'l4';
-    cells.push(`<span class="${lvl}" title="${key}${min ? ` · ${min} min` : ''}"></span>`);
+    cells.push(`<span class="${lvl}" title="${new Date(key + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}${min ? ` · ${min} min` : ''}"></span>`);
   }
   const active = Object.keys(days).length;
   return `<div class="heat">${cells.join('')}</div><div class="legend"><span class="muted" style="margin-right:auto">${active} active days</span>
@@ -80,7 +83,7 @@ function heatmap(days = {}) {
 function bestsHtml(s) {
   const sports = Object.keys(s.best).filter((k) => Object.keys(s.best[k]).length);
   return sports.map((k) => `<div class="card"><h3>${icon('medal')} ${sportLabel(k)} bests</h3>
-    ${Object.entries(s.best[k]).map(([d, b]) => `<a class="pr-row" href="#/activity/${b.activity_id}"><b>${distLabel(Number(d))}</b><span class="r"><b>${duration(b.time_s)}</b><div class="small muted">${k === 'ride' ? `${((d / b.time_s) * 3.6).toFixed(1)} km/h` : `${pace(Number(d), b.time_s)}/km`} · ${b.date}</div></span></a>`).join('')}</div>`).join('');
+    ${Object.entries(s.best[k]).map(([d, b]) => `<a class="pr-row" href="#/activity/${b.activity_id}"><b>${distLabel(Number(d))}</b><span class="r"><b>${duration(b.time_s)}</b><div class="small muted">${k === 'ride' ? `${dec((d / b.time_s) * 3.6, 1)} km/h` : `${pace(Number(d), b.time_s)} /km`} · ${dayLabel(b.date)}</div></span></a>`).join('')}</div>`).join('');
 }
 
 function recordsHtml(s) {

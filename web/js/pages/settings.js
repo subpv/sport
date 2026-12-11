@@ -2,7 +2,7 @@ import { get, put, patch, post, del, setToken, serverUrl, token, isNative, outbo
 import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
 import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
-import { LANGS, lang, setLang } from '../i18n.js';
+import { LANGS, lang, setLang, isGerman } from '../i18n.js';
 import { reminderSettings, setReminderSettings, remindersSupported, clearReminders } from '../reminders.js';
 import { widgetStatus, pinWidget, clearWidgets } from '../widgets.js';
 
@@ -173,8 +173,10 @@ async function linkCard(el, kind, st = null) {
   if (st.configured === false) {
     el.innerHTML = head(`<button class="icon-btn" id="lkInfo" title="How to set up">${icon('info')}</button>`, 'Not set up on this server yet');
     $('#lkInfo', el).onclick = () => modal(`<h2>${icon(P.icon)} ${P.name}</h2>
-      <p>The server owner creates a free Strava API app once at <b>strava.com/settings/api</b>, then puts its Client ID and Secret in the server settings
-      (<code>STRAVA_CLIENT_ID</code>, <code>STRAVA_CLIENT_SECRET</code>). Steps are in the TrueNAS guide.</p>`);
+      <p data-noi18n>${isGerman()
+        ? 'Wer den Server betreibt, legt einmal eine kostenlose Strava-API-App an unter <b>strava.com/settings/api</b> und trägt deren Client-ID und Secret in den Server-Einstellungen ein'
+        : 'The server owner creates a free Strava API app once at <b>strava.com/settings/api</b>, then puts its Client ID and Secret in the server settings'}
+      (<code>STRAVA_CLIENT_ID</code>, <code>STRAVA_CLIENT_SECRET</code>). ${isGerman() ? 'Die Schritte stehen in der TrueNAS-Anleitung.' : 'Steps are in the TrueNAS guide.'}</p>`);
     return;
   }
   if (!st.linked) {
@@ -317,7 +319,7 @@ function remindersCard() {
     <input type="checkbox" class="switch" data-rem="${k}" ${r[k] ? 'checked' : ''}></label>`;
   return `<div class="card rem-card"><label style="margin-top:0">${icon('bell')} Reminders</label>
     ${row('coach', 'sparkles', 'Coach sessions', 'On days with a planned session')}
-    <div class="rem-time ${r.coach ? '' : 'hidden'}" id="remTimeRow"><span class="small muted">${icon('clock')} Time</span><input type="time" id="remTime" value="${r.coachTime}"></div>
+    <div class="rem-time ${r.coach ? '' : 'hidden'}" id="remTimeRow"><span class="small muted">${icon('clock')} Time of day</span><input type="time" id="remTime" value="${r.coachTime}"></div>
     ${row('streak', 'flame', 'Week streak', 'When you still need training days this week')}
     ${row('weather', 'umbrella', 'Rain warnings', 'The evening before a rainy outdoor session')}
   </div>`;

@@ -55,19 +55,25 @@ export function duration(s) {
 }
 export function durationWords(s) {
   s = Math.round(s || 0);
-  if (s > 0 && s < 60) return `${s}s`;
+  if (s > 0 && s < 60) return `${s} s`;
   const total = Math.round(s / 60), h = Math.floor(total / 60), m = total % 60; // never "1h 60m"
-  return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
+  // "50 min" (not "50m", which reads like metres); German: "1:37 h"
+  if (!h) return isGerman() ? `${m} Min` : `${m} min`;
+  return isGerman() ? `${h}:${String(m).padStart(2, '0')} h` : `${h}h${m ? ` ${m}m` : ''}`;
 }
 /** 299.7 -> "5:00" (rounds first, so never "4:60"). */
 export const mmss = (sec) => { sec = Math.round(sec); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
-export const km = (m, d = 2) => (m / 1000).toFixed(d);
+/** A decimal number for display: "4.16" in English, "4,16" in German. */
+export const dec = (n, d = 1) => { const s = Number(n).toFixed(d); return isGerman() ? s.replace('.', ',') : s; };
+/** Weights and other numbers that are whole or have a few decimals: 62.5 -> "62,5" in German. */
+export const num = (n) => (n == null || n === '' ? '' : Number(n).toLocaleString(loc(), { maximumFractionDigits: 2 }));
+export const km = (m, d = 2) => dec(m / 1000, d);
 export function pace(m, s) {
   if (!m || !s) return '–';
   const p = Math.round(s / (m / 1000));
   return p > 3600 ? '–' : mmss(p);
 }
-export const speed = (m, s) => (m && s ? ((m / s) * 3.6).toFixed(1) : '–');
+export const speed = (m, s) => (m && s ? dec((m / s) * 3.6, 1) : '–');
 
 /** [value, unit] for pace (foot sports), speed (ride) or /100m (swim). */
 export function paceParts(sport, m, s) {

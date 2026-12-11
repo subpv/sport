@@ -45,14 +45,14 @@ const DE = {
 
   // sports & feelings
   'Run': 'Lauf', 'Ride': 'Radfahrt', 'Walk': 'Spaziergang', 'Hike': 'Wanderung', 'Swim': 'Schwimmen', 'Workout': 'Training',
-  'Activity': 'Aktivität', 'Activities': 'Aktivitäten', 'Gym session': 'Gym-Session', 'Gym Session': 'Gym-Session',
+  'Activity': 'Aktivität', 'Activities': 'Aktivitäten', 'Gym session': 'Gym-Training', 'Gym Session': 'Gym-Training',
   'Awful': 'Mies', 'Bad': 'Schlecht', 'Good': 'Gut', 'Great': 'Super', 'Easy': 'Leicht', 'Hard': 'Schwer', 'Fail': 'Nicht geschafft',
 
   // stats words
   'Time': 'Zeit', 'Distance': 'Distanz', 'Pace': 'Pace', 'Speed': 'Tempo', 'Elevation': 'Höhenmeter', 'Elev': 'Höhe',
   'Moving': 'In Bewegung', 'Elapsed': 'Gesamt', 'Feeling': 'Gefühl', 'Exercises': 'Übungen', 'Volume': 'Volumen', 'Sets': 'Sätze',
   'Splits': 'Splits', 'Best efforts': 'Bestleistungen', 'Records': 'Rekorde', 'Strength': 'Kraft', 'Estimated 1 rep max': 'Geschätztes 1RM',
-  'Sessions': 'Einheiten', 'Tonnes': 'Tonnen', 'Workouts': 'Workouts', 'Streak': 'Serie', 'Day streak': 'Tage-Serie',
+  'Sessions': 'Einheiten', 'Tonnes': 'Tonnen', 'Workouts': 'Trainings', 'Streak': 'Serie', 'Day streak': 'Tage-Serie',
   'Week streak': 'Wochen-Serie', 'Best days': 'Beste Tage', 'Best weeks': 'Beste Wochen', 'day streak': 'Tage-Serie',
   'Last 7 days': 'Letzte 7 Tage', 'Last 26 weeks': 'Letzte 26 Wochen', '12 weeks': '12 Wochen', '/ week': '/ Woche',
   'active days': 'aktive Tage', 'm climb': 'm Anstieg', 'Half': 'Halbmarathon', 'Marathon': 'Marathon',
@@ -62,8 +62,8 @@ const DE = {
 
   // home & feed
   'Good night': 'Gute Nacht', 'Good morning': 'Guten Morgen', 'Good afternoon': 'Guten Tag', 'Good evening': 'Guten Abend',
-  'Start training': 'Training starten', 'Ask your coach': 'Frag deinen Coach', 'Plan or gym workout': 'Plan oder Gym-Workout',
-  'Unfinished': 'Unfertig', 'Unfinished gym session': 'Unfertige Gym-Session', 'No activities yet.': 'Noch keine Aktivitäten.',
+  'Start training': 'Training starten', 'Ask your coach': 'Frag deinen Coach', 'Plan or gym workout': 'Plan oder Gym-Training',
+  'Unfinished': 'Unfertig', 'Unfinished gym session': 'Unfertiges Gym-Training', 'No activities yet.': 'Noch keine Aktivitäten.',
   'No activities yet. Hit + and get moving!': 'Noch keine Aktivitäten. Tipp auf + und leg los!',
   'Synced from Garmin': 'Von Garmin synchronisiert', 'Imported from Strava': 'Von Strava importiert',
   'Only me': 'Nur ich', 'Everyone': 'Alle',
@@ -79,7 +79,7 @@ const DE = {
   'New personal record': 'Neuer persönlicher Rekord', 'Trophy unlocked': 'Trophäe freigeschaltet', 'faster than before': 'schneller als vorher',
   'Streak started': 'Serie gestartet', '-day streak': '-Tage-Serie', '-week streak': '-Wochen-Serie', 'Your very first activity!': 'Deine allererste Aktivität!',
   'Run saved': 'Lauf gespeichert', 'Ride saved': 'Radfahrt gespeichert', 'Walk saved': 'Spaziergang gespeichert', 'Hike saved': 'Wanderung gespeichert',
-  'Swim saved': 'Schwimmen gespeichert', 'Gym saved': 'Gym-Session gespeichert', 'Workout saved': 'Training gespeichert', 'Activity saved': 'Aktivität gespeichert',
+  'Swim saved': 'Schwimmen gespeichert', 'Gym saved': 'Gym-Training gespeichert', 'Workout saved': 'Training gespeichert', 'Activity saved': 'Aktivität gespeichert',
 
   // auth
   'I already have an account': 'Ich habe schon ein Konto', 'Create an account': 'Konto erstellen', 'Change server': 'Server ändern',
@@ -96,7 +96,7 @@ const DE = {
   'Voice updates on': 'Sprachansagen an', 'Waiting for GPS…': 'Warte auf GPS…', 'Recording activity': 'Aktivität wird aufgenommen',
   'Tracking your route': 'Deine Route wird aufgezeichnet', 'Location permission denied': 'Standortzugriff verweigert',
   'Location permission denied. Allow "all the time" in Android settings.': 'Standortzugriff verweigert. Erlaube „Immer“ in den Android-Einstellungen.',
-  'Discard the unfinished gym session?': 'Unfertige Gym-Session verwerfen?', 'Discard the unfinished recording?': 'Unfertige Aufnahme verwerfen?',
+  'Discard the unfinished gym session?': 'Unfertiges Gym-Training verwerfen?', 'Discard the unfinished recording?': 'Unfertige Aufnahme verwerfen?',
   'This is not a valid GPX file': 'Das ist keine gültige GPX-Datei', 'No track points found in this GPX file': 'Keine Trackpunkte in dieser GPX-Datei gefunden',
   'Saved offline: uploads when you are online': 'Offline gespeichert: wird hochgeladen, sobald du online bist',
   'Recording resumed': 'Aufnahme fortgesetzt', 'Discard this activity? It will be lost.': 'Aktivität verwerfen? Sie geht verloren.',
@@ -104,12 +104,12 @@ const DE = {
   'Upload failed': 'Hochladen fehlgeschlagen', 'Private': 'Privat', 'Description': 'Beschreibung',
 
   // gym & workout logger
-  'Gym workout now': 'Gym-Workout jetzt', 'Weights, sets & reps for your gym': 'Gewichte, Sätze & Wiederholungen für dein Gym',
+  'Gym workout now': 'Gym-Training jetzt', 'Weights, sets & reps for your gym': 'Gewichte, Sätze & Wiederholungen für dein Gym',
   'What do you want to train?': 'Was willst du trainieren?', 'The coach picks exercises and weights for your gym.': 'Der Coach wählt Übungen und Gewichte für dein Gym.',
-  'Coach is thinking…': 'Coach denkt nach…', 'Build workout': 'Workout erstellen', 'Add exercise': 'Übung hinzufügen', 'Add set': 'Satz hinzufügen',
-  'You have an unfinished gym session. Discard it and start this one?': 'Du hast eine unfertige Gym-Session. Verwerfen und diese starten?',
-  'Rest over: next set!': 'Pause vorbei: nächster Satz!', 'Discard this gym session?': 'Diese Gym-Session verwerfen?',
-  'Gym session discarded': 'Gym-Session verworfen', 'Add at least one exercise': 'Füge mindestens eine Übung hinzu',
+  'Coach is thinking…': 'Coach denkt nach…', 'Build workout': 'Training erstellen', 'Add exercise': 'Übung hinzufügen', 'Add set': 'Satz hinzufügen',
+  'You have an unfinished gym session. Discard it and start this one?': 'Du hast ein unfertiges Gym-Training. Verwerfen und dieses starten?',
+  'Rest over: next set!': 'Pause vorbei: nächster Satz!', 'Discard this gym session?': 'Dieses Gym-Training verwerfen?',
+  'Gym session discarded': 'Gym-Training verworfen', 'Add at least one exercise': 'Füge mindestens eine Übung hinzu',
   'Tip: rate each exercise so the coach knows when to add weight': 'Tipp: Bewerte jede Übung, damit der Coach weiß, wann er Gewicht erhöhen soll',
   'Legs': 'Beine', 'Push': 'Drücken', 'Pull': 'Ziehen', 'Core': 'Core', 'Full body': 'Ganzkörper', 'Upper': 'Oberkörper', 'Skip rest': 'Pause überspringen',
   'Typical gym': 'Typisches Gym', 'Min kg': 'Min kg', 'Max kg': 'Max kg', 'Step kg': 'Schritt kg', 'Equipment': 'Geräte',
@@ -125,7 +125,7 @@ const DE = {
 
   // coach
   'Building your plan…': 'Dein Plan wird erstellt…', "Hi, I'm your coach!": 'Hi, ich bin dein Coach!',
-  'Tell me about you. I use it for every plan and workout.': 'Erzähl mir von dir. Ich nutze es für jeden Plan und jedes Workout.',
+  'Tell me about you. I use it for every plan and workout.': 'Erzähl mir von dir. Ich nutze es für jeden Plan und jedes Training.',
   'Set up profile': 'Profil einrichten', 'Create plan': 'Plan erstellen', 'Weeks': 'Wochen',
   'Replaces your current plan. Finished sessions stay.': 'Ersetzt deinen aktuellen Plan. Erledigte Einheiten bleiben.',
   'Sports': 'Sportarten', 'Goals': 'Ziele', 'Level': 'Level', 'Days / week': 'Tage / Woche', 'Min / session': 'Min / Einheit',
@@ -142,13 +142,16 @@ const DE = {
   'Your city': 'Deine Stadt', '(for rain warnings)': '(für Regenwarnungen)', 'e.g. Berlin': 'z. B. Berlin', 'Moved to a dry day': 'Auf einen trockenen Tag verschoben',
   'Reminders': 'Erinnerungen', 'Coach sessions': 'Coach-Einheiten', 'On days with a planned session': 'An Tagen mit geplanter Einheit',
   'When you still need training days this week': 'Wenn dir diese Woche noch Trainingstage fehlen',
-  'Rain warnings': 'Regenwarnungen', 'The evening before a rainy outdoor session': 'Am Vorabend, wenn es bei einer Einheit draußen regnet', 'Time': 'Uhrzeit',
+  'Rain warnings': 'Regenwarnungen', 'The evening before a rainy outdoor session': 'Am Vorabend, wenn es bei einer Einheit draußen regnet', 'Time of day': 'Uhrzeit',
   'One scan': 'Ein Scan', 'Pages or photos of the same printout': 'Seiten oder Fotos vom selben Ausdruck', 'Separate scans': 'Getrennte Scans',
   'Up to 10 files at once': 'Höchstens 10 Dateien auf einmal',
   'Not now': 'Nicht jetzt',
+  'Start time': 'Startzeit', 'Distance (km)': 'Distanz (km)',
+  'Start date': 'Startdatum',
+  'ex': 'Üb.',
   'Home-screen widgets': 'Widgets für den Startbildschirm',
   'Your widgets update every half hour and whenever you open the app.': 'Deine Widgets aktualisieren sich jede halbe Stunde und immer, wenn du die App öffnest.',
-  'See your streak and next session without opening the app.': 'Sieh deine Streak und dein nächstes Training, ohne die App zu öffnen.',
+  'See your streak and next session without opening the app.': 'Sieh deine Serie und dein nächstes Training, ohne die App zu öffnen.',
   'Long-press your home screen, tap Widgets and pick Sport.': 'Halte den Startbildschirm gedrückt, tippe auf Widgets und wähle Sport.',
   'Pick your birthday': 'Wähle deinen Geburtstag',
   'Weight updates with every new scan.': 'Das Gewicht wird mit jedem neuen Scan aktualisiert.',
@@ -219,7 +222,7 @@ const DE = {
   // friends & trophies
   'Leaderboard': 'Rangliste', 'This week, km': 'Diese Woche, km',
   'First Step': 'Erster Schritt', 'Record your first activity': 'Nimm deine erste Aktivität auf', 'Off and Running': 'Losgelaufen',
-  'Complete your first run': 'Absolviere deinen ersten Lauf', 'Iron Initiation': 'Eisen-Einweihung', 'Log your first gym session': 'Trag deine erste Gym-Session ein',
+  'Complete your first run': 'Absolviere deinen ersten Lauf', 'Iron Initiation': 'Eisen-Einweihung', 'Log your first gym session': 'Trag dein erstes Gym-Training ein',
   'Two Wheels': 'Zwei Räder', 'Complete your first ride': 'Absolviere deine erste Radfahrt', 'All-Rounder': 'Allrounder', 'Do 3 different sports': 'Mach 3 verschiedene Sportarten',
   '5K Finisher': '5-km-Finisher', 'Run 5 km in one go': 'Lauf 5 km am Stück', '10K Finisher': '10-km-Finisher', 'Run 10 km in one go': 'Lauf 10 km am Stück',
   'Half Marathoner': 'Halbmarathoni', 'Run 21.1 km in one go': 'Lauf 21,1 km am Stück', 'Marathoner': 'Marathoni', 'Run 42.2 km in one go': 'Lauf 42,2 km am Stück',
@@ -233,7 +236,7 @@ const DE = {
   'Centurion': 'Zenturio', 'Record 100 activities': 'Nimm 100 Aktivitäten auf', 'Double Century': 'Doppeltes Hundert', 'Record 200 activities': 'Nimm 200 Aktivitäten auf',
   'Spartan': 'Spartaner', 'Record 300 activities': 'Nimm 300 Aktivitäten auf', 'Five Hundred': 'Fünfhundert', 'Record 500 activities': 'Nimm 500 Aktivitäten auf',
   'Relentless': 'Unaufhaltsam', 'Record 750 activities': 'Nimm 750 Aktivitäten auf', 'Legend': 'Legende', 'Record 1000 activities': 'Nimm 1000 Aktivitäten auf',
-  'Gym Regular': 'Gym-Stammgast', 'Log 10 gym sessions': 'Trag 10 Gym-Sessions ein', 'Gym Rat': 'Gym-Ratte', 'Log 50 gym sessions': 'Trag 50 Gym-Sessions ein',
+  'Gym Regular': 'Gym-Stammgast', 'Log 10 gym sessions': 'Trag 10 Gym-Trainings ein', 'Gym Rat': 'Gym-Ratte', 'Log 50 gym sessions': 'Trag 50 Gym-Trainings ein',
   '10 Tonnes': '10 Tonnen', 'Lift 10,000 kg total volume': 'Heb insgesamt 10.000 kg', '100 Tonnes': '100 Tonnen', 'Lift 100,000 kg total volume': 'Heb insgesamt 100.000 kg',
   'Megaton': 'Megatonne', 'Lift 1,000,000 kg total volume': 'Heb insgesamt 1.000.000 kg', 'Bodyweight Bench': 'Körpergewicht-Bankdrücken',
   'Bench press your own bodyweight': 'Drück dein eigenes Körpergewicht auf der Bank', 'On Fire': 'Am Brennen', '3-day streak': '3-Tage-Serie',
@@ -245,7 +248,7 @@ const DE = {
 
 
   // found by crawling the app in German
-  'workouts': 'Workouts', 'sets': 'Sätze', 'km / week': 'km / Woche', 'admin': 'Admin', 'you': 'du', 'pace': 'Pace', 'avg': 'Ø',
+  'workouts': 'Trainings', 'sets': 'Sätze', 'km / week': 'km / Woche', 'admin': 'Admin', 'you': 'du', 'pace': 'Pace', 'avg': 'Ø',
   'kg lifted': 'kg gehoben', '(level)': '(Stufe)', '(years)': '(Jahre)', '(kcal)': '(kcal)', '5-hour window': '5-Stunden-Fenster',
   '7 days': '7 Tage', '30 days': '30 Tage', '1 year': '1 Jahr', 'No equipment yet. Tap': 'Noch keine Geräte. Tipp auf',
   "and remove what yours doesn't have.": 'und entferne, was deins nicht hat.', 'Toggle attribution': 'Quellenangaben anzeigen', 'Map marker': 'Kartenmarkierung',
@@ -265,7 +268,7 @@ const DE = {
 
 // Texts with numbers or names inside.
 const PART = { Night: 'Nacht', Morning: 'Morgen', Lunch: 'Mittags', Afternoon: 'Nachmittags', Evening: 'Abend' };
-const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wanderung', Swim: 'schwimmen', 'Gym Session': '-Gym-Session', Workout: 'training' };
+const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wanderung', Swim: 'schwimmen', 'Gym Session': '-Gym-Training', Workout: 'training' };
 const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
   [/^(\d+) files$/, (m, n) => `${n} Dateien`],

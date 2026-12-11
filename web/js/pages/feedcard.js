@@ -2,7 +2,7 @@ import { loc } from '../i18n.js';
 // Activity card used in the home feed and on athlete pages.
 import { post, patch, mediaUrl } from '../api.js';
 import { state } from '../state.js';
-import { esc, avatar, when, km, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast, feelPicker } from '../ui.js';
+import { esc, avatar, when, km, num, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast, feelPicker } from '../ui.js';
 import { staticMap } from '../map.js';
 
 export function statsHtml(a) {
@@ -22,7 +22,7 @@ export function statsHtml(a) {
 
 export function feedCard(a) {
   const lifts = a.sport === 'gym' && a.gym?.exercises?.length
-    ? `<div class="lift-chips">${a.gym.exercises.slice(0, 5).map((e) => { const top = Math.max(0, ...e.sets.filter((s) => s.done).map((s) => s.weight_kg)); return `<span>${esc(e.name)}${top ? ` <b>${top}</b>` : ''}</span>`; }).join('')}${a.gym.exercises.length > 5 ? `<span>+${a.gym.exercises.length - 5}</span>` : ''}</div>` : '';
+    ? `<div class="lift-chips">${a.gym.exercises.slice(0, 5).map((e) => { const top = Math.max(0, ...e.sets.filter((s) => s.done).map((s) => s.weight_kg)); return `<span>${esc(e.name)}${top ? ` <b>${num(top)}</b>` : ''}</span>`; }).join('')}${a.gym.exercises.length > 5 ? `<span>+${a.gym.exercises.length - 5}</span>` : ''}</div>` : '';
   const bests = Object.keys(a.bests || {}).filter((d) => [1000, 5000, 10000, 21097, 42195].includes(Number(d)));
   const slides = carousel(a);
   return `

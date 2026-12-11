@@ -4,7 +4,7 @@ import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
 import { likeBtn, onLikeClick } from './feedcard.js';
-import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel } from '../ui.js';
+import { $, $$, esc, avatar, when, km, dec, num, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel } from '../ui.js';
 
 export async function render(view, { params }) {
   const a = await get(`/activities/${params[0]}`);
@@ -118,7 +118,7 @@ function bestsHtml(a) {
 function gymHtml(a) {
   const EFF = { easy: 'laugh', ok: 'smile', hard: 'frown', failed: 'circle-x' };
   return `<div class="card"><h3>${icon('dumbbell')} Exercises</h3>${a.gym.exercises.map((ex) => `
-    <div class="pr-row"><div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${ex.sets.map((s) => `<span style="${s.done ? '' : 'text-decoration:line-through'}">${s.reps}×${s.weight_kg}</span>`).join(' · ')}</div></div>
+    <div class="pr-row"><div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${ex.sets.map((s) => `<span style="${s.done ? '' : 'text-decoration:line-through'}">${s.reps}×${num(s.weight_kg)}</span>`).join(' · ')}</div></div>
     ${ex.effort ? `<span class="pill" title="${esc(ex.effort)}">${icon(EFF[ex.effort] || 'meh')} ${esc(ex.effort)}</span>` : ''}</div>`).join('')}</div>`;
 }
 
@@ -128,10 +128,10 @@ function splitsHtml(a) {
   const fastest = Math.min(...times), slowest = Math.max(...times);
   return `<div class="card"><h3>${icon('list-checks')} Splits</h3><table><tr><th>${unit === 1 ? 'Km' : '5 km'}</th><th>${a.sport === 'ride' ? 'Speed' : 'Pace'}</th><th style="width:40%"></th><th>Elev</th></tr>
     ${a.splits.map((s) => {
-      const p = a.sport === 'ride' ? `${((s.dist_m / s.time_s) * 3.6).toFixed(1)} km/h` : pace(s.dist_m, s.time_s);
+      const p = a.sport === 'ride' ? `${dec((s.dist_m / s.time_s) * 3.6, 1)} km/h` : pace(s.dist_m, s.time_s);
       const norm = s.partial ? (s.time_s * unit * 1000) / s.dist_m : s.time_s;
       const w = slowest === fastest ? 100 : 40 + 60 * ((slowest - norm) / (slowest - fastest));
-      return `<tr><td>${s.partial ? (s.dist_m / 1000).toFixed(2) : s.n * unit}</td><td><b>${p}</b></td><td><div class="bar" style="width:${Math.max(5, Math.min(100, w))}%;${s.time_s === fastest ? 'background:var(--teal)' : ''}"></div></td><td class="muted">${s.elev_m != null ? (s.elev_m > 0 ? '+' : '') + s.elev_m : ''}</td></tr>`;
+      return `<tr><td>${s.partial ? dec(s.dist_m / 1000, 2) : s.n * unit}</td><td><b>${p}</b></td><td><div class="bar" style="width:${Math.max(5, Math.min(100, w))}%;${s.time_s === fastest ? 'background:var(--teal)' : ''}"></div></td><td class="muted">${s.elev_m != null ? (s.elev_m > 0 ? '+' : '') + s.elev_m : ''}</td></tr>`;
     }).join('')}</table></div>`;
 }
 
@@ -164,7 +164,7 @@ function editModal(a) {
     <label>${icon('smile')} How did it feel?</label>${feelPicker(a.feeling, 'efeel')}
     <label>${icon('message-circle')} Notes</label><textarea name="description">${esc(a.description || '')}</textarea>
     ${a.sport === 'gym' ? '' : `<label>${icon('activity')} Sport</label><div class="chips" id="esport">${Object.entries(SPORTS).filter(([k, s]) => k !== 'gym' && (!a.track?.length || s.gps)).map(([k, s]) => `<span class="chip ${k === a.sport ? 'on' : ''}" data-v="${k}">${sportIcon(k)} ${s.label}</span>`).join('')}</div>`}
-    <label class="check"><input type="checkbox" name="private" ${a.visibility === 'private' ? 'checked' : ''}> ${icon('lock')} Only me</label>
+    <label class="switch-row private-row"><span>${icon('lock')} Only me</span><input type="checkbox" class="switch" name="private" ${a.visibility === 'private' ? 'checked' : ''}></label>
     <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {
       bindFeel(m.querySelector('#efeel'));

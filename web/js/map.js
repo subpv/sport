@@ -2,7 +2,16 @@
 // interactive MapLibre maps for activity details / live recording, and the 3D flyover.
 
 import { esc, km, duration, paceLabel, paceParts } from './ui.js';
-import { t } from './i18n.js';
+import { t, isGerman } from './i18n.js';
+
+// Map buttons' tooltips and screen-reader labels in the app's language.
+const mapLocale = () => (isGerman() ? {
+  'NavigationControl.ZoomIn': 'Vergrößern', 'NavigationControl.ZoomOut': 'Verkleinern',
+  'NavigationControl.ResetBearing': 'Ziehen zum Drehen, tippen für Norden oben',
+  'FullscreenControl.Enter': 'Vollbild', 'FullscreenControl.Exit': 'Vollbild beenden',
+  'GeolocateControl.FindMyLocation': 'Meinen Standort finden', 'AttributionControl.ToggleAttribution': 'Quellen anzeigen',
+  'Map.Title': 'Karte',
+} : undefined);
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/fiord'; // dark blue-grey, fits the app
 const TERRAIN_TILES = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
@@ -19,7 +28,7 @@ function shotRenderer() {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;height:180px;pointer-events:none';
   document.body.appendChild(box);
-  const map = new maplibregl.Map({
+  const map = new maplibregl.Map({ locale: mapLocale(),
     container: box, style: STYLE_URL, interactive: false, attributionControl: false, fadeDuration: 0,
     canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
   });
@@ -156,7 +165,7 @@ function addTerrain(map, exaggeration = 1.4) {
 }
 
 export function routeMap(container, route, { interactive = true, terrain = false } = {}) {
-  const map = new maplibregl.Map({
+  const map = new maplibregl.Map({ locale: mapLocale(),
     container, style: STYLE_URL, bounds: bounds(route), fitBoundsOptions: { padding: 40 },
     interactive, attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
@@ -201,7 +210,7 @@ export function routeSvg(route, w = 600, h = 340) {
 
 /** Map used while recording: shows the track so far and follows the athlete. */
 export function liveMap(container) {
-  const map = new maplibregl.Map({ container, style: STYLE_URL, center: [0, 20], zoom: 1, attributionControl: false });
+  const map = new maplibregl.Map({ locale: mapLocale(), container, style: STYLE_URL, center: [0, 20], zoom: 1, attributionControl: false });
   collapseAttribution(map);
   let ready = false, pending = null, first = true;
   map.on('load', () => {
@@ -251,7 +260,7 @@ function at({ pts, d }, dist) {
  */
 export function flyover(container, activity) {
   const prep = prepare(activity.track);
-  const map = new maplibregl.Map({
+  const map = new maplibregl.Map({ locale: mapLocale(),
     container, style: STYLE_URL, bounds: bounds(activity.track), fitBoundsOptions: { padding: 60 },
     attributionControl: false, pitch: 0, maxPitch: 80,
     canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,

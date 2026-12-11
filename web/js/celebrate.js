@@ -34,10 +34,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Counts a displayed value up from zero, keeping its format (4.16, 39:56, 1:02:03, 12,400). */
 function countUp(el, text, ms = 900, ticks = false) {
   const clock = /^\d+(:\d{2}){1,2}$/.test(text);
-  const target = clock ? text.split(':').reduce((a, x) => a * 60 + Number(x), 0) : Number(String(text).replace(/,/g, ''));
+  const comma = /^\d+,\d{1,2}$/.test(text); // German decimal: 4,16
+  const target = clock ? text.split(':').reduce((a, x) => a * 60 + Number(x), 0) : Number(comma ? text.replace(',', '.') : String(text).replace(/,/g, ''));
   if (!Number.isFinite(target) || target === 0 || reduced()) { el.textContent = text; return; }
-  const decimals = clock ? 0 : (String(text).split('.')[1] || '').length;
-  const fmt = (v) => clock ? (text.split(':').length === 3 && v < 3600 ? `0:${duration(v).padStart(5, '0')}` : duration(v)) : decimals ? v.toFixed(decimals) : Math.round(v).toLocaleString(loc());
+  const decimals = clock ? 0 : (String(text).split(comma ? ',' : '.')[1] || '').length;
+  const fmt = (v) => clock ? (text.split(':').length === 3 && v < 3600 ? `0:${duration(v).padStart(5, '0')}` : duration(v)) : decimals ? (comma ? v.toFixed(decimals).replace('.', ',') : v.toFixed(decimals)) : Math.round(v).toLocaleString(loc());
   const t0 = performance.now();
   let lastTick = 0;
   const step = (now) => {

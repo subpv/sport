@@ -2,7 +2,7 @@ import { loc, t } from '../i18n.js';
 // Body composition: gym body scans (InBody, Tanita, Boditrax...) read by the coach from a photo or PDF,
 // or typed in. Trends over time, and the coach uses them for plans. Private to you.
 import { get, post, patch, del, api, waitForJob, tz, serverUrl, token } from '../api.js';
-import { $, $$, esc, icon, modal, confirmBox, toast, empty } from '../ui.js';
+import { $, $$, esc, icon, modal, confirmBox, toast, empty, dec } from '../ui.js';
 import { aboutCard, bindAbout } from './about.js';
 
 const METRICS = [
@@ -25,7 +25,7 @@ const BOUNDS = { weight_kg: [30, 300], muscle_kg: [5, 150], fat_pct: [1, 75], fa
   minerals_kg: [0.5, 15], visceral: [1, 60], bmr_kcal: [500, 5000], bmi: [10, 80], score: [0, 100], metabolic_age: [5, 120] };
 const SEGMENTS = [['right_arm', 'Right arm'], ['left_arm', 'Left arm'], ['trunk', 'Trunk'], ['right_leg', 'Right leg'], ['left_leg', 'Left leg']];
 const M = Object.fromEntries(METRICS.map((m) => [m[0], m]));
-const fmt = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
+const fmt = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : dec(v, 1));
 const dateLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
 const fileUrl = (s, page = 0) => `${serverUrl()}/api/body/${s.id}/file?token=${encodeURIComponent(token())}${page ? `&page=${page}` : ''}`;
 

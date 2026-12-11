@@ -1,7 +1,7 @@
 import { get, del, saveActivity, api, tz } from '../api.js';
 import { Recorder, dist } from '../gps.js';
 import { liveMap } from '../map.js';
-import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
+import { $, $$, esc, mmss, dec, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
 import { sessionCard } from './home.js';
 import { gymLogger, gymStore } from './gymlog.js';
 import { celebrateSave } from '../celebrate.js';
@@ -120,9 +120,9 @@ function manualEntry() {
   modal(`<h2>${icon('pencil')} Manual activity</h2><form id="mf">
       ${sportChips('sport', 'run')}
       <label>${icon('pencil')} Title</label><input name="title" placeholder="Optional">
-      <label>${icon('calendar')} Start</label><input name="start" type="datetime-local" value="${now}" required>
+      <label>${icon('calendar')} Start time</label><input name="start" type="datetime-local" value="${now}" required>
       <div class="grid2" data-grid="2"><div><label>${icon('clock')} Minutes</label><input name="minutes" type="number" min="1" step="any" inputmode="decimal" required></div>
-      <div class="km-field"><label>${icon('route')} Km</label><input name="km" type="number" min="0" step="any" inputmode="decimal"></div></div>
+      <div class="km-field"><label>${icon('route')} Distance (km)</label><input name="km" type="number" min="0" step="any" inputmode="decimal"></div></div>
       <div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {
       bindChips(m);
@@ -242,8 +242,8 @@ function gpsRecorder(view, sport, session = null) {
     $('#dist').textContent = km(rec.distance);
     const cp = rec.currentPace();
     if (sport === 'ride') {
-      $('#pace').textContent = cp ? (3600 / cp).toFixed(1) : '–';
-      $('#avg').textContent = rec.moving > 0 && rec.distance > 0 ? ((rec.distance / rec.moving) * 3.6).toFixed(1) : '–';
+      $('#pace').textContent = cp ? dec(3600 / cp, 1) : '–';
+      $('#avg').textContent = rec.moving > 0 && rec.distance > 0 ? dec((rec.distance / rec.moving) * 3.6, 1) : '–';
     } else {
       $('#pace').textContent = cp && cp < 3600 ? mmss(cp) : '–';
       $('#avg').textContent = pace(rec.distance, rec.moving);
@@ -332,7 +332,7 @@ export function saveScreen(view, data, onSaved = () => {}, onResume = null, onDi
       ${data.sport === 'gym' ? '' : `<label>${icon('activity')} Sport</label>${sportChips('sport', data.sport, !!data.track)}`}
       <label>${icon('camera')} Photos & videos</label>
       <label class="upload-drop" id="drop" style="margin:0">${icon('cloud-upload')}<span id="dropText">Add</span><input type="file" name="files" accept="image/*,video/*" multiple hidden></label>
-      <label class="check"><input type="checkbox" name="private"> ${icon('lock')} Only me</label>
+      <label class="switch-row private-row"><span>${icon('lock')} Only me</span><input type="checkbox" class="switch" name="private"></label>
       <div class="row between" style="margin-top:14px">
         <div class="row">${onResume ? `<button type="button" class="btn ghost" id="resume">${icon('play')} Resume</button>` : ''}<button type="button" class="icon-btn" id="discard" title="Discard">${icon('trash-2')}</button></div>
         <button class="btn primary big" id="save">${icon('check')} Save</button>
