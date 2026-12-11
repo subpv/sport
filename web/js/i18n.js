@@ -255,7 +255,7 @@ const DE = {
 
 
   // found by crawling the app in German
-  'workouts': 'Trainings', 'sets': 'Sätze', 'km / week': 'km / Woche', 'admin': 'Admin', 'you': 'du', 'pace': 'Pace', 'avg': 'Ø',
+  'workout': 'Training', 'workouts': 'Trainings', 'sets': 'Sätze', 'km / week': 'km / Woche', 'admin': 'Admin', 'you': 'du', 'pace': 'Pace', 'avg': 'Ø',
   'kg lifted': 'kg gehoben', '(level)': '(Stufe)', '(years)': '(Jahre)', '(kcal)': '(kcal)', '5-hour window': '5-Stunden-Fenster',
   '7 days': '7 Tage', '30 days': '30 Tage', '1 year': '1 Jahr', 'No equipment yet. Tap': 'Noch keine Geräte. Tipp auf',
   "and remove what yours doesn't have.": 'und entferne, was deins nicht hat.', 'Toggle attribution': 'Quellenangaben anzeigen', 'Map marker': 'Kartenmarkierung',
