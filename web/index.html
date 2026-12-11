@@ -14,9 +14,35 @@
 <body>
   <div id="app">
     <nav id="nav" class="nav hidden"></nav>
-    <main id="view"></main>
+    <main id="view"><div class="boot"><img src="icons/logo.svg" alt="" width="84" height="84"><span class="spinner"></span></div></main>
   </div>
   <div id="toasts"></div>
+  <script>
+    // Start-up watchdog: if the app can't start (a script fails to load, an error before the
+    // first page), say so on screen with the reason, instead of leaving it blank.
+    (function () {
+      var errs = [];
+      var de = (localStorage.getItem('lang') || navigator.language || '').slice(0, 2) === 'de';
+      function show() {
+        if (window.__booted) return;
+        var v = document.getElementById('view');
+        if (!v) return;
+        var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+        v.innerHTML = '<div class="boot boot-err"><img src="icons/logo.svg" alt="" width="64" height="64">'
+          + '<h2>' + (de ? 'Sport startet nicht' : "Sport didn't start") + '</h2>'
+          + '<p class="muted small">' + (errs.length ? esc(errs.slice(-3).join(' · ')) : (de ? 'Keine Antwort beim Start.' : 'No answer while starting.')) + '</p>'
+          + '<p class="muted small">' + esc(localStorage.getItem('serverUrl') || location.origin) + '</p>'
+          + '<button class="btn primary" onclick="location.reload()">' + (de ? 'Neu laden' : 'Reload') + '</button>'
+          + '<button class="btn ghost" onclick="location.hash=\'#/server\';location.reload()">' + (de ? 'Server ändern' : 'Change server') + '</button></div>';
+      }
+      addEventListener('error', function (e) {
+        errs.push(e.message || (e.target && (e.target.src || e.target.href) ? 'Could not load ' + (e.target.src || e.target.href) : 'Error'));
+        if (!window.__booted) setTimeout(show, 300);
+      }, true);
+      addEventListener('unhandledrejection', function (e) { errs.push((e.reason && e.reason.message) || String(e.reason)); });
+      setTimeout(show, 20000);
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

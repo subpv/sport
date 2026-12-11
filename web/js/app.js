@@ -1,5 +1,5 @@
 import { token, serverUrl, isNative, flushOutbox, outbox } from './api.js';
-import { state, refreshMe } from './state.js';
+import { state, startMe } from './state.js';
 import { initReminders } from './reminders.js';
 import { initWidgets } from './widgets.js';
 import { startUpdateChecks } from './update.js';
@@ -54,7 +54,8 @@ async function route() {
   const id = ++renderId;
 
   if (!isPublic && !state.me) {
-    try { await refreshMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
+    if (!view.innerHTML.trim() || view.querySelector('.boot')) view.innerHTML = loading();
+    try { await startMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
     flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});
     initReminders();
     initWidgets();
@@ -82,8 +83,10 @@ async function route() {
     const c = await mod.render(fresh, { mode, params });
     if (id !== renderId) { if (typeof c === 'function') try { c(); } catch { /* ignore */ } return; }
     cleanup = c;
+    window.__booted = true;
   } catch (e) {
     if (id !== renderId) return;
+    window.__booted = true;
     console.error(e);
     fresh.innerHTML = errorBox(e) + retryBtn();
     bindRetry();

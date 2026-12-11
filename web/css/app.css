@@ -835,3 +835,8 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .ob-bday .ob-label { display: flex; align-items: center; gap: 6px; }
 .body-link { margin: 14px 0 0; text-decoration: none; color: inherit; }
 .bday-age .muted { font-weight: 500; }
+/* start-up: the logo while the app loads; the reason if it can't start */
+.boot { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 24px; }
+.boot img { border-radius: 22px; }
+.boot-err h2 { margin: 0; }
+.boot-err p { margin: 0; max-width: 320px; word-break: break-word; }

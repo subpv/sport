@@ -75,6 +75,8 @@ const cacheKey = (p) => `${token().slice(-16)}|${p}`; // per login
 const NO_CACHE = /^\/coach\/jobs\//; // live job status: never answer from the cache
 const cachePut = (p, data) => { if (!NO_CACHE.test(p)) store('cache', 'readwrite', (s) => s.put(data, cacheKey(p))).catch(() => {}); };
 const cacheGet = (p) => store('cache', 'readonly', (s) => s.get(cacheKey(p))).catch(() => undefined);
+/** The last saved answer for a GET, without asking the server (undefined if none). */
+export const cached = (p) => cacheGet(p);
 export const clearCache = () => store('cache', 'readwrite', (s) => s.clear()).catch(() => {});
 
 /** Online / offline: a body class and an event the UI listens to. Coming back online uploads the outbox. */
