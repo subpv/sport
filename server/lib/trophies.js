@@ -72,6 +72,39 @@ export const TROPHIES = [
 
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
 
+// How far a locked trophy is: { value, goal, unit, pct }. `lower`: a time to get under.
+const km1 = (m) => Math.floor(m / 100) / 10;
+const P = (value, goal, unit = '') => ({ value, goal, unit });
+const T = (best, goal) => ({ value: best ?? null, goal, unit: 'time', lower: true });
+const PROGRESS = {
+  'first-activity': (c) => P(c.count, 1), 'first-run': (c) => P(c.bySport.run.count, 1),
+  'first-gym': (c) => P(c.bySport.gym.count, 1), 'first-ride': (c) => P(c.bySport.ride.count, 1),
+  'all-rounder': (c) => P(c.sportsDone, 3),
+  'run-5k': (c) => P(km1(c.bySport.run.longest), 5, 'km'), 'run-10k': (c) => P(km1(c.bySport.run.longest), 10, 'km'),
+  'run-half': (c) => P(km1(c.bySport.run.longest), 21.1, 'km'), 'run-marathon': (c) => P(km1(c.bySport.run.longest), 42.2, 'km'),
+  'sub30-5k': (c) => T(c.best.run[5000], 1800), 'sub25-5k': (c) => T(c.best.run[5000], 1500), 'sub20-5k': (c) => T(c.best.run[5000], 1200),
+  'sub60-10k': (c) => T(c.best.run[10000], 3600), 'sub50-10k': (c) => T(c.best.run[10000], 3000),
+  'run-total-50': (c) => P(km1(c.bySport.run.distance), 50, 'km'), 'run-total-250': (c) => P(km1(c.bySport.run.distance), 250, 'km'),
+  'run-total-1000': (c) => P(km1(c.bySport.run.distance), 1000, 'km'), 'ride-total-500': (c) => P(km1(c.bySport.ride.distance), 500, 'km'),
+  'climb-1000': (c) => P(Math.floor(c.elevTotal), 1000, 'm'), 'climb-everest': (c) => P(Math.floor(c.elevTotal), 8849, 'm'),
+  'gym-10': (c) => P(c.bySport.gym.count, 10), 'gym-50': (c) => P(c.bySport.gym.count, 50),
+  'volume-10t': (c) => P(Math.floor(c.volumeTotal / 100) / 10, 10, 't'), 'volume-100t': (c) => P(Math.floor(c.volumeTotal / 100) / 10, 100, 't'),
+  'volume-1000t': (c) => P(Math.floor(c.volumeTotal / 100) / 10, 1000, 't'),
+  'bodyweight-bench': (c) => (c.bodyweight ? P(c.prs.bench || 0, c.bodyweight, 'kg') : null),
+  'long-haul': (c) => P(Math.floor(c.longestMoving), 7200, 'duration'),
+  'plan-5': (c) => P(c.planDone, 5), 'plan-25': (c) => P(c.planDone, 25), 'kudos-10': (c) => P(c.kudosReceived, 10),
+};
+for (const n of [10, 25, 50, 100, 200, 300, 500, 750, 1000]) PROGRESS[`count-${n}`] = (c) => P(c.count, n);
+for (const n of [2, 4, 8, 12, 26, 52]) PROGRESS[`wstreak-${n}`] = (c) => P(c.streaks.week.longest, n, 'weeks');
+
+export function progressOf(t, ctx) {
+  let p;
+  try { p = PROGRESS[t.id]?.(ctx); } catch { p = null; }
+  if (!p) return null;
+  const f = p.lower ? (p.value ? p.goal / p.value : 0) : p.value / p.goal;
+  return { ...p, pct: Math.max(0, Math.min(99, Math.floor(f * 100))) }; // 100 % only once it's earned
+}
+
 /** Estimated 1 rep max (Epley). */
 export const e1rm = (w, reps) => (reps <= 1 ? w : w * (1 + reps / 30));
 
@@ -171,9 +204,15 @@ export function redateTrophies(userId) {
 
 export const publicTrophy = ({ check, ...t }) => t;
 
-export function listTrophies(userId) {
+export function listTrophies(userId, { progress = false } = {}) {
   const got = new Map(db.prepare('SELECT trophy_id, unlocked_at, activity_id FROM trophies WHERE user_id = ?').all(userId).map((r) => [r.trophy_id, r]));
-  return TROPHIES.map((t) => ({ ...publicTrophy(t), unlocked_at: got.get(t.id)?.unlocked_at || null, activity_id: got.get(t.id)?.activity_id || null }));
+  const ctx = progress ? buildContext(userId) : null;
+  return TROPHIES.map((t) => {
+    const g = got.get(t.id);
+    const out = { ...publicTrophy(t), unlocked_at: g?.unlocked_at || null, activity_id: g?.activity_id || null };
+    if (ctx && !g) out.progress = progressOf(t, ctx);
+    return out;
+  });
 }
 
 export { localDate };

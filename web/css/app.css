@@ -715,3 +715,17 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .wday .wx.wet .i { color: #4da3ff; }
 .wday .wx:not(.wet) .i { color: #ffc94d; }
 .city-found { margin-top: 6px; }
+
+/* locked trophies: an orange ring shows how far you are */
+.medal-wrap { position: relative; width: 66px; height: 66px; margin: 0 auto 6px; display: grid; place-items: center; }
+.medal-wrap .medal { margin: 0; }
+.prog-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.prog-ring circle { fill: none; stroke: rgba(255,255,255,.08); stroke-width: 3.5; }
+.prog-ring .fg { stroke: var(--accent); stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(247,103,7,.5)); }
+.trophy.locked { opacity: 1; }
+.trophy.locked .medal, .trophy.locked b { opacity: .4; }
+.trophy.locked.going .medal, .trophy.locked.going b { opacity: .7; }
+.prog-text { display: block; margin-top: 3px; font-size: .72rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.trophy.locked .prog-text { opacity: .95; }
+.prog-bar { height: 8px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 24px 0; }
+.prog-bar div { height: 100%; background: var(--accent); border-radius: 8px; }

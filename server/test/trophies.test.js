@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'sport-trophy-'));
 const { db } = await import('../db.js');
-const { evaluateTrophies, redateTrophies } = await import('../lib/trophies.js');
+const { evaluateTrophies, redateTrophies, listTrophies } = await import('../lib/trophies.js');
 
 const user = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash) VALUES ('t', 'T', 'x')`).run().lastInsertRowid);
 const add = (start, tz = 0) => Number(db.prepare(`INSERT INTO activities (user_id, sport, title, start_time, tz_offset_min, elapsed_s, moving_s, distance_m)
@@ -52,4 +52,19 @@ test('week streak needs training on 2 different days a week', async () => {
   s = computeStreaks(0, 0, [twoAgo(1), twoAgo(3), lastWeek(1)]);
   assert.equal(s.week.current, 0);
   assert.equal(s.week.longest, 1);
+});
+
+test('locked trophies show how far you are', () => {
+  const u = Number(db.prepare(`INSERT INTO users (username, display_name, password_hash) VALUES ('p', 'P', 'x')`).run().lastInsertRowid);
+  for (const d of ['2026-05-04', '2026-05-06']) db.prepare(`INSERT INTO activities (user_id, sport, title, start_time, tz_offset_min, elapsed_s, moving_s, distance_m, bests)
+    VALUES (?, 'run', 'r', ?, 0, 4500, 4500, 12500, '{"5000":1920}')`).run(u, d + 'T08:00:00.000Z');
+  evaluateTrophies(u);
+  const by = Object.fromEntries(listTrophies(u, { progress: true }).map((t) => [t.id, t]));
+  assert.deepEqual(by['run-total-50'].progress, { value: 25, goal: 50, unit: 'km', pct: 50 }); // half the ring
+  assert.equal(by['run-half'].progress.pct, 59); // longest 12.5 of 21.1 km
+  assert.equal(by['sub30-5k'].progress.value, 1920);
+  assert.equal(by['sub30-5k'].progress.pct, 93); // 30:00 / 32:00
+  assert.equal(by['run-10k'].progress, undefined); // earned: no progress
+  assert.equal(by['night-owl'].progress, null); // yes/no trophy
+  assert.equal(listTrophies(u)['0'].progress, undefined); // friends don't see it
 });
