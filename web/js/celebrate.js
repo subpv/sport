@@ -14,14 +14,18 @@ export function haptic(kind) {
     success: [[0, 28, 70, 60], [0, 110, 0, 255]], // soft "da" then a firm "DUM"
     trophy: [[0, 18, 45, 18, 45, 24, 45, 70], [0, 70, 0, 130, 0, 190, 0, 255]], // rising
     pr: [[0, 40, 50, 40, 50, 90], [0, 160, 0, 200, 0, 255]],
+    streak: [[0, 30, 40, 40, 40, 55, 30, 120], [0, 120, 0, 170, 0, 220, 0, 255]], // a flame catching: three build-ups and a roar
   }[kind];
+  const fallback = () => {
+    const flat = { tick: 8, click: 15, heavy: 35, double: [15, 60, 15] }[kind] ?? wave?.[0].slice(1);
+    try { navigator.vibrate?.(flat); } catch { /* not allowed */ }
+  };
   if (h) {
-    if (wave) h.waveform({ timings: wave[0], amplitudes: wave[1] }).catch(() => {});
-    else h.effect({ name: kind }).catch(() => {});
+    // an app version without the native plugin rejects: then buzz the simple way
+    (wave ? h.waveform({ timings: wave[0], amplitudes: wave[1] }) : h.effect({ name: kind })).catch(fallback);
     return;
   }
-  const flat = { tick: 6, click: 12, heavy: 25, double: [12, 60, 12] }[kind] ?? wave?.[0].slice(1);
-  try { navigator.vibrate?.(flat); } catch { /* not allowed */ }
+  fallback();
 }
 
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
@@ -114,8 +118,8 @@ export async function celebrateSave(a, res = {}) {
       <div class="cele-stats">${stats.map(([label, value, unit]) => `<div><b data-v="${esc(value)}">${/\d/.test(value) ? '0' : esc(value)}</b>${unit ? `<small>${esc(unit)}</small>` : ''}<span>${esc(label)}</span></div>`).join('')}</div>
       ${c.streak ? `<div class="cele-pill streak">${icon('flame')}<span>${streakLine(c.streak)}</span></div>` : ''}
       <div class="cele-extra">
-        ${prs.map((p) => `<div class="cele-card pr">${icon('zap')}<div><small>New personal record</small><b>${distLabel(p.distance_m)} in ${duration(p.time_s)}</b><span>${isGerman() ? `${duration(p.previous_s - p.time_s)} schneller als vorher` : `${duration(p.previous_s - p.time_s)} faster than before`}</span></div></div>`).join('')}
-        ${trophies.map((t) => `<div class="cele-card trophy"><span class="medal ${esc(t.tier)}">${esc(t.icon)}</span><div><small>Trophy unlocked</small><b>${esc(t.name)}</b>${t.description ? `<span>${esc(t.description)}</span>` : ''}</div></div>`).join('')}
+        ${prs.map((p) => `<div class="cele-card cele-pr">${icon('zap')}<div><small>New personal record</small><b>${distLabel(p.distance_m)} in ${duration(p.time_s)}</b><span>${isGerman() ? `${duration(p.previous_s - p.time_s)} schneller als vorher` : `${duration(p.previous_s - p.time_s)} faster than before`}</span></div></div>`).join('')}
+        ${trophies.map((t) => `<div class="cele-card cele-trophy"><span class="medal ${esc(t.tier)}">${esc(t.icon)}</span><div><small>Trophy unlocked</small><b>${esc(t.name)}</b>${t.description ? `<span>${esc(t.description)}</span>` : ''}</div></div>`).join('')}
       </div>
     </div>
     <button class="btn primary big cele-go">${icon('check')} Continue</button>`;
@@ -136,15 +140,15 @@ export async function celebrateSave(a, res = {}) {
   el.classList.add('checked');
   if (!reduced()) confetti(fx, ...mark(), { count: 170 });
   await wait(380);
-  el.classList.add('stats');
+  el.classList.add('show-stats');
   el.querySelectorAll('.cele-stats b[data-v]').forEach((b, i) => setTimeout(() => countUp(b, b.dataset.v, 900, i === 0), i * 120));
   await wait(1000);
-  if (c.streak) { el.classList.add('streak'); haptic('click'); }
+  if (c.streak) { el.classList.add('show-streak'); haptic('streak'); }
   const cards = [...el.querySelectorAll('.cele-card')];
   for (const card of cards) {
     await wait(420);
     card.classList.add('show');
-    haptic(card.classList.contains('pr') ? 'pr' : 'trophy');
+    haptic(card.classList.contains('cele-pr') ? 'pr' : 'trophy');
     if (!reduced()) { const r = card.getBoundingClientRect(); confetti(fx, r.left + 34, r.top + r.height / 2, { count: 60, power: 0.6 }); }
   }
   await wait(300);
