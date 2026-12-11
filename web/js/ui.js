@@ -222,3 +222,35 @@ export const empty = (ic, text) => `<div class="empty">${icon(ic, 'xl')}<p>${tex
 export function uuid() {
   return crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16); });
 }
+
+/**
+ * 24-hour time field ("18:00"), the same on every phone: the native time picker shows AM/PM on some.
+ * Type the digits, the colon comes by itself.
+ */
+export const time24 = (attrs, value = '') => `<input ${attrs} class="time24" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="18:00" pattern="([01]?[0-9]|2[0-3]):[0-5][0-9]" value="${esc(value)}">`;
+/** "7:30" / "730" / "1830" / "18" -> "07:30" / "07:30" / "18:30" / "18:00", or '' if it is no time. */
+export function parseTime24(v) {
+  const s = String(v || '').trim().replace(/[.h]/g, ':');
+  let h, m;
+  if (s.includes(':')) [h, m = '0'] = s.split(':');
+  else if (/^\d{1,2}$/.test(s)) [h, m] = [s, '0'];
+  else if (/^\d{3,4}$/.test(s)) [h, m] = [s.slice(0, -2), s.slice(-2)];
+  else return '';
+  if (!/^\d{1,2}$/.test(h) || !/^\d{0,2}$/.test(m)) return '';
+  const H = Number(h), M = Number(m || 0);
+  return H <= 23 && M <= 59 ? `${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}` : '';
+}
+if (typeof document !== 'undefined') {
+  // four digits typed: put the colon in; leaving the field tidies it up ("730" -> "07:30")
+  document.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.classList?.contains('time24') && /^\d{4}$/.test(el.value)) el.value = `${el.value.slice(0, 2)}:${el.value.slice(2)}`;
+  });
+  document.addEventListener('blur', (e) => {
+    const el = e.target;
+    if (!el.classList?.contains('time24')) return;
+    const t = parseTime24(el.value);
+    if (t) el.value = t;
+  }, true);
+}
+

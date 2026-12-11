@@ -1,7 +1,7 @@
 import { get, del, saveActivity, api, tz, nativePlugin } from '../api.js';
 import { Recorder, dist } from '../gps.js';
 import { liveMap } from '../map.js';
-import { $, $$, esc, mmss, dec, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
+import { $, $$, esc, mmss, dec, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS, time24, parseTime24 } from '../ui.js';
 import { sessionCard } from './home.js';
 import { gymLogger, gymStore } from './gymlog.js';
 import { celebrateSave } from '../celebrate.js';
@@ -120,7 +120,8 @@ function manualEntry() {
   modal(`<h2>${icon('pencil')} Manual activity</h2><form id="mf">
       ${sportChips('sport', 'run')}
       <label>${icon('pencil')} Title</label><input name="title" placeholder="Optional">
-      <label>${icon('calendar')} Start time</label><input name="start" type="datetime-local" value="${now}" required>
+      <div class="grid2" data-grid="2"><div><label>${icon('calendar')} Date</label><input name="date" type="date" value="${now.slice(0, 10)}" required></div>
+      <div><label>${icon('clock')} Start time</label>${time24('name="time" required', now.slice(11, 16))}</div></div>
       <div class="grid2" data-grid="2"><div><label>${icon('clock')} Minutes</label><input name="minutes" type="number" min="1" step="any" inputmode="decimal" required></div>
       <div class="km-field"><label>${icon('route')} Distance (km)</label><input name="km" type="number" min="0" step="any" inputmode="decimal"></div></div>
       <div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
@@ -129,6 +130,9 @@ function manualEntry() {
       m.querySelector('#mf').onsubmit = async (e) => {
         e.preventDefault();
         const f = Object.fromEntries(new FormData(e.target));
+        const hm = parseTime24(f.time);
+        if (!hm) { toast('Enter a time like 18:00', 'error'); return; }
+        f.start = `${f.date}T${hm}`;
         const secs = Math.round(Number(f.minutes) * 60);
         if (!(await plausible(chipValue(m, 'sport'), Number(f.km || 0) * 1000, secs))) return;
         const act = { sport: chipValue(m, 'sport'), title: f.title || undefined, start_time: new Date(f.start).toISOString(), tz_offset_min: tz(), elapsed_s: secs, moving_s: secs, distance_m: Number(f.km || 0) * 1000, client_uuid: uuid() };

@@ -7,6 +7,7 @@ import { config } from '../config.js';
 import { authenticate, createToken, hashPassword, verifyPassword } from '../auth.js';
 import { computeStreaks } from '../lib/streaks.js';
 import { listTrophies } from '../lib/trophies.js';
+import { friendIds, relation, requestFriend, removeFriend } from '../lib/friends.js';
 
 const r = Router();
 const COLORS = ['#3ddc97', '#4f9dff', '#ff7a59', '#c084fc', '#facc15', '#f472b6', '#22d3ee', '#a3e635'];
@@ -55,7 +56,8 @@ r.post('/logout', (req, res) => {
 r.get('/me', (req, res) => {
   const tz = Number(req.query.tz || 0);
   const has_profile = !!db.prepare('SELECT 1 FROM coach_profiles WHERE user_id = ?').get(req.user.id);
-  res.json({ user: { ...req.user, has_profile }, streaks: computeStreaks(req.user.id, tz) });
+  const friend_requests = db.prepare(`SELECT COUNT(*) n FROM friendships WHERE friend_id = ? AND status = 'pending'`).get(req.user.id).n;
+  res.json({ user: { ...req.user, has_profile, friend_requests }, streaks: computeStreaks(req.user.id, tz) });
 });
 
 r.patch('/me', (req, res) => {
@@ -97,21 +99,45 @@ r.get('/avatars/:id', (req, res) => {
   res.set('Cache-Control', 'private, max-age=31536000, immutable').type('image/jpeg').sendFile(f);
 });
 
-/** Everyone on the server with their streaks: used for the "friends" strip + leaderboard. */
+/** You and your friends with their streaks: the "friends" strip on Home and the leaderboard. */
 r.get('/users', (req, res) => {
   const tz = Number(req.query.tz || 0);
-  const users = db.prepare('SELECT id, username, display_name, avatar_color, avatar_v FROM users ORDER BY display_name').all();
+  const ids = [req.user.id, ...friendIds(req.user.id)];
+  const users = db.prepare(`SELECT id, username, display_name, avatar_color, avatar_v FROM users WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY display_name`).all(...ids);
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+  // a friend's week only counts what they share; private activities stay private
   const weekly = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(distance_m),0) d, COALESCE(SUM(CASE WHEN moving_s > 0 THEN moving_s ELSE elapsed_s END),0) t
-                             FROM activities WHERE user_id = ? AND start_time >= ?`);
-  res.json(users.map((u) => ({ ...u, streaks: computeStreaks(u.id, tz), week: weekly.get(u.id, weekAgo) })));
+                             FROM activities WHERE user_id = ? AND start_time >= ? AND (visibility = 'everyone' OR user_id = ?)`);
+  res.json(users.map((u) => ({ ...u, streaks: computeStreaks(u.id, tz), week: weekly.get(u.id, weekAgo, req.user.id) })));
 });
+
+/** Everyone on this server, to find friends without swapping emails: name, picture and where you stand. */
+r.get('/friends', (req, res) => {
+  const all = db.prepare('SELECT id, username, display_name, avatar_color, avatar_v FROM users WHERE id != ? ORDER BY display_name COLLATE NOCASE').all(req.user.id)
+    .map((u) => ({ ...u, relation: relation(req.user.id, u.id) }));
+  res.json({
+    incoming: all.filter((u) => u.relation === 'received'),
+    friends: all.filter((u) => u.relation === 'friends'),
+    sent: all.filter((u) => u.relation === 'sent'),
+    others: all.filter((u) => u.relation === 'none'),
+  });
+});
+/** Ask to be friends (or say yes, if they asked you). */
+r.post('/friends/:id', (req, res) => {
+  const id = Number(req.params.id);
+  if (id === req.user.id || !db.prepare('SELECT 1 FROM users WHERE id = ?').get(id)) return res.status(404).json({ error: 'User not found' });
+  res.json({ relation: requestFriend(req.user.id, id) });
+});
+/** Say no, take back your request, or stop being friends. */
+r.delete('/friends/:id', (req, res) => res.json({ relation: removeFriend(req.user.id, Number(req.params.id)) }));
 
 r.get('/users/:id', (req, res) => {
   const u = db.prepare('SELECT id, username, display_name, avatar_color, avatar_v, created_at FROM users WHERE id = ?').get(req.params.id);
   if (!u) return res.status(404).json({ error: 'Not found' });
+  const rel = relation(req.user.id, u.id);
+  if (rel !== 'me' && rel !== 'friends') return res.json({ ...u, relation: rel }); // not friends: just who it is
   const trophies = listTrophies(u.id).filter((t) => t.unlocked_at);
-  res.json({ ...u, streaks: computeStreaks(u.id, Number(req.query.tz || 0)), trophies });
+  res.json({ ...u, relation: rel, streaks: computeStreaks(u.id, Number(req.query.tz || 0)), trophies });
 });
 
 export default r;

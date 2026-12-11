@@ -3,7 +3,7 @@ import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
 import { checkLive, liveStatus } from '../live.js';
 import { testCelebration } from '../celebrate.js';
-import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
+import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate, time24, parseTime24 } from '../ui.js';
 import { LANGS, lang, setLang, isGerman, t } from '../i18n.js';
 import { reminderSettings, setReminderSettings, remindersSupported, clearReminders } from '../reminders.js';
 import { widgetStatus, pinWidget, clearWidgets } from '../widgets.js';
@@ -325,7 +325,7 @@ function remindersCard() {
     <input type="checkbox" class="switch" data-rem="${k}" ${r[k] ? 'checked' : ''}></label>`;
   return `<div class="card rem-card"><label style="margin-top:0">${icon('bell')} Reminders</label>
     ${row('coach', 'sparkles', 'Coach sessions', 'On days with a planned session')}
-    <div class="rem-time ${r.coach ? '' : 'hidden'}" id="remTimeRow"><span class="small muted">${icon('clock')} Time of day</span><input type="time" id="remTime" value="${r.coachTime}"></div>
+    <div class="rem-time ${r.coach ? '' : 'hidden'}" id="remTimeRow"><span class="small muted">${icon('clock')} Time of day</span>${time24('id="remTime"', r.coachTime)}</div>
     ${row('streak', 'flame', 'Week streak', 'When you still need workouts this week')}
     ${row('weather', 'umbrella', 'Rain warnings', 'The evening before a rainy outdoor session')}
   </div>`;
@@ -337,5 +337,5 @@ function bindReminders() {
     if (c.dataset.rem === 'coach') document.getElementById('remTimeRow').classList.toggle('hidden', !c.checked);
   }));
   const t = document.getElementById('remTime');
-  t.onchange = () => { if (/^\d{2}:\d{2}$/.test(t.value)) { setReminderSettings({ coachTime: t.value }); toast('Saved', 'ok'); } };
+  t.onchange = () => { const v = parseTime24(t.value); if (v) { t.value = v; setReminderSettings({ coachTime: v }); toast('Saved', 'ok'); } else toast('Enter a time like 18:00', 'error'); };
 }

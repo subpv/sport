@@ -4,6 +4,7 @@ import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
 import { likeBtn, onLikeClick, flyoverFirst } from './feedcard.js';
+import { viewerLinks } from '../viewer.js';
 import { $, $$, esc, avatar, when, km, dec, num, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel } from '../ui.js';
 
 export async function render(view, { params }) {
@@ -17,7 +18,7 @@ export async function render(view, { params }) {
     ? [['clock', durationWords(t), 'Time'], ...(a.gym?.exercises?.length ? [['dumbbell', a.gym.exercises.length, 'Exercises'], ['weight', `${Math.round(a.volume_kg).toLocaleString(loc())}`, 'kg lifted']] : [])]
     : [['route', km(a.distance_m), 'km'], ['timer', duration(t), 'Moving'], ['gauge', pv, pu],
        ['trending-up', Math.round(a.elev_gain_m), 'm climb'], ['clock', duration(a.elapsed_s), 'Elapsed'],
-       [a.feeling ? FEELINGS[a.feeling - 1][0] : 'meh', a.feeling ? FEELINGS[a.feeling - 1][1] : '–', 'Feeling']];
+       ...(a.mine ? [[a.feeling ? FEELINGS[a.feeling - 1][0] : 'meh', a.feeling ? FEELINGS[a.feeling - 1][1] : '–', 'Feeling']] : [])]; // how it felt is yours alone
 
   view.innerHTML = `
     <div class="row nowrap" style="margin-bottom:12px"><button class="icon-btn" id="back" title="Back">${icon('arrow-left')}</button>
@@ -50,7 +51,7 @@ export async function render(view, { params }) {
     const waitLib = setInterval(() => { if (window.maplibregl) { clearInterval(waitLib); try { mk(false); } catch (e) { console.warn(e); } } }, 100);
     let terrainOn = false;
     $('#terrain').onclick = () => { terrainOn = !terrainOn; mk(terrainOn); $('#terrain').classList.toggle('primary', terrainOn); };
-    $('#fly').onclick = () => openFlyover(a);
+    $('#fly').onclick = () => openFlyover(a, () => watchFlyover(a));
   }
 
   $('#kudo').onclick = async () => {
@@ -106,6 +107,8 @@ export async function render(view, { params }) {
     };
   }
 
+  if ($('#media')) viewerLinks($('#media')); // photos open full screen in the app
+  if (a.mine && hasMap) watchFlyover(a); // a video the server is still making
   return () => map?.remove();
 }
 
@@ -150,9 +153,18 @@ function elevationSvg(track) {
     <div class="row between small muted"><span>Lowest ${Math.round(lo)} m</span><span>Highest ${Math.round(hi)} m</span></div>`;
 }
 
-const mediaHtml = (a) => flyoverFirst(a.media).map((m) => `<div class="m">${m.mime.startsWith('video')
-  ? `<video src="${mediaUrl(m.id)}" controls playsinline preload="metadata"></video>` : `<a href="${mediaUrl(m.id)}" target="_blank"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`}
-  ${m.kind === 'flyover' ? `<span class="tag">${icon('clapperboard')} 3D</span>` : ''}${a.mine ? `<button class="icon-btn" data-del-media="${m.id}">${icon('x')}</button>` : ''}</div>`).join('');
+/** Tiles: photos and videos as clean thumbnails (the flyover first and big); a tap opens them full screen. */
+const mediaHtml = (a) => {
+  const list = flyoverFirst(a.media);
+  return list.map((m, i) => {
+    const vid = m.mime.startsWith('video');
+    const size = list.length === 1 ? 'only' : i === 0 && vid && list.length > 2 ? 'big' : '';
+    return `<div class="m ${size}"><a href="${mediaUrl(m.id)}" data-view="media" data-mime="${esc(m.mime)}">${vid
+      ? `<video src="${mediaUrl(m.id)}#t=0.5" muted playsinline preload="metadata"></video><span class="m-play">${icon('play')}</span>`
+      : `<img src="${mediaUrl(m.id)}" loading="lazy" alt="">`}</a>
+      ${m.kind === 'flyover' ? `<span class="tag">${icon('clapperboard')} 3D</span>` : ''}${a.mine ? `<button class="m-del" data-del-media="${m.id}" title="Delete">${icon('x')}</button>` : ''}</div>`;
+  }).join('');
+};
 
 const commentsHtml = (list) => list.map((c) => `<div class="comment">${avatar({ id: c.user_id, display_name: c.display_name, avatar_color: c.avatar_color, avatar_v: c.avatar_v }, 32)}
   <div class="bubble"><b class="small">${esc(c.display_name)}</b> <span class="muted small">${when(sqlDate(c.created_at))}</span>
@@ -205,9 +217,11 @@ function shareModal(a) {
   });
 }
 
-// ---- 3D flyover: starts straight away; your own activities are recorded at the same time ----
-function openFlyover(a) {
-  const record = a.mine && 'MediaRecorder' in window;
+// ---- 3D flyover: plays straight away on the phone; the video itself is made by the server ----
+async function openFlyover(a, onQueued) {
+  const st = a.mine ? await get(`/activities/${a.id}/flyover`).catch(() => null) : null;
+  const server = !!st?.available;
+  const record = a.mine && !server && 'MediaRecorder' in window; // old servers: record on the phone as before
   const el = document.createElement('div');
   el.className = 'fly';
   el.innerHTML = `<div class="fly-map" id="flymap"></div>
@@ -220,32 +234,77 @@ function openFlyover(a) {
   let closed = false;
   const close = () => { closed = true; fo.destroy(); el.remove(); };
   $('#flyClose', el).onclick = close;
+  const again = `<button class="btn big" id="flyAgain" title="Replay">${icon('rotate-ccw')}</button>`;
+  const show = (html) => { bar.innerHTML = html + again; bar.classList.remove('hidden'); $('#flyAgain', el).onclick = () => { close(); openFlyover(a, onQueued); }; };
+  const shareBlob = async (blob) => {
+    const file = `${(a.title || 'flyover').replace(/[^\w-]+/g, '_')}-flyover.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+    try { const r = await shareFile(blob, file, { text: shareText(a), title: a.title }); if (r === 'downloaded') toast('Video saved', 'ok'); }
+    catch (e) { toast(e.message, 'error'); }
+  };
 
-  (async () => {
-    let blob = null;
-    try { blob = await fo.play(record); } catch (e) { if (!closed) toast(e.message, 'error'); }
-    if (closed) return;
-    status.classList.add('hidden');
-    const again = `<button class="btn big" id="flyAgain" title="Replay">${icon('rotate-ccw')}</button>`;
-    if (!blob) { bar.innerHTML = again; bar.classList.remove('hidden'); $('#flyAgain', el).onclick = () => { close(); openFlyover(a); }; return; }
-    const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-    const file = `${(a.title || 'flyover').replace(/[^\w-]+/g, '_')}-flyover.${ext}`;
-    bar.innerHTML = `<button class="btn primary big" id="flyShare">${icon('send')} Share</button>
-      <button class="btn teal big" id="flyPost">${icon('upload')} Post</button>${again}`;
-    bar.classList.remove('hidden');
-    $('#flyAgain', el).onclick = () => { close(); openFlyover(a); };
-    $('#flyShare', el).onclick = async () => {
-      try { const r = await shareFile(blob, file, { text: shareText(a), title: a.title }); if (r === 'downloaded') toast('Video saved', 'ok'); }
-      catch (e) { toast(e.message, 'error'); }
-    };
-    $('#flyPost', el).onclick = async () => {
-      const b = $('#flyPost', el); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
-      const fd = new FormData();
-      fd.append('kind', 'flyover');
-      fd.append('files', new File([blob], `flyover.${ext}`, { type: blob.type }));
-      try { await api('POST', `/activities/${a.id}/media`, fd); toast('Flyover posted', 'ok'); close(); location.reload(); }
-      catch (e) { toast(e.message, 'error'); b.disabled = false; b.innerHTML = `${icon('upload')} Post`; }
-    };
-  })();
+  let blob = null;
+  try { blob = await fo.play(record); } catch (e) { if (!closed) toast(e.message, 'error'); }
+  if (closed) return;
+  status.classList.add('hidden');
+
+  if (server) {
+    const now = await get(`/activities/${a.id}/flyover`).catch(() => st);
+    if (now.status === 'done' && now.media_id) {
+      show(`<button class="btn primary big" id="flyShare">${icon('send')} Share video</button>`);
+      $('#flyShare', el).onclick = async () => {
+        const b = $('#flyShare', el); b.disabled = true;
+        try { const r = await fetch(mediaUrl(now.media_id)); await shareBlob(await r.blob()); } catch (e) { toast(e.message, 'error'); }
+        b.disabled = false;
+      };
+    } else if (now.status === 'queued' || now.status === 'running') {
+      show(`<span class="fly-note">${icon('clapperboard')} The video is being made on the server</span>`);
+    } else {
+      show(`<button class="btn primary big" id="flyMake">${icon('clapperboard')} Make video</button>`);
+      $('#flyMake', el).onclick = async () => {
+        try {
+          await post(`/activities/${a.id}/flyover`);
+          toast('The server is making the video. It shows up with the activity when it is ready.', 'ok');
+          close(); onQueued?.();
+        } catch (e) { toast(e.message, 'error'); }
+      };
+    }
+    return;
+  }
+  if (!blob) { show(''); return; }
+  const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+  show(`<button class="btn primary big" id="flyShare">${icon('send')} Share</button>
+    <button class="btn teal big" id="flyPost">${icon('upload')} Post</button>`);
+  $('#flyShare', el).onclick = () => shareBlob(blob);
+  $('#flyPost', el).onclick = async () => {
+    const b = $('#flyPost', el); b.disabled = true; b.innerHTML = '<span class="spinner"></span>';
+    const fd = new FormData();
+    fd.append('kind', 'flyover');
+    fd.append('files', new File([blob], `flyover.${ext}`, { type: blob.type }));
+    try { await api('POST', `/activities/${a.id}/media`, fd); toast('Flyover posted', 'ok'); close(); location.reload(); }
+    catch (e) { toast(e.message, 'error'); b.disabled = false; b.innerHTML = `${icon('upload')} Post`; }
+  };
+}
+
+/** While the server makes the flyover video: a tile with its progress; the video replaces it when done. */
+function watchFlyover(a) {
+  let timer = null;
+  const tick = async () => {
+    const grid = $('#media');
+    if (!grid?.isConnected) return;
+    const st = await get(`/activities/${a.id}/flyover`).catch(() => null);
+    if (!st) return;
+    grid.querySelector('.m.pending')?.remove();
+    if (st.status === 'queued' || st.status === 'running') {
+      const pct = st.status === 'running' ? ` · ${Math.round(st.progress * 100)} %` : '';
+      grid.insertAdjacentHTML('afterbegin', `<div class="m pending"><span class="spinner"></span><small>3D video${pct}</small></div>`);
+      timer = setTimeout(tick, 4000);
+    } else if (st.status === 'done' && !a.media.some((m) => m.id === st.media_id)) {
+      a.media = (await get(`/activities/${a.id}`)).media;
+      grid.innerHTML = mediaHtml(a);
+      toast('The 3D video is ready', 'ok');
+    } else if (st.status === 'error') toast(`3D video: ${st.error}`, 'error');
+  };
+  tick();
+  return () => clearTimeout(timer);
 }
 

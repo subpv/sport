@@ -242,6 +242,22 @@ if (!hasColumn('users', 'avatar_v')) db.exec('ALTER TABLE users ADD COLUMN avata
 // Metric only: drop the old mile best effort from activities saved by earlier versions.
 db.exec(`UPDATE activities SET bests = json_remove(bests, '$."1609"') WHERE bests LIKE '%"1609"%'`);
 if (!hasColumn('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT'); // en | de, for the coach's replies
+// Friends: user_id asked friend_id; 'pending' until accepted. Only friends see each other's activities and stats.
+db.exec(`CREATE TABLE IF NOT EXISTS friendships (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  friend_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status      TEXT NOT NULL DEFAULT 'pending',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  accepted_at TEXT,
+  PRIMARY KEY (user_id, friend_id)
+)`);
+// Garmin/Strava activities you deleted in Sport: the next sync must not bring them back.
+db.exec(`CREATE TABLE IF NOT EXISTS deleted_imports (
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_uuid TEXT NOT NULL,
+  deleted_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, client_uuid)
+)`);
 if (!hasColumn('coach_profiles', 'birthdate')) db.exec('ALTER TABLE coach_profiles ADD COLUMN birthdate TEXT'); // YYYY-MM-DD; age follows from it
 if (!hasColumn('body_scans', 'files')) db.exec('ALTER TABLE body_scans ADD COLUMN files TEXT'); // more pages of the same scan: [{file, mime}]
 if (!hasColumn('coach_profiles', 'city')) db.exec('ALTER TABLE coach_profiles ADD COLUMN city TEXT'); // for the weather

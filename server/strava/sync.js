@@ -158,6 +158,7 @@ export async function syncUser(userId) {
       if (batch.length < 200) break;
     }
     const fresh = list.filter((a) => a?.id && !db.prepare('SELECT 1 FROM activities WHERE user_id = ? AND client_uuid = ?').get(userId, `strava-${a.id}`))
+      .filter((a) => !db.prepare('SELECT 1 FROM deleted_imports WHERE user_id = ? AND client_uuid = ?').get(userId, `strava-${a.id}`)) // you deleted it
       .sort((a, b) => Date.parse(a.start_date) - Date.parse(b.start_date));
 
     for (const a of fresh) {

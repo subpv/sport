@@ -254,6 +254,41 @@ function at({ pts, d }, dist) {
   return { lat: a[0] + (b[0] - a[0]) * f, lon: a[1] + (b[1] - a[1]) * f, t: a[3] + (b[3] - a[3]) * f, i: lo };
 }
 
+/** Title, stats and name at the bottom of the flyover video, sized for a phone screen. */
+function drawFlyOverlay(ctx, w, h, s, activity) {
+  const u = Math.min(w, h) / 100; // 1% of the short side
+  const pad = 5 * u, font = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const fit = (txt, weight, size, max) => { // shrink long titles to one line
+    let px = size;
+    do { ctx.font = `${weight} ${px}px ${font}`; px -= u * 0.4; } while (ctx.measureText(txt).width > max && px > size * 0.5);
+  };
+  ctx.save();
+  const panel = 46 * u;
+  const g = ctx.createLinearGradient(0, h - panel, 0, h);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.85)');
+  ctx.fillStyle = g; ctx.fillRect(0, h - panel, w, panel);
+  ctx.textBaseline = 'alphabetic'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = u;
+
+  // stats: big values with small labels, three equal columns
+  const [pv, pu] = paceParts(activity.sport, s.dist, s.t);
+  const stats = [[km(s.dist), 'km'], [duration(s.t), t('Time')], [pv, pu]];
+  const colW = (w - 2 * pad) / 3, valY = h - pad - 5 * u, labY = h - pad;
+  stats.forEach(([v, l], i) => {
+    const x = pad + i * colW;
+    ctx.fillStyle = '#fff'; fit(v, 800, 9 * u, colW - 2 * u); ctx.fillText(v, x, valY);
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `600 ${3.6 * u}px ${font}`; ctx.fillText(l, x, labY);
+  });
+  // title and athlete above
+  ctx.fillStyle = '#fff'; fit(activity.title || '', 800, 7 * u, w - 2 * pad);
+  ctx.fillText(activity.title || '', pad, valY - 13 * u);
+  ctx.fillStyle = ACCENT; ctx.font = `700 ${4 * u}px ${font}`;
+  ctx.fillText(activity.user?.display_name || '', pad, valY - 22 * u);
+  // map data credit
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = `500 ${2.2 * u}px ${font}`; ctx.textAlign = 'right';
+  ctx.fillText('© OpenStreetMap', w - 2 * u, 3.5 * u);
+  ctx.restore();
+}
+
 /**
  * Animated 3D replay of a route. Returns { play(record) -> Promise<Blob|null>, destroy() }.
  * When record is true the map canvas plus a stats overlay is captured to a video file.
@@ -271,13 +306,7 @@ export function flyover(container, activity) {
   container.append(overlay);
 
   const loaded = new Promise((res) => map.on('load', () => {
-    addTerrain(map, 1.5);
-    map.addSource('full', { type: 'geojson', data: geo(lngLat(prep.pts)) });
-    map.addLayer({ id: 'full', type: 'line', source: 'full', paint: { 'line-color': '#ffffff', 'line-width': 4, 'line-opacity': 0.6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
-    map.addSource('done', { type: 'geojson', data: geo([]) });
-    map.addLayer({ id: 'done', type: 'line', source: 'done', paint: { 'line-color': ACCENT, 'line-width': 6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
-    map.addSource('head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 9, 'circle-color': ACCENT, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+    flyLayers(map, prep);
     map.once('idle', res); setTimeout(res, 2500); // don't wait forever for every terrain tile
   }));
 
@@ -285,41 +314,6 @@ export function flyover(container, activity) {
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitIdle = (max = 4000) => Promise.race([new Promise((r) => map.once('idle', r)), wait(max)]);
-
-  /** Title, stats and name at the bottom of the video, sized for a phone screen. */
-  function drawOverlay(ctx, w, h, s) {
-    const u = Math.min(w, h) / 100; // 1% of the short side
-    const pad = 5 * u, font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-    const fit = (txt, weight, size, max) => { // shrink long titles to one line
-      let px = size;
-      do { ctx.font = `${weight} ${px}px ${font}`; px -= u * 0.4; } while (ctx.measureText(txt).width > max && px > size * 0.5);
-    };
-    ctx.save();
-    const panel = 46 * u;
-    const g = ctx.createLinearGradient(0, h - panel, 0, h);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.85)');
-    ctx.fillStyle = g; ctx.fillRect(0, h - panel, w, panel);
-    ctx.textBaseline = 'alphabetic'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = u;
-
-    // stats: big values with small labels, three equal columns
-    const [pv, pu] = paceParts(activity.sport, s.dist, s.t);
-    const stats = [[km(s.dist), 'km'], [duration(s.t), t('Time')], [pv, pu]];
-    const colW = (w - 2 * pad) / 3, valY = h - pad - 5 * u, labY = h - pad;
-    stats.forEach(([v, l], i) => {
-      const x = pad + i * colW;
-      ctx.fillStyle = '#fff'; fit(v, 800, 9 * u, colW - 2 * u); ctx.fillText(v, x, valY);
-      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `600 ${3.6 * u}px ${font}`; ctx.fillText(l, x, labY);
-    });
-    // title and athlete above
-    ctx.fillStyle = '#fff'; fit(activity.title || '', 800, 7 * u, w - 2 * pad);
-    ctx.fillText(activity.title || '', pad, valY - 13 * u);
-    ctx.fillStyle = ACCENT; ctx.font = `700 ${4 * u}px ${font}`;
-    ctx.fillText(activity.user?.display_name || '', pad, valY - 22 * u);
-    // map data credit
-    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = `500 ${2.2 * u}px ${font}`; ctx.textAlign = 'right';
-    ctx.fillText('© OpenStreetMap', w - 2 * u, 3.5 * u);
-    ctx.restore();
-  }
 
   async function play(record = false) {
     await loaded;
@@ -339,7 +333,7 @@ export function flyover(container, activity) {
     let state = { dist: 0, t: 0 };
     const frame = () => {
       overlay.innerHTML = `<strong>${esc(activity.title)}</strong><span>${km(state.dist)} km · ${duration(state.t)} · ${paceLabel(activity.sport, state.dist, state.t)}</span>`;
-      if (cctx) { cctx.drawImage(canvas, 0, 0); drawOverlay(cctx, comp.width, comp.height, state); }
+      if (cctx) { cctx.drawImage(canvas, 0, 0); drawFlyOverlay(cctx, comp.width, comp.height, state, activity); }
     };
     map.on('render', frame);
 
@@ -386,3 +380,110 @@ export function flyover(container, activity) {
 
   return { map, play, stop: () => (stopped = true), destroy: () => { stopped = true; map.remove(); } };
 }
+
+/** The route layers of the flyover: the whole route faint, the part done in orange, a dot at the head. */
+function flyLayers(map, prep) {
+  addTerrain(map, 1.5);
+  map.addSource('full', { type: 'geojson', data: geo(lngLat(prep.pts)) });
+  map.addLayer({ id: 'full', type: 'line', source: 'full', paint: { 'line-color': '#ffffff', 'line-width': 4, 'line-opacity': 0.6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+  map.addSource('done', { type: 'geojson', data: geo([]) });
+  map.addLayer({ id: 'done', type: 'line', source: 'done', paint: { 'line-color': ACCENT, 'line-width': 6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+  map.addSource('head', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'head', type: 'circle', source: 'head', paint: { 'circle-radius': 9, 'circle-color': ACCENT, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3 } });
+}
+
+/**
+ * The same flyover frame by frame, for the server to turn into a video (web/flyover.html in headless
+ * Chromium). Every frame waits until its tiles are drawn, so a slow machine makes a slower render,
+ * never a stuttering video. Returns { ready -> Promise<frame count>, frame(k) -> Promise<JPEG base64> }.
+ */
+export function flyoverRender(container, activity, fps = 30) {
+  const prep = prepare(activity.track);
+  const map = new maplibregl.Map({
+    container, style: STYLE_URL, bounds: bounds(activity.track), fitBoundsOptions: { padding: 60 },
+    attributionControl: false, interactive: false, fadeDuration: 0, maxPitch: 80,
+    canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,
+  });
+  const comp = document.createElement('canvas');
+  const cctx = comp.getContext('2d', { willReadFrequently: true }); // a CPU canvas: copying the map in is ~0 ms instead of ~700
+  let frames = [];
+  // where each point is along the drawn line (gaps included), for the orange "done" part as a gradient
+  const along = [0];
+  for (let i = 1; i < prep.pts.length; i++) along.push(along[i - 1] + hav(prep.pts[i - 1], prep.pts[i]));
+  const lineLen = along.at(-1) || 1;
+  const progressOf = (cur) => Math.min(1, (along[cur.i] + hav(prep.pts[cur.i], [cur.lat, cur.lon])) / lineLen);
+
+  const ease = (p) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+  const lerp = (a, b, f) => a + (b - a) * f;
+  const turn = (a, b, f) => a + ((((b - a) % 360) + 540) % 360 - 180) * f;
+  const mix = (a, b, f) => ({ center: [lerp(a.center[0], b.center[0], f), lerp(a.center[1], b.center[1], f)], zoom: lerp(a.zoom, b.zoom, f), pitch: lerp(a.pitch, b.pitch, f), bearing: turn(a.bearing, b.bearing, f) });
+
+  /** Camera, route progress and overlay numbers for every frame, like the live flyover's timing. */
+  function plan() {
+    const c = map.cameraForBounds(bounds(prep.pts), { padding: 60 }) || { center: map.getCenter(), zoom: map.getZoom() };
+    const over = { center: [c.center.lng ?? c.center[0], c.center.lat ?? c.center[1]], zoom: c.zoom, pitch: 0, bearing: 0 };
+    const start = at(prep, 0), ahead = at(prep, Math.min(prep.total, 250));
+    let camBearing = bearing([start.lat, start.lon], [ahead.lat, ahead.lon]);
+    const first = { center: [start.lon, start.lat], zoom: 15.5, pitch: 62, bearing: camBearing };
+    const main = Math.min(45, Math.max(16, 10 + (prep.total / 1000) * 2.2));
+    const total = { dist: prep.total, t: activity.moving_s || activity.elapsed_s || 0 };
+    const out = [];
+    const n = (sec) => Math.round(sec * fps);
+    const startHead = [start.lon, start.lat], endHead = lngLat(prep.pts).at(-1);
+    for (let k = 0; k < n(2); k++) out.push({ cam: mix(over, first, ease(k / n(2))), prog: 0, head: null, s: { dist: 0, t: 0 } });
+    for (let k = 0; k < n(0.3); k++) out.push({ cam: first, prog: 0, head: startHead, s: { dist: 0, t: 0 } });
+    const smooth = 1 - 0.96 ** (60 / fps); // the live flyover turns 4% per frame at 60 fps
+    let last = first;
+    for (let k = 0; k <= n(main); k++) {
+      const dist = ease(k / n(main)) * prep.total;
+      const cur = at(prep, dist);
+      const look = at(prep, Math.min(prep.total, dist + Math.max(150, prep.total * 0.03)));
+      camBearing = turn(camBearing, bearing([cur.lat, cur.lon], [look.lat, look.lon]), smooth);
+      last = { center: [cur.lon, cur.lat], zoom: 15.5, pitch: 62, bearing: camBearing };
+      out.push({ cam: last, prog: progressOf(cur), head: [cur.lon, cur.lat], s: { dist, t: cur.t - prep.pts[0][3] } });
+    }
+    const e = map.cameraForBounds(bounds(prep.pts), { padding: 60, bearing: camBearing }) || c;
+    const end = { center: [e.center.lng ?? e.center[0], e.center.lat ?? e.center[1]], zoom: e.zoom - 0.3, pitch: 45, bearing: camBearing };
+    for (let k = 1; k <= n(2.5); k++) out.push({ cam: mix(last, end, ease(k / n(2.5))), prog: 1, head: endHead, s: total });
+    for (let k = 0; k < n(0.8); k++) out.push({ cam: end, prog: 1, head: endHead, s: total });
+    return out;
+  }
+
+  const ready = new Promise((res) => map.on('load', () => {
+    // like flyLayers, but the done part is a gradient on the same line (changing it needs no new data,
+    // so one render per frame) and the dot is drawn on top in 2D
+    addTerrain(map, 1.5);
+    map.addSource('full', { type: 'geojson', data: geo(lngLat(prep.pts)), lineMetrics: true });
+    map.addLayer({ id: 'full', type: 'line', source: 'full', paint: { 'line-color': '#ffffff', 'line-width': 4, 'line-opacity': 0.6 }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    map.addLayer({ id: 'done', type: 'line', source: 'full', paint: { 'line-width': 6, 'line-gradient': doneGradient(0) }, layout: { 'line-join': 'round', 'line-cap': 'round' } });
+    const go = () => { if (frames.length) return; frames = plan(); comp.width = map.getCanvas().width; comp.height = map.getCanvas().height; res(frames.length); };
+    map.once('idle', go); setTimeout(go, 20000);
+  }));
+
+  function doneGradient(p) {
+    const clear = 'rgba(247,103,7,0)';
+    if (p <= 0) return ['interpolate', ['linear'], ['line-progress'], 0, clear, 1, clear];
+    if (p >= 1) return ['interpolate', ['linear'], ['line-progress'], 0, ACCENT, 1, ACCENT];
+    return ['step', ['line-progress'], ACCENT, p, clear];
+  }
+
+  let shown = -1;
+  async function frame(k) {
+    const f = frames[Math.min(k, frames.length - 1)];
+    map.jumpTo(f.cam);
+    if (f.prog !== shown) { map.setPaintProperty('done', 'line-gradient', doneGradient(f.prog)); shown = f.prog; }
+    map.triggerRepaint();
+    await idle(map, 6000); // every tile of this view, or give up after 6 s
+    cctx.drawImage(map.getCanvas(), 0, 0);
+    if (f.head) { // the dot at the head, where the map puts that point (terrain included)
+      const pt = map.project(f.head), r = comp.width / map.getCanvas().clientWidth;
+      cctx.beginPath(); cctx.arc(pt.x * r, pt.y * r, 9 * r, 0, Math.PI * 2);
+      cctx.fillStyle = ACCENT; cctx.fill(); cctx.lineWidth = 3 * r; cctx.strokeStyle = '#fff'; cctx.stroke();
+    }
+    drawFlyOverlay(cctx, comp.width, comp.height, f.s, activity);
+    return comp.toDataURL('image/jpeg', 0.9).split(',')[1];
+  }
+
+  return { ready, frame, map };
+}
+

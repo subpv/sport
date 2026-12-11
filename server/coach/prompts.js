@@ -12,7 +12,7 @@ Principles:
   whether a goal (build muscle, lose fat) is working, and big left/right differences in segmental lean mass for
   unilateral work. Scans vary with hydration, so judge trends, not single readings.
 - If a weather forecast is given, take it into account for outdoor sessions (rain, storms, heat, wind).
-- Use metric units. Keep language short, concrete and motivating. No medical diagnoses.`;
+- Use metric units and 24-hour times (18:00, never 6 pm). Keep language short, concrete and motivating. No medical diagnoses.`;
 
 const EXERCISE_SCHEMA = `{ "name": string, "equipment": string, "sets": integer, "reps": string (e.g. "8" or "8-10" or "30s"), "weight_kg": number|null (null for bodyweight), "rest_s": integer, "notes": string }`;
 

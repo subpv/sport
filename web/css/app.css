@@ -305,11 +305,17 @@ th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: u
 .fc-send { appearance: none; border: 0; background: none; color: var(--accent); padding: 4px; cursor: pointer; display: grid; place-items: center; }
 .fc-send .i { width: 20px; height: 20px; }
 .comment .bubble { background: var(--bg2); padding: 8px 12px; border-radius: 14px; flex: 1; position: relative; }
-.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
-.media-grid .m { position: relative; }
-.media-grid img, .media-grid video { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #000; display: block; }
-.media-grid .m .icon-btn { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,.6); color: #fff; padding: 5px; }
-.media-grid .tag { position: absolute; left: 6px; bottom: 6px; font-size: .7rem; background: rgba(0,0,0,.65); padding: 2px 7px; border-radius: 8px; display: inline-flex; gap: 4px; align-items: center; }
+.media-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.media-grid .m { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: #000; }
+.media-grid .m.only { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
+.media-grid .m.big { grid-column: span 2; grid-row: span 2; }
+.media-grid .m > a { position: absolute; inset: 0; display: block; }
+.media-grid img, .media-grid video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.media-grid .m-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(0,0,0,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; display: grid; place-items: center; border: 1.5px solid rgba(255,255,255,.35); }
+.media-grid .m-play .i { width: 20px; height: 20px; margin-left: 3px; fill: currentColor; }
+.media-grid .m-del { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.media-grid .m-del .i { width: 15px; height: 15px; }
+.media-grid .tag { position: absolute; left: 8px; top: 8px; font-size: .7rem; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); padding: 3px 8px; border-radius: 999px; display: inline-flex; gap: 4px; align-items: center; pointer-events: none; }
 .media-grid .tag .i { width: 12px; height: 12px; }
 .kudos-row { display: flex; align-items: center; gap: 10px; }
 /* your own activity: kudos only show the count */
@@ -846,3 +852,35 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .boot-err h2 { margin: 0; }
 .boot-err p { margin: 0; max-width: 320px; word-break: break-word; }
 .private-row { margin-top: 14px; padding: 10px 0; }
+
+/* full-screen viewer for photos, scans and PDFs (viewer.js) */
+.viewer { position: fixed; inset: 0; z-index: 300; background: #000; animation: fade .15s; }
+.viewer .v-track { display: flex; width: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.viewer .v-track::-webkit-scrollbar { display: none; }
+.viewer .v-slide { flex: 0 0 100%; height: 100%; overflow: auto; scroll-snap-align: start; touch-action: pan-x pan-y; scrollbar-width: none; }
+.viewer .v-slide.zoomed { overscroll-behavior: contain; }
+.viewer .v-zoom { width: 100%; min-height: 100%; display: grid; place-items: center; }
+.viewer .v-zoom > img, .viewer .v-zoom > video { width: 100%; max-height: 100vh; object-fit: contain; user-select: none; -webkit-user-select: none; }
+.viewer .v-slide.zoomed .v-zoom > img { max-height: none; }
+.viewer .v-pdf { width: 100%; padding: calc(56px + var(--safe-t)) 0 calc(24px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.viewer .v-pdf canvas { width: 100%; height: auto; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.5); }
+.viewer .v-pdf .spinner { margin-top: 30vh; }
+.viewer .v-bar { position: fixed; top: 0; left: 0; right: 0; padding: calc(8px + var(--safe-t)) 10px 8px 16px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(rgba(0,0,0,.6), transparent); pointer-events: none; }
+.viewer .v-bar > * { pointer-events: auto; }
+.viewer .v-count { color: rgba(255,255,255,.8); font-size: .9rem; font-weight: 600; }
+.viewer .v-close { background: rgba(255,255,255,.14); color: #fff; width: 40px; height: 40px; border-radius: 50%; }
+.media-grid a[data-view], .scan-file[data-view] { cursor: zoom-in; }
+.media-grid .m.pending { display: grid; place-content: center; justify-items: center; gap: 8px; background: var(--card-2, #232b3a); color: var(--muted, #9aa4b2); font-size: .75rem; text-align: center; padding: 8px; }
+.fly-note { display: inline-flex; align-items: center; gap: 8px; background: rgba(0,0,0,.6); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: .9rem; }
+
+/* friends: requests, find friends, a count while someone waits for your answer */
+.has-req { position: relative; }
+.has-req::after { content: attr(data-req); position: absolute; top: 2px; right: 10px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff; font-size: .65rem; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bg); }
+a.card.has-req::after { top: 12px; right: 12px; min-width: 22px; height: 22px; font-size: .75rem; border-radius: 11px; }
+.req-card { border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.req-card h3 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+.lb.person { cursor: default; grid-template-columns: 40px 1fr auto; }
+.friends-strip .add-friend { color: var(--muted); }
+.friends-strip .avatar.add { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1.5px dashed var(--muted); color: var(--muted); }
+.find-friends { gap: 12px; align-items: center; }
+.find-friends > .i { width: 26px; height: 26px; color: var(--accent); }

@@ -31,7 +31,11 @@ r.patch('/gyms/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// Gyms and their equipment are shared by everyone (you train at the same places); only whoever added a gym can remove it.
 r.delete('/gyms/:id', (req, res) => {
+  const g = db.prepare('SELECT created_by FROM gyms WHERE id = ?').get(req.params.id);
+  if (!g) return res.status(404).json({ error: 'Gym not found' });
+  if (g.created_by != null && g.created_by !== req.user.id) return res.status(403).json({ error: 'Only the person who added this gym can delete it' });
   db.prepare('DELETE FROM gyms WHERE id = ?').run(req.params.id);
   res.json({ ok: true });
 });

@@ -8,7 +8,9 @@ import { config } from '../config.js';
 import { cleanTrack, summarize, bestEfforts, splits, downsample } from '../lib/geo.js';
 import { evaluateTrophies } from '../lib/trophies.js';
 import { computeStreaks } from '../lib/streaks.js';
+import { flyoverAvailable, flyoverStatus, queueFlyover } from '../lib/flyover.js';
 import { hydrationFor } from '../lib/hydration.js';
+import { FRIEND_IDS, areFriends } from '../lib/friends.js';
 
 const r = Router();
 export const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
@@ -58,7 +60,7 @@ export function present(a, viewerId, full = false) {
     id: a.id, sport: a.sport, title: a.title, description: a.description,
     start_time: a.start_time, tz_offset_min: a.tz_offset_min,
     elapsed_s: a.elapsed_s, moving_s: a.moving_s, distance_m: a.distance_m, elev_gain_m: a.elev_gain_m,
-    volume_kg: a.volume_kg, feeling: a.feeling, visibility: a.visibility, plan_session_id: a.plan_session_id, source: a.source || null,
+    volume_kg: a.volume_kg, visibility: a.visibility, source: a.source || null,
     bests: json(a.bests, {}),
     gym,
     route: track.length > 1 ? downsample(track, full ? 400 : 120) : null,
@@ -69,6 +71,8 @@ export function present(a, viewerId, full = false) {
     media: db.prepare('SELECT id, kind, mime FROM media WHERE activity_id = ? ORDER BY id').all(a.id),
     mine: a.user_id === viewerId,
   };
+  // how it felt and the coach plan behind it are only for the athlete, not for friends
+  if (out.mine) Object.assign(out, { feeling: a.feeling, plan_session_id: a.plan_session_id });
   if (!full && out.comment_count) out.comments_preview = commentsOf(a.id, viewerId, 3); // the feed shows the newest right away
   if (full) {
     out.track = track;
@@ -82,17 +86,19 @@ export function present(a, viewerId, full = false) {
 
 const SELECT = `SELECT a.*, u.display_name, u.username, u.avatar_color, u.avatar_v FROM activities a JOIN users u ON u.id = a.user_id`;
 
+/** Yours, or a friend's shared activity. Strangers on the server see nothing. */
 function loadVisible(id, viewerId) {
   const a = db.prepare(`${SELECT} WHERE a.id = ?`).get(id);
-  if (!a || (a.visibility === 'private' && a.user_id !== viewerId)) return null;
+  if (!a) return null;
+  if (a.user_id !== viewerId && (a.visibility === 'private' || !areFriends(a.user_id, viewerId))) return null;
   return a;
 }
 
 // ---- feed ---------------------------------------------------------------
 r.get('/activities', (req, res) => {
   const limit = Math.min(50, Number(req.query.limit) || 20);
-  const params = [req.user.id];
-  let where = `(a.visibility = 'everyone' OR a.user_id = ?)`;
+  const params = [req.user.id, req.user.id, req.user.id];
+  let where = `(a.user_id = ? OR (a.visibility = 'everyone' AND a.user_id IN (${FRIEND_IDS})))`; // you and your friends
   if (req.query.user) { where += ' AND a.user_id = ?'; params.push(Number(req.query.user)); }
   if (req.query.sport) { where += ' AND a.sport = ?'; params.push(String(req.query.sport)); }
   if (req.query.before) { where += ' AND a.start_time < ?'; params.push(String(req.query.before)); }
@@ -153,7 +159,7 @@ export function createActivity(userId, b, { source = null } = {}) {
     volume_kg: Math.round(volumeOf(gym)),
     feeling: b.feeling ? Math.min(5, Math.max(1, Math.round(b.feeling))) : null,
     visibility: b.visibility === 'private' ? 'private' : 'everyone',
-    plan_session_id: Number(b.plan_session_id) || null,
+    plan_session_id: db.prepare('SELECT id FROM plan_sessions WHERE id = ? AND user_id = ?').get(Number(b.plan_session_id) || 0, userId)?.id ?? null, // only your own plan
     client_uuid: b.client_uuid ? String(b.client_uuid).slice(0, 64) : null,
     source,
   };
@@ -216,8 +222,10 @@ r.patch('/activities/:id', (req, res) => {
 });
 
 r.delete('/activities/:id', async (req, res) => {
-  const a = db.prepare('SELECT id FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  const a = db.prepare('SELECT id, source, client_uuid FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!a) return res.status(404).json({ error: 'Activity not found' });
+  // deleted on purpose: Garmin/Strava syncs must not import it again
+  if (a.source && a.client_uuid) db.prepare('INSERT OR IGNORE INTO deleted_imports (user_id, client_uuid) VALUES (?, ?)').run(req.user.id, a.client_uuid);
   const files = db.prepare('SELECT filename FROM media WHERE activity_id = ?').all(a.id);
   db.prepare('DELETE FROM activities WHERE id = ?').run(a.id);
   db.prepare('DELETE FROM trophies WHERE user_id = ? AND activity_id = ?').run(req.user.id, a.id);
@@ -227,6 +235,20 @@ r.delete('/activities/:id', async (req, res) => {
 });
 
 // ---- media (photos, your own videos, generated 3D flyovers) ---------------
+// The 3D flyover video is made on the server (lib/flyover.js); the owner asks, everyone can watch it.
+r.get('/activities/:id/flyover', async (req, res) => {
+  const a = db.prepare('SELECT id FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!a) return res.status(404).json({ error: 'Activity not found' });
+  res.json({ available: await flyoverAvailable(), ...flyoverStatus(a.id) });
+});
+r.post('/activities/:id/flyover', async (req, res) => {
+  const a = db.prepare('SELECT id, track FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
+  if (!a) return res.status(404).json({ error: 'Activity not found' });
+  if (!a.track) return res.status(400).json({ error: 'This activity has no GPS track' });
+  if (!(await flyoverAvailable())) return res.status(503).json({ error: 'This server cannot make videos' });
+  res.status(202).json({ available: true, ...queueFlyover(a.id) });
+});
+
 r.post('/activities/:id/media', upload.array('files', 10), (req, res) => {
   const a = db.prepare('SELECT id FROM activities WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!a) {
@@ -243,7 +265,7 @@ r.post('/activities/:id/media', upload.array('files', 10), (req, res) => {
 
 r.get('/media/:id', (req, res) => {
   const m = db.prepare('SELECT m.*, a.visibility, a.user_id owner FROM media m JOIN activities a ON a.id = m.activity_id WHERE m.id = ?').get(req.params.id);
-  if (!m || (m.visibility === 'private' && m.owner !== req.user.id)) return res.status(404).end();
+  if (!m || (m.owner !== req.user.id && (m.visibility === 'private' || !areFriends(m.owner, req.user.id)))) return res.status(404).end();
   res.type(m.mime);
   res.sendFile(join(mediaDir, m.filename), { maxAge: '30d', immutable: true });
 });

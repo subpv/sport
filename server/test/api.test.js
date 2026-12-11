@@ -86,6 +86,16 @@ test('comments show in the feed and can be liked by others', async () => {
   const cid = card.comments_preview[0].id;
   assert.equal((await call('POST', `/comments/${cid}/like`)).status, 400, 'not your own');
   token = (await call('POST', '/login', { username: 'bob', password: 'secret1' })).body.token;
+  // bob and alice aren't friends yet: alice's run is hidden from him
+  assert.equal((await call('POST', `/comments/${cid}/like`)).status, 404);
+  const alice = (await call('GET', '/friends')).body.others.find((u) => u.username === 'alice');
+  assert.equal((await call('POST', `/friends/${alice.id}`)).body.relation, 'sent');
+  token = mine;
+  assert.equal((await call('GET', '/me')).body.user.friend_requests, 1);
+  const bob = (await call('GET', '/friends')).body.incoming.find((u) => u.username === 'bob');
+  assert.ok(bob, 'alice sees the request');
+  assert.equal((await call('POST', `/friends/${bob.id}`)).body.relation, 'friends', 'asking back = accepting');
+  token = (await call('POST', '/login', { username: 'bob', password: 'secret1' })).body.token;
   assert.deepEqual((await call('POST', `/comments/${cid}/like`)).body, { likes: 1, liked: true });
   const seen = (await call('GET', `/activities/${a.id}`)).body.comments.find((c) => c.id === cid);
   assert.equal(seen.likes, 1); assert.equal(seen.liked, true);
@@ -307,4 +317,75 @@ test('coach feedback is only written when the chat is opened, once per workout',
   assert.ok(a.id && j.result.reply.startsWith('**'), 'the reply names the workout');
   assert.equal((await call('GET', '/coach/messages')).body.length, before + 1);
   assert.equal((await call('POST', '/coach/feedback', {})).body.job, null, 'not twice for the same workout');
+});
+
+test("one athlete's data never reaches another (Jonas stays Jonas, Erik stays Erik)", async () => {
+  const as = (tk) => async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tk}` }, body: body ? JSON.stringify(body) : undefined });
+    const text = await r.text();
+    let json = null; try { json = JSON.parse(text); } catch { /* files */ }
+    return { status: r.status, body: json };
+  };
+  const reg = async (name) => (await call('POST', '/register', { username: name + Date.now(), password: 'secret1', invite: 'secret' })).body.token;
+  const jonas = as(await reg('jonas')), erik = as(await reg('erik'));
+  await jonas('PUT', '/coach/profile', { sports: ['run'] });
+  await erik('PUT', '/coach/profile', { sports: ['run'] });
+  const track = Array.from({ length: 300 }, (_, i) => [52 + i * 0.00003, 4.9, 10, i * 2, 0]);
+  const now = new Date().toISOString();
+  const priv = (await jonas('POST', '/activities', { sport: 'run', track, start_time: now, visibility: 'private', client_uuid: `j1-${Date.now()}` })).body.activity;
+  const pub = (await jonas('POST', '/activities', { sport: 'run', track, start_time: now, client_uuid: `j2-${Date.now()}` })).body.activity;
+  await jonas('PATCH', `/activities/${pub.id}`, { feeling: 2 });
+  await jonas('POST', '/coach/chat', { message: 'My knee hurts, secret' });
+  const scan = (await jonas('POST', '/body', { measured_at: now.slice(0, 10), data: { weight_kg: 80 } })).body;
+  assert.ok(scan.id, 'scan saved');
+  const pj = (await jonas('POST', '/coach/plan', { weeks: 1 })).body.job;
+  for (let k = 0; k < 100 && !['done', 'error'].includes((await jonas('GET', `/coach/jobs/${pj}`)).body.status); k++) await new Promise((r) => setTimeout(r, 100));
+
+  // private things: not found for Erik
+  assert.equal((await erik('GET', `/activities/${priv.id}`)).status, 404);
+  assert.ok(!(await erik('GET', '/activities?limit=50')).body.some((a) => a.id === priv.id), 'not in the feed');
+  assert.equal((await erik('PATCH', `/activities/${pub.id}`, { title: 'hacked' })).status, 404);
+  assert.equal((await erik('DELETE', `/activities/${pub.id}`)).status, 404);
+  assert.equal((await erik('GET', `/activities/${pub.id}/flyover`)).status, 404);
+  assert.equal((await erik('POST', `/activities/${pub.id}/flyover`)).status, 404);
+  assert.ok(!(await erik('GET', '/coach/messages')).body.some((m) => /knee/.test(m.content)), 'coach chat is private');
+  assert.equal((await erik('GET', `/body/${scan.id}/file`)).status, 404);
+  assert.equal((await erik('DELETE', `/body/${scan.id}`)).status, 404);
+  assert.equal((await erik('PATCH', `/body/${scan.id}`, { data: { weight_kg: 1 } })).status, 404);
+  assert.ok(!JSON.stringify((await erik('GET', '/body')).body).includes('"weight_kg":80'), 'body scans are private');
+  assert.equal((await erik('GET', '/coach/profile')).body.sports.length, 1);
+
+  // strangers see nothing at all, not even the shared post
+  assert.equal((await erik('GET', `/activities/${pub.id}`)).status, 404);
+  const jonasId = (await jonas('GET', '/me')).body.user.id, erikId = (await erik('GET', '/me')).body.user.id;
+  assert.equal((await erik('GET', `/stats?user=${jonasId}`)).status, 404);
+  assert.equal((await erik('GET', `/users/${jonasId}`)).body.streaks, undefined);
+  assert.ok(!(await erik('GET', '/users')).body.some((u) => u.id === jonasId), 'not in the friends strip');
+  assert.ok((await erik('GET', '/friends')).body.others.some((u) => u.id === jonasId), 'but listed to send a request');
+  // Erik asks, Jonas first declines, then they become friends
+  await erik('POST', `/friends/${jonasId}`);
+  assert.equal((await jonas('DELETE', `/friends/${erikId}`)).body.relation, 'none', 'declined');
+  assert.equal((await erik('GET', `/activities/${pub.id}`)).status, 404);
+  await erik('POST', `/friends/${jonasId}`);
+  assert.equal((await jonas('POST', `/friends/${erikId}`)).body.relation, 'friends', 'accepted');
+
+  // shared things: the public post and the streak, but not how it felt
+  const seen = (await erik('GET', `/activities/${pub.id}`)).body;
+  assert.equal(seen.id, pub.id);
+  assert.equal(seen.feeling, undefined, 'feeling is only for the athlete');
+  assert.equal((await jonas('GET', `/activities/${pub.id}`)).body.feeling, 2);
+  const friends = (await erik('GET', '/users')).body;
+  assert.equal(friends.find((u) => u.id === jonasId).week.n, 1, "the private run doesn't show in Jonas' week for Erik");
+  assert.ok(friends.find((u) => u.id === jonasId).streaks.week, 'streaks are shared');
+  const st = (await erik('GET', `/stats?user=${jonasId}`)).body;
+  assert.ok(!JSON.stringify(st).includes(`"id":${priv.id},`), 'stats of others leave private activities out');
+
+  // Erik can't hang his activity on Jonas' plan
+  const plan = (await jonas('GET', '/coach/upcoming')).body.sessions?.[0];
+  assert.ok(plan, 'Jonas has a plan');
+  {
+    const a = (await erik('POST', '/activities', { sport: 'run', elapsed_s: 900, plan_session_id: plan.id, client_uuid: `e1-${Date.now()}` })).body.activity;
+    assert.equal(a.plan_session_id, null);
+    assert.equal((await erik('GET', `/coach/sessions/${plan.id}`)).status, 404);
+  }
 });

@@ -3,6 +3,7 @@ import { get, tz, outbox, flushOutbox } from '../api.js';
 import { state, refreshMe } from '../state.js';
 import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, duration, durationWords, toast, weatherChip, weatherWarn } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
+import { friendButtons, bindFriendButtons, markRequests } from './friends.js';
 import { useSessions } from '../reminders.js';
 import { askFeelings, initFeelAsk } from '../feel-ask.js';
 
@@ -106,11 +107,22 @@ export async function render(view) {
     })).join('') + (next && !todays.some((s) => !s.activity_id) ? sessionCard(next, { label: niceDate(next.date) }) : '');
   }).catch(() => {});
 
-  get(`/users?tz=${tz()}`).then((users) => {
-    if (users.length < 2 || !$('#friends')) return;
-    $('#friends').innerHTML = `<div class="sec-title"><span>Friends</span><a href="#/friends" class="icon-btn">${icon('trophy')}</a></div>
-      <div class="friends-strip">${users.map((u) => { const n = u.streaks.week.current; return `<a href="#/athlete/${u.id}"><span class="pic-ring ${n ? 'on' : ''}">${avatar(u, 50)}</span><span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span>${n ? `<span class="streak-tag" title="${n} week streak">${icon('flame')}${n}</span>` : ''}</a>`; }).join('')}</div>`;
-  }).catch(() => {});
+  // friends: requests waiting for your answer, then the strip (or a way to find some)
+  const friendsBox = async () => {
+    const [users, fr] = await Promise.all([get(`/users?tz=${tz()}`), get('/friends')]);
+    const el = $('#friends');
+    if (!el) return;
+    markRequests(fr.incoming.length);
+    const req = fr.incoming.map((u) => `<div class="card req-card row nowrap">${avatar(u, 44)}<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">${esc(u.display_name)}</b><div class="small muted">wants to be friends</div></div><span class="row nowrap" style="gap:6px">${friendButtons(u)}</span></div>`).join('');
+    const others = users.filter((u) => u.id !== state.me.id);
+    el.innerHTML = req + (others.length
+      ? `<div class="sec-title"><span>Friends</span><a href="#/friends" class="icon-btn">${icon('trophy')}</a></div>
+      <div class="friends-strip">${users.map((u) => { const n = u.streaks.week.current; return `<a href="#/athlete/${u.id}"><span class="pic-ring ${n ? 'on' : ''}">${avatar(u, 50)}</span><span class="ellipsis" style="max-width:60px">${esc(u.display_name.split(' ')[0])}</span>${n ? `<span class="streak-tag" title="${n} week streak">${icon('flame')}${n}</span>` : ''}</a>`; }).join('')}
+        <a href="#/friends" class="add-friend"><span class="pic-ring"><span class="avatar add">${icon('user-plus')}</span></span><span>Add</span></a></div>`
+      : fr.others.length || fr.sent.length ? `<a class="card row nowrap find-friends" href="#/friends">${icon('user-plus')}<div class="grow"><b>Add friends</b><div class="small muted">${fr.sent.length ? 'Waiting for an answer. Add more people from this server.' : 'See each other\'s workouts and streaks.'}</div></div><span class="chev">${icon('chevron-right')}</span></a>` : '');
+  };
+  friendsBox().catch(() => {});
+  bindFriendButtons($('#friends'), () => { friendsBox(); last = null; load(); }); // a new friend: their posts show up
 
   const feed = $('#feed');
   bindFeed(feed);

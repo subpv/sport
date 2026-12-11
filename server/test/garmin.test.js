@@ -64,6 +64,11 @@ test('garmin link, import, dedupe, mfa, relink, unlink', async () => {
 
   r = await call('/garmin/sync', { method: 'POST', token });
   assert.equal(r.body.imported, 0, 'second sync imports nothing new');
+  // deleted in Sport on purpose: the next sync must not bring it back
+  assert.equal((await call(`/activities/${gym.id}`, { method: 'DELETE', token })).status, 200);
+  r = await call('/garmin/sync', { method: 'POST', token });
+  assert.equal(r.body.imported, 0, 'a deleted Garmin activity stays deleted');
+  assert.equal((await call(`/activities/${gym.id}`, { token })).status, 404);
 
   // secrets at rest: no plain tokens or password in the database
   const raw = readFileSync(join(dir, 'sport.db')).toString('latin1');

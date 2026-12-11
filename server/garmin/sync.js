@@ -105,7 +105,8 @@ export async function syncUser(userId) {
       if (page.length < PAGE || page.some((a) => gmt(a.startTimeGMT) < from)) break;
     }
     const fresh = list.filter((a) => a?.activityId && gmt(a.startTimeGMT) >= from)
-      .filter((a) => !db.prepare('SELECT 1 FROM activities WHERE client_uuid = ?').get(`garmin-${a.activityId}`))
+      .filter((a) => !db.prepare('SELECT 1 FROM activities WHERE client_uuid = ?').get(`garmin-${a.activityId}`)) // ids are unique across the server
+      .filter((a) => !db.prepare('SELECT 1 FROM deleted_imports WHERE user_id = ? AND client_uuid = ?').get(userId, `garmin-${a.activityId}`)) // you deleted it
       .sort((a, b) => gmt(a.startTimeGMT) - gmt(b.startTimeGMT)); // oldest first, so streaks/trophies build up in order
 
     for (const g of fresh) {

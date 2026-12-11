@@ -159,7 +159,7 @@ const HANDLERS = {
   async feedback(userId, { activity_id }) {
     const a = db.prepare('SELECT * FROM activities WHERE id = ? AND user_id = ?').get(activity_id, userId);
     if (!a) return null;
-    const ps = a.plan_session_id ? db.prepare('SELECT title, details FROM plan_sessions WHERE id = ?').get(a.plan_session_id) : null;
+    const ps = a.plan_session_id ? db.prepare('SELECT title, details FROM plan_sessions WHERE id = ? AND user_id = ?').get(a.plan_session_id, userId) : null;
     const g = json(a.gym, null);
     const text = [
       `${a.sport} "${a.title}", ${(a.distance_m / 1000).toFixed(2)} km, moving ${Math.round((a.moving_s || a.elapsed_s) / 60)} min, +${Math.round(a.elev_gain_m)} m`,

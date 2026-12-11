@@ -4,6 +4,7 @@ import { loc, t } from '../i18n.js';
 import { get, post, patch, del, api, waitForJob, tz, serverUrl, token } from '../api.js';
 import { $, $$, esc, icon, modal, confirmBox, toast, empty, dec } from '../ui.js';
 import { aboutCard, bindAbout } from './about.js';
+import { viewerLinks } from '../viewer.js';
 
 const METRICS = [
   ['weight_kg', 'Weight', 'kg', 'scale', 0],
@@ -176,7 +177,7 @@ function editModal(s, rerender, latest = null) {
   const field = ([k, label, unit]) => `<div><label>${label}${unit ? ` <span class="muted">(${unit})</span>` : ''}</label><input name="${k}" type="number" step="any" inputmode="decimal" min="${BOUNDS[k][0]}" max="${BOUNDS[k][1]}" value="${d[k] ?? ''}" placeholder="${latest?.data[k] ?? ''}"></div>`;
   const segField = ([k, label]) => `<div><label>${label}</label><input name="seg_${k}" type="number" step="any" inputmode="decimal" min="0.1" max="80" value="${d.segments?.[k] ?? ''}"></div>`;
   modal(`<h2>${icon('scale')} ${s ? 'Body scan' : 'Enter values'}</h2>
-    ${s?.has_file ? `<div class="scan-pages ${s.pages > 1 ? 'multi' : ''}">${(s.page_mimes?.length ? s.page_mimes : [s.mime]).map((mime, i) => `<a class="scan-file" href="${fileUrl(s, i)}" target="_blank" rel="noopener">${mime === 'application/pdf' ? `${icon('file-up')} Open PDF` : `<img src="${fileUrl(s, i)}" alt="Scan">`}</a>`).join('')}</div>` : ''}
+    ${s?.has_file ? `<div class="scan-pages ${s.pages > 1 ? 'multi' : ''}">${(s.page_mimes?.length ? s.page_mimes : [s.mime]).map((mime, i) => `<a class="scan-file" href="${fileUrl(s, i)}" data-view="scan" data-mime="${esc(mime)}">${mime === 'application/pdf' ? `${icon('file-up')} Open PDF` : `<img src="${fileUrl(s, i)}" alt="Scan">`}</a>`).join('')}</div>` : ''}
     ${s?.status === 'ok' && s.has_file ? `<p class="small muted" style="margin:6px 0 0">${icon('sparkles')} Read by the coach. Check the numbers against the printout.</p>` : ''}
     <form id="bf">
       <div class="grid2"><div><label>${icon('calendar')} Date</label><input name="measured_at" type="date" value="${s?.measured_at || today}" max="${today}" required></div>
@@ -188,6 +189,7 @@ function editModal(s, rerender, latest = null) {
       <div class="row end" style="margin-top:16px">${s ? `<button type="button" class="btn danger ghost" id="bdel">${icon('trash-2')}</button><span class="grow"></span>` : ''}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div>
     </form>`, {
     onMount: (m, close) => {
+      viewerLinks(m); // the scan opens full screen in the app, PDFs too
       $('#bf', m).onsubmit = async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
