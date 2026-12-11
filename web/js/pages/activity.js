@@ -5,7 +5,7 @@ import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
 import { likeBtn, onLikeClick, flyoverFirst } from './feedcard.js';
 import { viewerLinks } from '../viewer.js';
-import { $, $$, esc, avatar, when, km, dec, num, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel } from '../ui.js';
+import { $, $$, esc, avatar, when, km, dec, num, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel, NO_POSTER } from '../ui.js';
 
 export async function render(view, { params }) {
   const a = await get(`/activities/${params[0]}`);
@@ -160,7 +160,7 @@ const mediaHtml = (a) => {
     const vid = m.mime.startsWith('video');
     const size = list.length === 1 ? 'only' : i === 0 && vid && list.length > 2 ? 'big' : '';
     return `<div class="m ${size}"><a href="${mediaUrl(m.id)}" data-view="media" data-mime="${esc(m.mime)}">${vid
-      ? `<video src="${mediaUrl(m.id)}#t=0.5" muted playsinline preload="metadata"></video><span class="m-play">${icon('play')}</span>`
+      ? `<video src="${mediaUrl(m.id)}#t=0.5" poster="${NO_POSTER}" muted playsinline preload="metadata"></video><span class="m-play">${icon('play')}</span>`
       : `<img src="${mediaUrl(m.id)}" loading="lazy" alt="">`}</a>
       ${m.kind === 'flyover' ? `<span class="tag">${icon('clapperboard')} 3D</span>` : ''}${a.mine ? `<button class="m-del" data-del-media="${m.id}" title="Delete">${icon('x')}</button>` : ''}</div>`;
   }).join('');

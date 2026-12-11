@@ -2,7 +2,7 @@ import { loc } from '../i18n.js';
 // Activity card used in the home feed and on athlete pages.
 import { post, patch, mediaUrl } from '../api.js';
 import { state } from '../state.js';
-import { esc, avatar, when, km, num, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast, feelPicker } from '../ui.js';
+import { esc, avatar, when, km, num, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast, feelPicker, NO_POSTER } from '../ui.js';
 import { staticMap } from '../map.js';
 
 export function statsHtml(a) {
@@ -64,7 +64,7 @@ function carousel(a) {
   const media = all.slice(fly.length);
   const h = a.route ? 240 : 340;
   const slide = (m) => (m.mime.startsWith('video')
-      ? `<div class="car-slide vid"><video src="${mediaUrl(m.id)}#t=0.5" muted playsinline loop preload="metadata"></video><span class="car-play">${icon('play')}</span></div>`
+      ? `<div class="car-slide vid"><video src="${mediaUrl(m.id)}#t=0.5" poster="${NO_POSTER}" muted playsinline loop preload="metadata"></video><span class="car-play">${icon('play')}</span></div>`
       : `<a class="car-slide" href="#/activity/${a.id}"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`);
   const items = [
     ...fly.map(slide),

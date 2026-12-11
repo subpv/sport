@@ -254,3 +254,9 @@ if (typeof document !== 'undefined') {
   }, true);
 }
 
+
+/** A see-through poster for <video>: without one, Android shows its own grey play-button picture while loading. */
+export const NO_POSTER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+// Video tiles shimmer like the rest of the skeletons until their first frame is there.
+document.addEventListener('loadeddata', (e) => { if (e.target.tagName === 'VIDEO') e.target.classList.add('ready'); }, true);
+document.addEventListener('error', (e) => { if (e.target.tagName === 'VIDEO') e.target.classList.add('ready'); }, true);

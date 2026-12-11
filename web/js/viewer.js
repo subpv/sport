@@ -1,7 +1,7 @@
 // Photos, scans and PDFs open right here in the app, full screen, instead of in the browser.
 // Swipe sideways between files, pinch or double-tap to zoom, back button or ✕ to close.
 // PDFs are drawn with pdf.js (web/vendor), loaded only the first time one is opened.
-import { icon, onBack, toast } from './ui.js';
+import { icon, onBack, toast, NO_POSTER } from './ui.js';
 import { token } from './api.js';
 
 let pdfjs = null;
@@ -29,7 +29,7 @@ export function openViewer(items, start = 0) {
   el.className = 'viewer';
   el.innerHTML = `<div class="v-track">${items.map((it, i) => `<div class="v-slide" data-i="${i}"><div class="v-zoom">${
     it.mime === 'application/pdf' ? '<div class="v-pdf"><span class="spinner"></span></div>'
-      : it.mime?.startsWith('video') ? `<video src="${it.url}" controls playsinline ${i === start ? 'autoplay' : ''}></video>`
+      : it.mime?.startsWith('video') ? `<video src="${it.url}" poster="${NO_POSTER}" controls playsinline ${i === start ? 'autoplay' : ''}></video>`
         : `<img src="${it.url}" alt="" draggable="false">`}</div></div>`).join('')}</div>
     <div class="v-bar"><span class="v-count" data-noi18n>${items.length > 1 ? `${start + 1}/${items.length}` : ''}</span>
       <button class="icon-btn v-close" title="Close">${icon('x')}</button></div>`;
