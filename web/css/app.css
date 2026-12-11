@@ -51,6 +51,16 @@ button { font: inherit; }
 /* map data credit: tiny text in the corner instead of the ⓘ button */
 .map-credit { position: absolute; right: 6px; bottom: 4px; z-index: 2; font-size: 9px; line-height: 1; color: rgba(255,255,255,.45); text-shadow: 0 0 3px rgba(0,0,0,.6); pointer-events: auto; text-decoration: none; }
 
+/* offline: small pill under the status bar */
+#offline { position: fixed; z-index: 250; top: calc(6px + var(--safe-t)); left: 50%; transform: translate(-50%, -150%); opacity: 0; transition: transform .3s, opacity .3s;
+  display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #2a2f3a; color: #ffb366; border: 1px solid rgba(255,179,102,.35); font-size: .75rem; font-weight: 600; pointer-events: none; white-space: nowrap; }
+#offline .i { width: 14px; height: 14px; }
+body.offline #offline { transform: translate(-50%, 0); opacity: 1; }
+body.offline #view { padding-top: calc(44px + var(--safe-t)); } /* room for the pill */
+body.offline:has(.rec, .cele) #offline { opacity: 0; } /* recording screen and save celebration: full screen */
+.pending-card { display: flex; gap: 12px; align-items: flex-start; border-color: rgba(255,179,102,.35); }
+.pending-card > .i { width: 26px; height: 26px; color: #ffb366; flex: none; margin-top: 2px; }
+
 /* ---------- layout ---------- */
 /* Edge-to-edge on Android: keep scrolled content from showing through the status bar. */
 body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); background: var(--bg); z-index: 45; pointer-events: none; }

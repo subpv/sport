@@ -1,7 +1,7 @@
 import { loc, isGerman } from '../i18n.js';
-import { get, tz } from '../api.js';
+import { get, tz, outbox, flushOutbox } from '../api.js';
 import { state, refreshMe } from '../state.js';
-import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, durationWords } from '../ui.js';
+import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, duration, durationWords, toast } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -44,6 +44,9 @@ const sumWeek = (totals) => Object.values(totals.week || {}).reduce((a, t) => ({
 
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
+let renderPending = () => {};
+window.addEventListener('sport:outbox', () => renderPending());
+
 export async function render(view) {
   const me = state.me;
   view.innerHTML = `
@@ -57,10 +60,22 @@ export async function render(view) {
       <div id="friends"></div>
     </aside><section class="home-main">
       <div class="sec-title"><span>Feed</span>${icon('activity')}</div>
+      <div id="pending"></div>
       <div id="feed">${loading()}</div>
       <div class="row" style="justify-content:center"><button class="btn ghost hidden" id="more">${icon('chevron-right')} More</button></div>
     </section></div>`;
   view.classList.add('wide');
+
+  // Activities saved without internet: shown until they are uploaded.
+  renderPending = () => {
+    const el = $('#pending'); if (!el) return;
+    const list = outbox();
+    el.innerHTML = list.length ? `<div class="card pending-card">${icon('cloud-upload')}<div class="grow"><b>${list.length === 1 ? '1 activity waiting to upload' : `${list.length} activities waiting to upload`}</b>
+      <div class="small muted">${list.map((a) => esc(`${SPORTS[a.sport]?.label || 'Activity'} · ${a.distance_m ? `${km(a.distance_m)} km` : duration(a.moving_s || a.elapsed_s)}`)).slice(0, 3).join('<br>')}</div><div class="small muted">Uploads automatically when you're online.</div></div>
+      <button class="btn sm" id="upNow">${icon('refresh-cw')}</button></div>` : '';
+    $('#upNow')?.addEventListener('click', async () => { const n = await flushOutbox(); if (!n) toast("Still offline. It'll upload later.", 'error'); });
+  };
+  renderPending();
 
   view.querySelectorAll('.quick button').forEach((b) => (b.onclick = () => (location.hash = `#/record/${b.dataset.sport}`)));
 

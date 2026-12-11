@@ -1,4 +1,4 @@
-import { token, serverUrl, isNative, flushOutbox } from './api.js';
+import { token, serverUrl, isNative, flushOutbox, outbox } from './api.js';
 import { state, refreshMe } from './state.js';
 import { startUpdateChecks } from './update.js';
 import { startI18n } from './i18n.js';
@@ -96,7 +96,22 @@ if (matchMedia('(pointer: coarse)').matches) {
   document.addEventListener('focusin', (e) => { if (typing(e.target)) document.body.classList.add('kb-open'); });
   document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.classList.remove('kb-open'); }, 50));
 }
-window.addEventListener('online', async () => { const n = await flushOutbox(); if (n) toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok'); });
+// Offline: a small pill at the top; pages show what was saved on the phone. Saved activities
+// upload as soon as the server can be reached again (checked when the phone says it's online,
+// when the app comes back to the front, and every minute while something is waiting).
+const uploadNow = async () => {
+  if (!token() || !outbox().length) return;
+  const n = await flushOutbox().catch(() => 0);
+  if (n) toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok');
+};
+const pill = document.createElement('div');
+pill.id = 'offline';
+pill.innerHTML = `${icon('wifi-off')} <span>Offline · showing saved data</span>`;
+document.body.append(pill);
+window.addEventListener('sport:online', (e) => { if (e.detail) uploadNow(); });
+window.addEventListener('online', uploadNow);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') uploadNow(); });
+setInterval(uploadNow, 60000);
 
 // Android back button: go back in the app instead of closing it
 window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {

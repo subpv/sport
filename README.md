@@ -19,6 +19,8 @@ Runs on your TrueNAS SCALE server. Use it in the browser, the **Android app**, o
 | **Gym** | Write down the equipment at your gym (shared with friends). The coach prescribes exact **weights, sets, reps and rest**, only with equipment your gym has, and adds weight when you rate a lift "easy". The logger has a rest timer. |
 | **Garmin** | Connect your Garmin account once in *Settings*. Every 15 minutes the server imports new watch activities (GPS track, distance, heart rate, calories) into your feed, streaks, stats and trophies. Your password is used only to log in; the server keeps Garmin's login token, encrypted. Works with two-step verification. If you also recorded the same workout in the app, the watch copy is skipped. |
 | **Friends** | Leaderboard by streak, km, time or workouts in the last 7 days. Athlete pages. |
+| **Offline** | The Android app works without internet: pages show what was last loaded, and activities you save (photos included) wait on the phone and upload by themselves once the server can be reached. |
+| **Drinking** | After a workout the app estimates your sweat loss (sport, time, pace, body weight) and tells you how much to drink; the coach mentions it too. |
 
 ## How the coach uses Claude (no API key)
 

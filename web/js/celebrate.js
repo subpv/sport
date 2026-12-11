@@ -116,7 +116,7 @@ export async function celebrateSave(a, res = {}) {
         </svg>
       </div>
       <h1 class="cele-title">${esc(sport)} saved</h1>
-      <p class="cele-sub">${c.count === 1 ? 'Your very first activity!' : c.count ? `Your ${ordinal(c.count)} activity` : esc(a.title || '')}</p>
+      <p class="cele-sub">${res.queued ? `${icon('wifi-off')} Saved on this phone. Uploads when you're online.` : c.count === 1 ? 'Your very first activity!' : c.count ? `Your ${ordinal(c.count)} activity` : esc(a.title || '')}</p>
       <div class="cele-stats">${stats.map(([label, value, unit]) => `<div><b data-v="${esc(value)}">${/\d/.test(value) ? '0' : esc(value)}</b>${unit ? `<small>${esc(unit)}</small>` : ''}<span>${esc(label)}</span></div>`).join('')}</div>
       ${c.streak ? `<div class="cele-pill streak">${icon('flame')}<span>${streakLine(c.streak)}</span></div>` : ''}
       <div class="cele-extra">

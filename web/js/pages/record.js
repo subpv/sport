@@ -1,5 +1,5 @@
 import { get, del, saveActivity, api, tz } from '../api.js';
-import { Recorder } from '../gps.js';
+import { Recorder, dist } from '../gps.js';
 import { liveMap } from '../map.js';
 import { $, $$, esc, mmss, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
 import { sessionCard } from './home.js';
@@ -120,10 +120,11 @@ function manualEntry() {
         const f = Object.fromEntries(new FormData(e.target));
         const secs = Math.round(Number(f.minutes) * 60);
         if (!(await plausible(chipValue(m, 'sport'), Number(f.km || 0) * 1000, secs))) return;
-        const res = await saveActivity({ sport: chipValue(m, 'sport'), title: f.title || undefined, start_time: new Date(f.start).toISOString(), tz_offset_min: tz(), elapsed_s: secs, moving_s: secs, distance_m: Number(f.km || 0) * 1000, client_uuid: uuid() }).catch((err) => { toast(err.message, 'error'); return null; });
+        const act = { sport: chipValue(m, 'sport'), title: f.title || undefined, start_time: new Date(f.start).toISOString(), tz_offset_min: tz(), elapsed_s: secs, moving_s: secs, distance_m: Number(f.km || 0) * 1000, client_uuid: uuid() };
+        const res = await saveActivity(act).catch((err) => { toast(err.message, 'error'); return null; });
         if (!res) return;
         close();
-        if (res.queued) { toast('Saved offline: uploads when you are online'); return; }
+        if (res.queued) { location.hash = '#/'; celebrateSave(act, { queued: true }); return; }
         location.hash = `#/activity/${res.activity.id}`;
         celebrateSave(res.activity, res);
       };
@@ -290,6 +291,9 @@ function timerRecorder(view, sport, session = null) {
   stopActive = () => clearInterval(tick);
 }
 
+/** Distance of a recorded track (the server works it out again; this is for showing it offline). */
+const trackDistance = (tr) => (tr?.length > 1 ? Math.round(tr.slice(1).reduce((d, p, i) => d + (p[4] === tr[i][4] ? dist(tr[i], p) : 0), 0)) : undefined);
+
 // Faster than this (km/h) is almost certainly a typo: ask before saving.
 const MAX_KMH = { run: 30, walk: 15, hike: 15, ride: 80, swim: 10 };
 export async function plausible(sport, distM, secs) {
@@ -337,21 +341,21 @@ export function saveScreen(view, data, onSaved = () => {}, onResume = null, onDi
   $('#sf').onsubmit = async (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
-    const sp = chipValue(view, 'sport') || data.sport, dm = f.get('km') ? Number(f.get('km')) * 1000 : data.distance_m;
+    const sp = chipValue(view, 'sport') || data.sport, dm = f.get('km') ? Number(f.get('km')) * 1000 : data.distance_m ?? trackDistance(data.track);
     if (!(await plausible(sp, dm, data.moving_s || data.elapsed_s))) return;
     $('#save').disabled = true;
     $('#status').innerHTML = `<span class="thinking"><span class="spinner"></span>Saving…</span>`;
     const body = {
       sport: chipValue(view, 'sport') || data.sport, title: f.get('title') || undefined, description: f.get('description') || undefined,
       start_time: data.start_time, tz_offset_min: tz(), elapsed_s: data.elapsed_s, moving_s: data.moving_s,
-      distance_m: f.get('km') ? Number(f.get('km')) * 1000 : data.distance_m, track: data.track, gym: data.gym, feeling,
+      distance_m: f.get('km') ? Number(f.get('km')) * 1000 : data.distance_m ?? trackDistance(data.track), track: data.track, gym: data.gym, feeling,
       visibility: f.get('private') ? 'private' : 'everyone', plan_session_id: data.plan_session_id || undefined, client_uuid: uid,
     };
     try {
-      const res = await saveActivity(body);
-      onSaved();
-      if (res.queued) { toast('No connection: saved on this device, uploads automatically later.'); location.hash = '#/'; return; }
       const files = f.getAll('files').filter((x) => x.size);
+      const res = await saveActivity(body, files); // offline: kept on the phone, photos too
+      onSaved();
+      if (res.queued) { location.hash = '#/'; celebrateSave({ ...body, title: body.title || data.title }, { queued: true }); return; }
       if (files.length) {
         $('#status').innerHTML = `<span class="thinking"><span class="spinner"></span>Uploading ${files.length}…</span>`;
         const fd = new FormData();

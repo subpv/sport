@@ -1,4 +1,4 @@
-import { get, put, patch, post, del, setToken, serverUrl, token, isNative, outbox, setOutboxUser } from '../api.js';
+import { get, put, patch, post, del, setToken, serverUrl, token, isNative, outbox, setOutboxUser, clearCache } from '../api.js';
 import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
 import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
@@ -82,7 +82,7 @@ export async function render(view) {
   }
   $('#logout').onclick = async () => {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
-    await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); location.hash = '#/login';
+    await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); clearCache(); location.hash = '#/login';
   };
 }
 
