@@ -32,6 +32,21 @@ export const sportColor = (s) => sp(s).color;
 export const stat = (ic, value, unit = '', title = '') => `<div class="stat" ${title ? `title="${esc(title)}"` : ''}>${icon(ic)}<b>${value}</b>${unit ? `<small>${unit}</small>` : ''}</div>`;
 
 export const FEELINGS = [['angry', 'Awful'], ['frown', 'Bad'], ['meh', 'OK'], ['smile', 'Good'], ['laugh', 'Great']];
+/** Five faces from awful to great. */
+export const feelPicker = (v, id) => `<div class="feel" id="${id}" data-v="${v || ''}">${FEELINGS.map(([ic, l], i) => `<button type="button" data-v="${i + 1}" class="${v === i + 1 ? 'on' : ''}">${icon(ic)}${l}</button>`).join('')}</div>`;
+export function bindFeel(el, onPick = null) {
+  if (!el) return;
+  el.onclick = (e) => {
+    const b = e.target.closest('button[data-v]');
+    if (!b) return;
+    e.preventDefault();
+    el.dataset.v = b.dataset.v;
+    el.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+    navigator.vibrate?.(8);
+    onPick?.(Number(b.dataset.v));
+  };
+}
+
 
 export function duration(s) {
   s = Math.max(0, Math.round(s || 0));

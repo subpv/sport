@@ -4,7 +4,7 @@ import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
 import { likeBtn, onLikeClick } from './feedcard.js';
-import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard } from '../ui.js';
+import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard, feelPicker, bindFeel } from '../ui.js';
 
 export async function render(view, { params }) {
   const a = await get(`/activities/${params[0]}`);
@@ -27,7 +27,8 @@ export async function render(view, { params }) {
     <div class="row nowrap" style="margin-bottom:8px">${sportBadge(a.sport, 40)}<h1 style="margin:0" class="grow">${esc(a.title)}</h1></div>
     ${a.description ? `<div class="md muted">${md(a.description)}</div>` : ''}
     ${hasMap ? `<div class="detail-map" id="map"><div class="map-actions"><button class="btn primary" id="fly">${icon('clapperboard')} Flyover</button><button class="btn" id="terrain">${icon('layers')} 3D</button></div></div>` : ''}
-    <div class="card"><div class="tiles">${tiles.map(([ic, v, l]) => `<div class="tile">${icon(ic)}<b>${v}</b><small>${l}</small></div>`).join('')}</div></div>
+    <div class="card"><div class="tiles">${tiles.map(([ic, v, l]) => `<div class="tile">${icon(ic)}<b>${v}</b><small ${l === 'Feeling' ? 'data-k="feeling"' : ''}>${l}</small></div>`).join('')}</div></div>
+    ${a.mine && !a.feeling ? `<div class="card feel-ask" id="feelAsk"><b>${icon('smile')} How did it feel?</b>${feelPicker(null, 'afeel')}</div>` : ''}
     ${a.hydration && Date.now() - Date.parse(a.start_time) - a.elapsed_s * 1000 < 24 * 3600e3 ? `<div style="margin-bottom:14px">${drinkCard(a.hydration)}</div>` : ''}
     ${bestsHtml(a)}
     ${a.gym ? gymHtml(a) : ''}
@@ -80,6 +81,15 @@ export async function render(view, { params }) {
       location.hash = '#/';
     };
     $('#edit').onclick = () => editModal(a);
+    // never asked for imports (Garmin, Strava) or when skipped on saving: ask here
+    bindFeel($('#afeel'), async (v) => {
+      try { await patch(`/activities/${a.id}`, { feeling: v }); } catch (err) { toast(err.message, 'error'); return; }
+      a.feeling = v;
+      const tile = $('.tile small[data-k="feeling"]')?.parentElement;
+      if (tile) tile.innerHTML = `${icon(FEELINGS[v - 1][0])}<b>${FEELINGS[v - 1][1]}</b><small data-k="feeling">Feeling</small>`;
+      setTimeout(() => { const box = $('#feelAsk'); if (box) box.hidden = true; }, 450);
+      toast('Saved', 'ok');
+    });
     $('#up').onchange = async (e) => {
       const files = [...e.target.files];
       if (!files.length) return;
@@ -151,16 +161,18 @@ const commentsHtml = (list) => list.map((c) => `<div class="comment">${avatar({ 
 function editModal(a) {
   modal(`<h2>${icon('pencil')} Edit</h2><form id="ef">
     <label>${icon('pencil')} Title</label><input name="title" value="${esc(a.title)}" required>
+    <label>${icon('smile')} How did it feel?</label>${feelPicker(a.feeling, 'efeel')}
     <label>${icon('message-circle')} Notes</label><textarea name="description">${esc(a.description || '')}</textarea>
     ${a.sport === 'gym' ? '' : `<label>${icon('activity')} Sport</label><div class="chips" id="esport">${Object.entries(SPORTS).filter(([k, s]) => k !== 'gym' && (!a.track?.length || s.gps)).map(([k, s]) => `<span class="chip ${k === a.sport ? 'on' : ''}" data-v="${k}">${sportIcon(k)} ${s.label}</span>`).join('')}</div>`}
     <label class="check"><input type="checkbox" name="private" ${a.visibility === 'private' ? 'checked' : ''}> ${icon('lock')} Only me</label>
     <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {
+      bindFeel(m.querySelector('#efeel'));
       m.querySelector('#esport')?.addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) $$('#esport .chip', m).forEach((x) => x.classList.toggle('on', x === c)); });
       m.querySelector('#ef').onsubmit = async (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
-        await patch(`/activities/${a.id}`, { title: f.get('title'), description: f.get('description'), sport: $('#esport .chip.on', m)?.dataset.v, visibility: f.get('private') ? 'private' : 'everyone' });
+        await patch(`/activities/${a.id}`, { title: f.get('title'), description: f.get('description'), sport: $('#esport .chip.on', m)?.dataset.v, visibility: f.get('private') ? 'private' : 'everyone', feeling: Number(m.querySelector('#efeel').dataset.v) || undefined });
         close();
         location.reload();
       };
@@ -236,3 +248,4 @@ function openFlyover(a) {
     };
   })();
 }
+

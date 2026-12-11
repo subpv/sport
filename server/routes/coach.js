@@ -24,7 +24,7 @@ r.put('/coach/profile', async (req, res) => {
     days_per_week: inRange('days_per_week', b.days_per_week) ?? 2, // matches the week streak: 2 days
     session_min: inRange('session_min', b.session_min) ?? 45,
     preferred_days: JSON.stringify((Array.isArray(b.preferred_days) ? b.preferred_days : []).map(Number).filter((d) => d >= 1 && d <= 7)),
-    age: inRange('age', b.age), sex: b.sex ? String(b.sex).slice(0, 20) : null,
+    age: inRange('age', b.age), sex: ['male', 'female'].includes(b.sex) ? b.sex : null,
     weight_kg: inRange('weight_kg', b.weight_kg), height_cm: inRange('height_cm', b.height_cm),
     injuries: b.injuries ? String(b.injuries).slice(0, 1000) : null,
     gym_id: num(b.gym_id, 1, 1e9),

@@ -96,6 +96,10 @@ window.addEventListener('hashchange', route);
 if (matchMedia('(pointer: coarse)').matches) {
   const typing = (el) => el?.matches?.('textarea, [contenteditable], input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit])');
   document.addEventListener('focusin', (e) => { if (typing(e.target)) document.body.classList.add('kb-open'); });
+  // Text boxes grow with what you type (up to ~10 lines) instead of having a resize handle.
+  const fitArea = (t) => { if (t?.tagName !== 'TEXTAREA' || t.closest('.chat-input')) return; t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 260)}px`; t.style.overflowY = t.scrollHeight > 258 ? 'auto' : 'hidden'; };
+  document.addEventListener('input', (e) => fitArea(e.target));
+  document.addEventListener('focusin', (e) => fitArea(e.target));
   document.addEventListener('focusout', () => setTimeout(() => { if (!typing(document.activeElement)) document.body.classList.remove('kb-open'); }, 50));
 }
 // Offline: a small pill at the top; pages show what was saved on the phone. Saved activities

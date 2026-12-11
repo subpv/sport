@@ -127,7 +127,7 @@ body.kb-open .nav { display: none; }
 
 input, textarea, select { width: 100%; font: inherit; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; outline: none; }
 input:focus, textarea:focus, select:focus { border-color: var(--accent); }
-textarea { min-height: 70px; resize: vertical; }
+textarea { min-height: 70px; resize: none; overflow-y: hidden; } /* no drag handle: grows with the text (app.js) */
 label { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
 label.check { color: var(--text); font-size: .95rem; margin: 8px 0; font-weight: 500; }
 label.check input { width: auto; }
@@ -739,3 +739,27 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .rem-row small { display: block; font-size: .78rem; font-weight: 400; }
 .rem-time { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 0 10px 26px; }
 .rem-time input { width: auto; margin: 0; padding: 6px 10px; }
+
+/* feed: map + photos as a swipeable carousel */
+.carousel { position: relative; }
+.car-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.car-track::-webkit-scrollbar { display: none; }
+.car-slide { flex: 0 0 100%; height: var(--h); scroll-snap-align: center; scroll-snap-stop: always; position: relative; overflow: hidden; background: #000; display: block; }
+.car-slide img, .car-slide video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.car-slide .static-map { height: 100% !important; }
+.car-play { position: absolute; inset: 0; margin: auto; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; pointer-events: none; transition: opacity .2s; }
+.car-play .i { width: 26px; height: 26px; margin-left: 3px; }
+.car-slide.playing .car-play { opacity: 0; }
+.car-count { position: absolute; top: 10px; right: 10px; padding: 3px 9px; border-radius: 12px; background: rgba(13,16,22,.7); color: #fff; font-size: .75rem; font-weight: 700; pointer-events: none; }
+.car-dots { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
+.car-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.5); box-shadow: 0 0 3px rgba(0,0,0,.5); transition: transform .2s, background .2s; }
+.car-dots i.on { background: #fff; transform: scale(1.25); }
+.feel-ask b { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.feel-ask .feel { margin: 0; }
+.act-feel { padding: 0 16px 12px; }
+.act-feel small { display: block; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.act-feel .feel button { padding: 6px 2px; font-size: .7rem; }
+/* segmented picker inside forms (sex in the coach profile) */
+.pick-seg { background: var(--bg2); border: 1px solid var(--line); margin: 0; padding: 3px; }
+.pick-seg button { padding: 10px 6px; }
+#gymPick .chip small { margin-left: 2px; }

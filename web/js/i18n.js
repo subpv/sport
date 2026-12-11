@@ -339,6 +339,7 @@ function translateNode(node) {
     if (n !== v) node.nodeValue = n;
     return;
   }
+  if (node.nodeType === 1 && node.nodeName === 'TEXTAREA' && node.placeholder && !node.closest('[data-noi18n]')) { const v = node.placeholder, n = t(v); if (n !== v) node.placeholder = n; }
   if (node.nodeType !== 1 || skipEl(node)) return;
   for (const a of ['placeholder', 'title', 'aria-label']) {
     if (node.hasAttribute?.(a)) { const v = node.getAttribute(a), n = t(v); if (n !== v) node.setAttribute(a, n); }
@@ -347,6 +348,8 @@ function translateNode(node) {
   let cur = walker.nextNode();
   while (cur) {
     if (cur.nodeType === 1) {
+      // a text box's typed content stays as it is, but its placeholder is ours
+      if (cur.nodeName === 'TEXTAREA' && cur.placeholder && !cur.closest('[data-noi18n]')) { const v = cur.placeholder, n = t(v); if (n !== v) cur.placeholder = n; }
       if (skipEl(cur)) { cur = nextOutside(walker, cur); continue; }
       for (const a of ['placeholder', 'title', 'aria-label']) {
         if (cur.hasAttribute(a)) { const v = cur.getAttribute(a), n = t(v); if (n !== v) cur.setAttribute(a, n); }

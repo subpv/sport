@@ -1,8 +1,8 @@
 import { loc } from '../i18n.js';
 // Activity card used in the home feed and on athlete pages.
-import { post, mediaUrl } from '../api.js';
+import { post, patch, mediaUrl } from '../api.js';
 import { state } from '../state.js';
-import { esc, avatar, when, km, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast } from '../ui.js';
+import { esc, avatar, when, km, duration, durationWords, paceParts, sportBadge, distLabel, icon, stat, toast, feelPicker } from '../ui.js';
 import { staticMap } from '../map.js';
 
 export function statsHtml(a) {
@@ -24,8 +24,7 @@ export function feedCard(a) {
   const lifts = a.sport === 'gym' && a.gym?.exercises?.length
     ? `<div class="lift-chips">${a.gym.exercises.slice(0, 5).map((e) => { const top = Math.max(0, ...e.sets.filter((s) => s.done).map((s) => s.weight_kg)); return `<span>${esc(e.name)}${top ? ` <b>${top}</b>` : ''}</span>`; }).join('')}${a.gym.exercises.length > 5 ? `<span>+${a.gym.exercises.length - 5}</span>` : ''}</div>` : '';
   const bests = Object.keys(a.bests || {}).filter((d) => [1000, 5000, 10000, 21097, 42195].includes(Number(d)));
-  const media = a.media?.length
-    ? `<a class="media-strip" href="#/activity/${a.id}">${a.media.slice(0, 3).map((m) => m.mime.startsWith('video') ? `<video src="${mediaUrl(m.id)}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${mediaUrl(m.id)}" loading="lazy" alt="">`).join('')}</a>` : '';
+  const slides = carousel(a);
   return `
   <article class="card act" data-id="${a.id}">
     <div class="act-head">
@@ -40,8 +39,8 @@ export function feedCard(a) {
       ${lifts}
       ${bests.length ? `<div class="pr-badges">${bests.map((d) => `<span>${icon('medal')} ${distLabel(Number(d))} ${duration(a.bests[d])}</span>`).join('')}</div>` : ''}
     </a>
-    ${a.route ? `<a href="#/activity/${a.id}">${staticMap(a.route)}</a>` : ''}
-    ${media}
+    ${a.mine && !a.feeling && Date.now() - Date.parse(a.start_time) < 3 * 86400e3 ? `<div class="act-feel" data-feel="${a.id}"><small>How did it feel?</small>${feelPicker(null, `feel${a.id}`)}</div>` : ''}
+    ${slides}
     <div class="act-foot">
       <button class="kudo ${a.kudoed ? 'on' : ''}" ${a.mine ? 'disabled' : ''} title="Kudos">${icon('thumbs-up')} <span>${a.kudos}</span></button>
       <a class="c-count" href="#/activity/${a.id}" title="Comments">${icon('message-circle')} ${a.comment_count}</a>
@@ -53,6 +52,33 @@ export function feedCard(a) {
       <form class="fc-add">${state.me ? avatar(state.me, 26) : ''}<input name="text" placeholder="Add a comment…" maxlength="1000" autocomplete="off"><button class="fc-send" title="Send">${icon('send')}</button></form>
     </div>
   </article>`;
+}
+
+/** Map and photos/videos side by side: swipe sideways like an Instagram post. */
+function carousel(a) {
+  const media = a.media || [];
+  const h = a.route ? 240 : 340;
+  const items = [
+    ...(a.route ? [`<a class="car-slide" href="#/activity/${a.id}">${staticMap(a.route, { height: h })}</a>`] : []),
+    ...media.map((m) => (m.mime.startsWith('video')
+      ? `<div class="car-slide vid"><video src="${mediaUrl(m.id)}#t=0.5" muted playsinline loop preload="metadata"></video><span class="car-play">${icon('play')}</span></div>`
+      : `<a class="car-slide" href="#/activity/${a.id}"><img src="${mediaUrl(m.id)}" loading="lazy" alt=""></a>`)),
+  ];
+  if (!items.length) return '';
+  const n = items.length;
+  return `<div class="carousel" style="--h:${h}px"><div class="car-track">${items.join('')}</div>
+    ${n > 1 ? `<span class="car-count" data-noi18n>1/${n}</span><div class="car-dots">${items.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>`;
+}
+
+/** Keeps the dots and the counter in step, and plays the video you swiped to. */
+function onCarouselScroll(track) {
+  const i = Math.round(track.scrollLeft / track.clientWidth);
+  const car = track.parentElement;
+  if (car.dataset.i === String(i)) return;
+  car.dataset.i = i;
+  car.querySelectorAll('.car-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  const c = car.querySelector('.car-count'); if (c) c.textContent = `${i + 1}/${track.children.length}`;
+  [...track.children].forEach((sl, k) => { const v = sl.querySelector('video'); if (!v) return; if (k === i) v.play().catch(() => {}); else v.pause(); });
 }
 
 const feedComment = (c) => `<div class="fc-row"><a href="#/athlete/${c.user_id}">${avatar({ id: c.user_id, display_name: c.display_name, avatar_color: c.avatar_color, avatar_v: c.avatar_v }, 26)}</a>
@@ -102,7 +128,20 @@ export function bindFeed(root) {
     } catch (err) { toast(err.message, 'error'); }
     input.disabled = false;
   });
+  root.addEventListener('play', (e) => e.target.closest?.('.car-slide')?.classList.add('playing'), true);
+  root.addEventListener('pause', (e) => e.target.closest?.('.car-slide')?.classList.remove('playing'), true);
+  root.addEventListener('scroll', (e) => { if (e.target.classList?.contains('car-track')) onCarouselScroll(e.target); }, true);
   root.addEventListener('click', async (e) => {
+    const fb = e.target.closest('.act-feel button[data-v]');
+    if (fb) { // "How did it feel?" on your own fresh activity (imports never ask)
+      const feel = fb.closest('.act-feel');
+      feel.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === fb));
+      navigator.vibrate?.(8);
+      try { await patch(`/activities/${feel.dataset.feel}`, { feeling: Number(fb.dataset.v) }); toast('Saved', 'ok'); setTimeout(() => { feel.hidden = true; }, 450); } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    const vid = e.target.closest('.car-slide.vid');
+    if (vid) { const v = vid.querySelector('video'); if (v.paused) v.play().catch(() => {}); else v.pause(); return; }
     if (await onLikeClick(e)) return;
     const b = e.target.closest('.kudo');
     if (!b || b.disabled) return;

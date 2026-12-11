@@ -246,8 +246,8 @@ async function profileTab(pane, show) {
       <label>${icon('calendar-days')} Preferred days</label>
       <div class="chips" id="pdays">${days.map((d, i) => `<span class="chip ${v.preferred_days.includes(i + 1) ? 'on' : ''}" data-v="${i + 1}" style="width:38px;justify-content:center">${d}</span>`).join('')}</div>
       <label>${icon('dumbbell')} Gym</label>
-      <div class="row nowrap"><select name="gym_id" class="grow"><option value="">None (bodyweight)</option>${gyms.map((g) => `<option value="${g.id}" ${v.gym_id === g.id ? 'selected' : ''}>${esc(g.name)} · ${g.items} items</option>`).join('')}</select><a class="fab" href="#/gym" title="Manage gyms">${icon('settings')}</a></div>
-      <div class="grid2"><div><label>${icon('user-round')} Age</label><input name="age" type="number" inputmode="numeric" ${minmax('age')} value="${v.age ?? ''}"></div><div><label>${icon('user-round')} Sex</label><select name="sex"><option value=""></option>${['male', 'female', 'other'].map((x) => `<option ${v.sex === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div class="row nowrap" style="align-items:flex-start"><div class="chips grow" id="gymPick"><span class="chip ${v.gym_id ? '' : 'on'}" data-v="">None (bodyweight)</span>${gyms.map((g) => `<span class="chip ${v.gym_id === g.id ? 'on' : ''}" data-v="${g.id}"><span data-noi18n>${esc(g.name)}</span> <small class="muted">${g.items}</small></span>`).join('')}</div><a class="fab" href="#/gym" title="Manage gyms">${icon('settings')}</a></div>
+      <div class="grid2"><div><label>${icon('user-round')} Age</label><input name="age" type="number" inputmode="numeric" ${minmax('age')} value="${v.age ?? ''}"></div><div><label>${icon('user-round')} Sex</label><div class="ob-seg pick-seg" id="sexPick">${[['male', 'Male'], ['female', 'Female']].map(([x, l]) => `<button type="button" class="${v.sex === x ? 'on' : ''}" data-v="${x}">${l}</button>`).join('')}</div></div>
       <div><label>${icon('scale')} Weight kg</label><input name="weight_kg" type="number" step="any" inputmode="decimal" ${minmax('weight_kg')} value="${v.weight_kg ?? ''}"></div><div><label>${icon('ruler')} Height cm</label><input name="height_cm" type="number" inputmode="numeric" ${minmax('height_cm')} value="${v.height_cm ?? ''}"></div></div>
       <label>${icon('map-pin')} City <span class="muted">(for the weather)</span></label><input name="city" autocomplete="address-level2" placeholder="Berlin" value="${esc(v.city || '')}">
       <div class="small muted city-found" id="cityFound" data-noi18n>${v.city && v.lat != null ? `${icon('cloud-sun')} ${esc(v.city)}` : ''}</div>
@@ -256,12 +256,17 @@ async function profileTab(pane, show) {
     </form>`;
   $$('#sports .chip, #pdays .chip').forEach((c) => (c.onclick = () => c.classList.toggle('on')));
   $$('#level .chip').forEach((c) => (c.onclick = () => $$('#level .chip').forEach((x) => x.classList.toggle('on', x === c))));
+  $$('#gymPick .chip').forEach((c) => (c.onclick = () => $$('#gymPick .chip').forEach((x) => x.classList.toggle('on', x === c))));
+  // tap again to clear: sex is optional
+  $$('#sexPick button').forEach((c) => (c.onclick = () => { const on = !c.classList.contains('on'); $$('#sexPick button').forEach((x) => x.classList.toggle('on', on && x === c)); }));
   $('#pf').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
     body.sports = $$('#sports .chip.on').map((c) => c.dataset.v);
     body.preferred_days = $$('#pdays .chip.on').map((c) => Number(c.dataset.v));
     body.level = $('#level .chip.on')?.dataset.v || 'beginner';
+    body.gym_id = $('#gymPick .chip.on')?.dataset.v || null;
+    body.sex = $('#sexPick button.on')?.dataset.v || null;
     if (!body.sports.length) { toast('Pick at least one sport', 'error'); return; }
     let saved;
     try { saved = await put('/coach/profile', body); } catch (err) { toast(err.message, 'error'); return; }

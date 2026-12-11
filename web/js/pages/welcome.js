@@ -36,7 +36,7 @@ export async function render(view) {
     () => `<h2>What do you do?</h2><p class="muted">Pick everything you want to train.</p>
         <div class="ob-grid">${Object.entries(SPORTS).filter(([k]) => k !== 'other').map(([k, s]) => `<button class="ob-tile ${v.sports.includes(k) ? 'on' : ''}" data-sport="${k}" style="--c:${s.color}">${sportIcon(k)}<b>${s.label}</b></button>`).join('')}</div>`,
     () => `<h2>About you</h2><p class="muted">For training zones, calories and gym weights.</p>
-        <div class="ob-seg" id="sex">${[['male', 'Male'], ['female', 'Female'], ['other', 'Other']].map(([x, l]) => `<button class="${v.sex === x ? 'on' : ''}" data-v="${x}">${l}</button>`).join('')}</div>
+        <div class="ob-seg" id="sex">${[['male', 'Male'], ['female', 'Female']].map(([x, l]) => `<button class="${v.sex === x ? 'on' : ''}" data-v="${x}">${l}</button>`).join('')}</div>
         ${slider('age', 'Age', 'years', 12, 90, 1, 'user-round')}
         ${slider('height_cm', 'Height', 'cm', 130, 215, 1, 'ruler')}
         ${slider('weight_kg', 'Weight', 'kg', 35, 180, 0.5, 'scale')}
