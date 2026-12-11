@@ -25,7 +25,7 @@ const DE = {
   'Send': 'Senden', 'Share': 'Teilen', 'Post': 'Posten', 'Update': 'Aktualisieren', 'Later': 'Später', 'Retry': 'Nochmal',
   'Try again': 'Nochmal versuchen', 'Loading': 'Lädt', 'Saved': 'Gespeichert', 'Optional': 'Optional', 'None': 'Keins',
   'Skip': 'Überspringen', 'Unskip': 'Doch machen', 'Start': 'Starten', 'View': 'Ansehen', 'Build': 'Erstellen', 'Clear': 'Leeren',
-  'Best streak': 'Beste Serie', 'Days this week': 'Tage diese Woche', 'Active days': 'Aktive Tage', 'Week done': 'Geschafft',
+  'Drink now': 'Jetzt trinken', 'Best streak': 'Beste Serie', 'Days this week': 'Tage diese Woche', 'Active days': 'Aktive Tage', 'Week done': 'Geschafft',
   'Streak extended. Rest well.': 'Serie verlängert. Erhol dich gut.', 'Streak started. Rest well.': 'Serie gestartet. Erhol dich gut.',
   'Two Months Strong': 'Zwei starke Monate', 'Longest distance': 'Längste Distanz', 'Most climbing': 'Meiste Höhenmeter', 'Longest time': 'Längste Dauer',
   'Delete this comment?': 'Diesen Kommentar löschen?', 'Recording resumed': 'Aufzeichnung fortgesetzt', 'paused': 'pausiert', 'running': 'läuft',
@@ -248,6 +248,8 @@ const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wander
 const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
   [/^Good (morning|afternoon|evening|night), (.+)$/, (m, p, n) => `${DE['Good ' + p]}, ${n}`],
+  [/^About (\d.*)$/, (m, v) => `Etwa ${v}`],
+  [/^Over the next 2–3 hours\. You sweated out roughly (.+?)\.( Add some salt or an electrolyte drink\.)? More if it was hot\.$/, (m, v, salt) => `In den nächsten 2–3 Stunden. Du hast ungefähr ${v} ausgeschwitzt.${salt ? ' Nimm etwas Salz oder ein Elektrolytgetränk dazu.' : ''} Bei Hitze mehr.`],
   [/^Coach back (.+)$/, (m, d) => `Coach wieder da: ${d}`],
   [/^Limit reached, back (.+)$/, (m, d) => `Limit erreicht, wieder da: ${d}`],
   [/^(\d+) day streak$/, (m, n) => `${n}-Tage-Serie`],

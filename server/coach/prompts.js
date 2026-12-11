@@ -74,13 +74,15 @@ Athlete: ${message}
 Reply as Coach in plain text (short paragraphs or bullet points, light markdown allowed). Be specific to their data.`;
 }
 
-export function feedbackPrompt(context, activityText, planned) {
+export function feedbackPrompt(context, activityText, planned, drink = null) {
   return `${context}
 
 The athlete just finished this activity:
 ${activityText}
 ${planned ? `It was planned as: ${planned}` : 'It was not part of a plan.'}
+${drink ? `HYDRATION: ${drink}` : ''}
 
-Give 2-4 sentences of feedback: what went well, one thing to watch or improve, and what it means for the next session.
+Give 2-4 sentences of feedback: what went well, one thing to watch or improve, and what it means for the next session.${drink ? `
+End with one short sentence telling them how much to drink now (use the HYDRATION estimate, round to 0.1 L; mention more in hot weather).` : ''}
 Plain text only.`;
 }

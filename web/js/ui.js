@@ -62,6 +62,12 @@ export function paceParts(sport, m, s) {
 }
 export const paceLabel = (sport, m, s) => paceParts(sport, m, s).join(' ');
 
+/** 850 -> "850 ml", 1800 -> "1.8 L" */
+export const litres = (ml) => (ml < 1000 ? `${ml} ml` : `${(ml / 1000).toLocaleString(loc(), { maximumFractionDigits: 1 })} L`);
+/** The "drink this much" card for a finished workout (cls: extra classes). */
+export const drinkCard = (hy, cls = '') => (hy ? `<div class="drink-card ${cls}">${icon('glass-water')}<div><small>Drink now</small><b>About ${litres(hy.drink_ml)}</b>
+  <span>Over the next 2–3 hours. You sweated out roughly ${litres(hy.sweat_ml)}.${hy.electrolytes ? ' Add some salt or an electrolyte drink.' : ''} More if it was hot.</span></div></div>` : '');
+
 export const distLabel = (d) => ({ 400: '400 m', 1000: '1K', 5000: '5K', 10000: '10K', 20000: '20K', 21097: 'Half', 40000: '40K', 42195: 'Marathon', 100000: '100K', 100: '100 m', 1500: '1500 m' }[d] || `${d >= 1000 ? d / 1000 + 'K' : d + ' m'}`);
 
 export function when(iso) {

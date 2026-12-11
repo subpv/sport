@@ -3,7 +3,7 @@ import { get, post, patch, del, api, mediaUrl, isNative } from '../api.js';
 import { routeMap, flyover } from '../map.js';
 import { shareCard, shareFile, shareText } from '../share.js';
 import { state } from '../state.js';
-import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md } from '../ui.js';
+import { $, $$, esc, avatar, when, km, duration, durationWords, paceParts, pace, sportIcon, sportBadge, distLabel, toast, confirmBox, modal, SPORTS, icon, FEELINGS, sqlDate, md, drinkCard } from '../ui.js';
 
 export async function render(view, { params }) {
   const a = await get(`/activities/${params[0]}`);
@@ -27,6 +27,7 @@ export async function render(view, { params }) {
     ${a.description ? `<div class="md muted">${md(a.description)}</div>` : ''}
     ${hasMap ? `<div class="detail-map" id="map"><div class="map-actions"><button class="btn primary" id="fly">${icon('clapperboard')} Flyover</button><button class="btn" id="terrain">${icon('layers')} 3D</button></div></div>` : ''}
     <div class="card"><div class="tiles">${tiles.map(([ic, v, l]) => `<div class="tile">${icon(ic)}<b>${v}</b><small>${l}</small></div>`).join('')}</div></div>
+    ${a.hydration && Date.now() - Date.parse(a.start_time) - a.elapsed_s * 1000 < 24 * 3600e3 ? `<div style="margin-bottom:14px">${drinkCard(a.hydration)}</div>` : ''}
     ${bestsHtml(a)}
     ${a.gym ? gymHtml(a) : ''}
     ${a.splits?.length ? splitsHtml(a) : ''}

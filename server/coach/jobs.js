@@ -6,6 +6,7 @@ import { askClaude, extractJson } from './claude.js';
 import { mockReply } from './mock.js';
 import { limits, mockTick } from './limits.js';
 import { buildCoachContext, getProfile } from './context.js';
+import { hydrationFor } from '../lib/hydration.js';
 import { COACH_SYSTEM, planPrompt, workoutPrompt, chatPrompt, feedbackPrompt } from './prompts.js';
 import { todayLocal } from '../lib/streaks.js';
 import { readFile } from 'node:fs/promises';
@@ -157,7 +158,9 @@ const HANDLERS = {
       g ? g.exercises.map((ex) => `${ex.name}: ${ex.sets.map((s) => `${s.reps}x${s.weight_kg}kg${s.done ? '' : ' (missed)'}`).join(', ')} ${ex.effort || ''}`).join('\n') : '',
     ].filter(Boolean).join('\n');
     const planned = ps ? `${ps.title}: ${JSON.stringify(json(ps.details, {}))}` : null;
-    const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned))).trim();
+    const hy = hydrationFor(a);
+    const drink = hy ? `Estimated sweat loss ${hy.sweat_ml} ml; recommended to drink about ${hy.drink_ml} ml over the next 2-3 hours${hy.electrolytes ? ', with some electrolytes (salt), since it was long or sweaty' : ''}.` : null;
+    const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned, drink))).trim();
     db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${db.prepare('SELECT lang FROM users WHERE id = ?').get(userId)?.lang === 'de' ? `Zu „${a.title}“` : `About "${a.title}"`}**\n\n${reply}`);
     return { reply };
   },

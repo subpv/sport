@@ -8,6 +8,7 @@ import { config } from '../config.js';
 import { cleanTrack, summarize, bestEfforts, splits, downsample } from '../lib/geo.js';
 import { evaluateTrophies } from '../lib/trophies.js';
 import { computeStreaks } from '../lib/streaks.js';
+import { hydrationFor } from '../lib/hydration.js';
 import { queueFeedback } from '../coach/jobs.js';
 
 const r = Router();
@@ -66,6 +67,7 @@ export function present(a, viewerId, full = false) {
     out.comments = db.prepare(`SELECT c.id, c.text, c.created_at, u.id user_id, u.display_name, u.avatar_color, u.avatar_v
                                FROM comments c JOIN users u ON u.id = c.user_id WHERE c.activity_id = ? ORDER BY c.id`).all(a.id);
     out.kudos_by = db.prepare('SELECT u.id, u.display_name, u.avatar_color, u.avatar_v FROM kudos k JOIN users u ON u.id = k.user_id WHERE k.activity_id = ?').all(a.id);
+    if (out.mine) out.hydration = hydrationFor(a);
   }
   return out;
 }
@@ -168,7 +170,7 @@ function celebration(userId, id, row) {
       if (prev.length && t < Math.min(...prev)) prs.push({ distance_m: Number(dist), time_s: t, previous_s: Math.min(...prev) });
     }
   }
-  return { streak: computeStreaks(userId, row.tz_offset_min || 0), count, prs };
+  return { streak: computeStreaks(userId, row.tz_offset_min || 0), count, prs, hydration: hydrationFor({ ...row, user_id: userId }) };
 }
 
 function defaultTitle(sport, iso, tz = 0) {

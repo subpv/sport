@@ -1,6 +1,6 @@
 // The "activity saved" moment: ring + check, confetti, counting stats, streak, PRs and trophies,
 // with haptics timed to each beat. Returns a Promise that resolves when the user taps Continue.
-import { esc, icon, duration, distLabel, SPORTS, onBack } from './ui.js';
+import { esc, icon, duration, distLabel, SPORTS, onBack, drinkCard } from './ui.js';
 import { cardStats } from './share.js';
 import { isGerman, loc } from './i18n.js';
 
@@ -122,6 +122,7 @@ export async function celebrateSave(a, res = {}) {
       <div class="cele-extra">
         ${prs.map((p) => `<div class="cele-card cele-pr">${icon('zap')}<div><small>New personal record</small><b>${distLabel(p.distance_m)} in ${duration(p.time_s)}</b><span>${isGerman() ? `${duration(p.previous_s - p.time_s)} schneller als vorher` : `${duration(p.previous_s - p.time_s)} faster than before`}</span></div></div>`).join('')}
         ${trophies.map((t) => `<div class="cele-card cele-trophy"><span class="medal ${esc(t.tier)}">${esc(t.icon)}</span><div><small>Trophy unlocked</small><b>${esc(t.name)}</b>${t.description ? `<span>${esc(t.description)}</span>` : ''}</div></div>`).join('')}
+        ${drinkCard(c.hydration, 'cele-card cele-drink')}
       </div>
     </div>
     <button class="btn primary big cele-go">${icon('check')} Continue</button>`;
@@ -150,6 +151,7 @@ export async function celebrateSave(a, res = {}) {
   for (const card of cards) {
     await wait(420);
     card.classList.add('show');
+    if (card.classList.contains('cele-drink')) { haptic('click'); continue; } // advice, not a prize
     haptic(card.classList.contains('cele-pr') ? 'pr' : 'trophy');
     if (!reduced()) { const r = card.getBoundingClientRect(); confetti(fx, r.left + 34, r.top + r.height / 2, { count: 60, power: 0.6 }); }
   }

@@ -584,6 +584,15 @@ a.card:active, .list-row:active, .sport-pick button:active, .quick a:active, .ch
 @keyframes celeShine { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .cele * { animation-duration: .01s !important; animation-delay: 0s !important; } }
 
+/* ---- how much to drink ---- */
+.drink-card { display: flex; gap: 14px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 16px; background: rgba(77,163,255,.1); border: 1px solid rgba(77,163,255,.35); }
+.drink-card > svg { width: 34px; height: 34px; color: #4da3ff; flex: none; }
+.drink-card small { display: block; color: #4da3ff; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .7rem; }
+.drink-card b { display: block; font-size: 1.05rem; }
+.drink-card span { display: block; color: var(--muted); font-size: .85rem; }
+.cele-card.cele-drink { background: rgba(77,163,255,.1); border-color: rgba(77,163,255,.35); }
+.cele-card.cele-drink::after { display: none; }
+
 /* ---- body composition ---- */
 .delta { font-weight: 700; margin-left: 4px; text-transform: none; letter-spacing: 0; }
 .delta.good { color: #4caf98; }
