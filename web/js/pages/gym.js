@@ -1,9 +1,20 @@
 // Gyms & equipment. Shared by everyone on the server: type your gym in once and the coach
 // only prescribes exercises (and weights) that are possible there.
 import { get, post, put, del, patch } from '../api.js';
-import { $, esc, icon, modal, confirmBox, toast, empty, sportBadge } from '../ui.js';
+import { $, $$, esc, icon, modal, confirmBox, toast, empty, sportBadge } from '../ui.js';
+import { isGerman } from '../i18n.js';
 
-const CATS = { barbell: ['dumbbell', 'Barbells & racks'], plates: ['weight', 'Plates'], dumbbell: ['dumbbell', 'Dumbbells'], kettlebell: ['weight', 'Kettlebells'], machine: ['cog', 'Machines'], cable: ['cable', 'Cables'], bodyweight: ['biceps-flexed', 'Bodyweight'], cardio: ['heart-pulse', 'Cardio'], other: ['ellipsis', 'Other'] };
+const CATS = { barbell: ['dumbbell', 'Barbells & racks'], plates: ['weight', 'Plates'], dumbbell: ['dumbbell', 'Dumbbells'], kettlebell: ['weight', 'Kettlebells'], machine: ['cog', 'Machines'], cable: ['cable', 'Cables'], bodyweight: ['biceps-flexed', 'Bodyweight'], cardio: ['heart-pulse', 'Cardio'], egym: ['refresh-cw', 'eGym circuit'], other: ['ellipsis', 'Other'] };
+
+// eGym (and similar smart circuits): the machines set weight and range themselves. In the usual circuit order;
+// the first nine are the classic circle and picked by default.
+const EGYM = [
+  ['Chest press', 'Brustpresse'], ['Seated row', 'Rudern'], ['Leg press', 'Beinpresse'], ['Lat pulldown', 'Latzug'],
+  ['Shoulder press', 'Schulterpresse'], ['Abdominal crunch', 'Bauchtrainer'], ['Back extension', 'Rückenstrecker'],
+  ['Leg extension', 'Beinstrecker'], ['Leg curl', 'Beinbeuger'], ['Hip abduction', 'Abduktor'], ['Hip adduction', 'Adduktor'],
+  ['Butterfly', 'Butterfly'], ['Reverse butterfly', 'Butterfly reverse'], ['Biceps curl', 'Bizepscurl'], ['Triceps extension', 'Trizepsdrücken'],
+  ['Rotary torso', 'Rumpfrotation'], ['Glute', 'Gesäß'], ['Squat', 'Kniebeuge'],
+];
 
 // One-tap starter list, edit afterwards.
 const PRESETS = [
@@ -45,11 +56,12 @@ async function gymPage(view, id) {
   const g = await get(`/gyms/${id}`);
   const groups = {};
   g.equipment.forEach((e) => (groups[e.category] ||= []).push(e));
+  groups.egym?.sort((a, b) => a.id - b.id); // the circuit keeps its order
   view.innerHTML = `
     <div class="row nowrap" style="margin-bottom:12px"><a class="icon-btn" href="#/gym">${icon('arrow-left')}</a><h1 style="margin:0" class="grow ellipsis">${esc(g.name)}</h1>
       <button class="icon-btn" id="rename" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="delGym" title="Delete">${icon('trash-2')}</button></div>
     ${g.notes ? `<p class="muted">${esc(g.notes)}</p>` : ''}
-    <div class="row" style="margin:0 0 12px"><button class="btn primary" id="add">${icon('plus')} Equipment</button>${g.equipment.length ? '' : `<button class="btn" id="preset">${icon('zap')} Typical gym</button>`}</div>
+    <div class="row" style="margin:0 0 12px"><button class="btn primary" id="add">${icon('plus')} Equipment</button>${g.equipment.length ? '' : `<button class="btn" id="preset">${icon('zap')} Typical gym</button>`}<button class="btn" id="egym">${icon('refresh-cw')} eGym circuit</button></div>
     <div class="card">${g.equipment.length ? Object.keys(CATS).filter((c) => groups[c]).map((c) => `<div class="eq-cat">${icon(CATS[c][0])} ${CATS[c][1]}</div>${groups[c].map((e) => `
       <div class="eq" data-id="${e.id}"><div><b>${esc(e.name)}</b>${e.count > 1 ? ` <span class="muted">×${e.count}</span>` : ''}
         <div class="small muted">${e.min_kg != null || e.max_kg != null ? `${e.min_kg ?? '?'}–${e.max_kg ?? '?'} kg` : ''}${e.step_kg ? ` · steps of ${e.step_kg} kg` : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}</div></div>
@@ -58,6 +70,7 @@ async function gymPage(view, id) {
 
   $('#add').onclick = () => itemModal(null, async (item) => { await post(`/gyms/${id}/equipment`, item); gymPage(view, id); });
   $('#preset')?.addEventListener('click', async () => { await post(`/gyms/${id}/equipment`, PRESETS); toast('Typical gym added: remove what yours doesn\'t have', 'ok'); gymPage(view, id); });
+  $('#egym').onclick = () => egymModal(g, async (machines) => { await post(`/gyms/${id}/equipment`, machines); toast('eGym circuit added', 'ok'); gymPage(view, id); });
   $('#rename').onclick = () => modal(`<h2>${icon('pencil')} Gym</h2><form id="gf"><label>Name</label><input name="name" value="${esc(g.name)}" required><label>Notes</label><input name="notes" value="${esc(g.notes || '')}" placeholder="Busy after 17:00, no deadlift platform">
       <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => { m.querySelector('#gf').onsubmit = async (e) => { e.preventDefault(); await patch(`/gyms/${id}`, Object.fromEntries(new FormData(e.target))); close(); gymPage(view, id); }; },
@@ -73,19 +86,40 @@ async function gymPage(view, id) {
   };
 }
 
+/** Pick the eGym machines your gym has. Machines already in the gym are left out. */
+function egymModal(g, onSave) {
+  const de = isGerman();
+  const have = new Set(g.equipment.filter((e) => e.category === 'egym').map((e) => e.name.toLowerCase()));
+  const list = EGYM.map(([en, deName], i) => ({ name: de ? deName : en, on: i < 9 })).filter((m) => !have.has(m.name.toLowerCase()));
+  if (!list.length) { toast('All eGym machines are already in this gym'); return; }
+  modal(`<h2>${icon('refresh-cw')} eGym circuit</h2>
+    <p class="small muted" style="margin-top:0">Smart machines that set the weight themselves. Pick the ones in your gym, in the order of your circuit.</p>
+    <div class="chips" id="egPick" data-noi18n>${list.map((m) => `<span class="chip ${m.on ? 'on' : ''}" data-v="${esc(m.name)}">${esc(m.name)}</span>`).join('')}</div>
+    <div class="row end" style="margin-top:14px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary" id="egSave">${icon('check')} Add</button></div>`, {
+    onMount: (m, close) => {
+      $('#egPick', m).onclick = (e) => { const c = e.target.closest('.chip'); if (c) c.classList.toggle('on'); };
+      $('#egSave', m).onclick = async () => {
+        const names = $$('#egPick .chip.on', m).map((c) => c.dataset.v);
+        if (!names.length) { toast('Pick at least one machine', 'error'); return; }
+        try { await onSave(names.map((name) => ({ name, category: 'egym' }))); close(); } catch (err) { toast(err.message, 'error'); }
+      };
+    },
+  });
+}
+
 function itemModal(item, onSave) {
   const v = item || { category: 'dumbbell', count: 1 };
   modal(`<h2>${icon(item ? 'pencil' : 'plus')} Equipment</h2><form id="ef">
     <input name="name" value="${esc(v.name || '')}" placeholder="Name, e.g. Smith machine" required style="font-weight:700">
     <label>Type</label><div class="chips" id="cat">${Object.entries(CATS).map(([k, [ic, l]]) => `<span class="chip ${v.category === k ? 'on' : ''}" data-v="${k}">${icon(ic)} ${l}</span>`).join('')}</div>
-    <div class="grid3"><div><label>Min kg</label><input name="min_kg" type="number" step="any" inputmode="decimal" value="${v.min_kg ?? ''}"></div>
+    <div class="grid3 kg-fields" ${v.category === 'egym' ? 'hidden' : ''}><div><label>Min kg</label><input name="min_kg" type="number" step="any" inputmode="decimal" value="${v.min_kg ?? ''}"></div>
       <div><label>Max kg</label><input name="max_kg" type="number" step="any" inputmode="decimal" value="${v.max_kg ?? ''}"></div>
       <div><label>Step kg</label><input name="step_kg" type="number" step="any" inputmode="decimal" value="${v.step_kg ?? ''}"></div></div>
     <div class="grid2"><div><label>Count</label><input name="count" type="number" min="1" value="${v.count || 1}"></div>
     <div><label>Notes</label><input name="notes" value="${esc(v.notes || '')}" placeholder="Pin-loaded…"></div></div>
     <div class="row end" style="margin-top:14px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {
-      $('#cat', m).onclick = (e) => { const c = e.target.closest('.chip'); if (c) [...$('#cat', m).children].forEach((x) => x.classList.toggle('on', x === c)); };
+      $('#cat', m).onclick = (e) => { const c = e.target.closest('.chip'); if (c) { [...$('#cat', m).children].forEach((x) => x.classList.toggle('on', x === c)); $('.kg-fields', m).hidden = c.dataset.v === 'egym'; } };
       m.querySelector('#ef').onsubmit = async (e) => {
         e.preventDefault();
         const body = Object.fromEntries(new FormData(e.target));

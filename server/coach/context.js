@@ -30,14 +30,20 @@ export function equipmentText(gymId) {
   if (!gymId) return 'No gym selected (assume bodyweight only, unless the athlete says otherwise).';
   const gym = db.prepare('SELECT * FROM gyms WHERE id = ?').get(gymId);
   if (!gym) return 'No gym selected.';
-  const items = db.prepare('SELECT * FROM equipment WHERE gym_id = ? ORDER BY category, name').all(gymId);
+  const items = db.prepare("SELECT * FROM equipment WHERE gym_id = ? ORDER BY category, CASE WHEN category = 'egym' THEN printf('%09d', id) ELSE name END").all(gymId);
   const lines = items.map((e) => {
     const range = e.min_kg != null || e.max_kg != null ? ` ${e.min_kg ?? '?'}-${e.max_kg ?? '?'} kg` : '';
     const step = e.step_kg ? ` in ${e.step_kg} kg steps` : '';
     const cnt = e.count > 1 ? ` (x${e.count})` : '';
     return `- [${e.category}] ${e.name}${range}${step}${cnt}${e.notes ? ` — ${e.notes}` : ''}`;
   });
-  return `Gym "${gym.name}"${gym.notes ? ` (${gym.notes})` : ''}. Available equipment:\n${lines.join('\n') || '- (no equipment listed yet)'}`;
+  const egym = items.some((e) => e.category === 'egym')
+    ? `\nThe [egym] items are an eGym smart circuit: each machine sets its weight and range of motion itself from the member's
+strength test and counts the reps. On those machines do NOT prescribe weights (weight_kg null): prescribe them as a circuit in the
+listed order, 1 set per machine per round (about 1 minute each), 2-3 rounds, short changeovers (rest_s about 30), and name the
+eGym program in notes when useful (e.g. regular, negative, adaptive). Logged eGym weights show the strength trend.`
+    : '';
+  return `Gym "${gym.name}"${gym.notes ? ` (${gym.notes})` : ''}. Available equipment:\n${lines.join('\n') || '- (no equipment listed yet)'}${egym}`;
 }
 
 function recentActivities(userId, days = 42) {

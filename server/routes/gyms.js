@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { db } from '../db.js';
 
 const r = Router();
-const CATS = ['barbell', 'dumbbell', 'machine', 'cable', 'kettlebell', 'bodyweight', 'cardio', 'plates', 'other'];
+// egym: smart machines in a circuit that set the weight themselves (eGym and similar)
+const CATS = ['barbell', 'dumbbell', 'machine', 'cable', 'kettlebell', 'bodyweight', 'cardio', 'plates', 'egym', 'other'];
 
 r.get('/gyms', (req, res) => {
   const gyms = db.prepare('SELECT g.*, (SELECT COUNT(*) FROM equipment e WHERE e.gym_id = g.id) items FROM gyms g ORDER BY name').all();
@@ -45,6 +46,25 @@ function cleanItem(b) {
     notes: b.notes ? String(b.notes).slice(0, 300) : null,
   };
 }
+
+/** What you did last time on each exercise: { name: { weight_kg, reps, date } }. Prefills the eGym circuit. */
+r.get('/gym/last', (req, res) => {
+  const want = new Set(String(req.query.names || '').split('|').map((s) => s.trim()).filter(Boolean).slice(0, 40));
+  const out = {};
+  const rows = db.prepare(`SELECT start_time, gym FROM activities WHERE user_id = ? AND gym IS NOT NULL ORDER BY start_time DESC LIMIT 200`).all(req.user.id);
+  for (const a of rows) {
+    let g; try { g = JSON.parse(a.gym); } catch { continue; }
+    for (const ex of g?.exercises || []) {
+      const name = String(ex.name || '').trim();
+      if (!want.has(name) || out[name]) continue;
+      const sets = (ex.sets || []).filter((s) => s.done !== false && (Number(s.weight_kg) || Number(s.reps)));
+      const top = sets.reduce((b, s) => (!b || Number(s.weight_kg) > Number(b.weight_kg) ? s : b), null);
+      if (top) out[name] = { weight_kg: Number(top.weight_kg) || 0, reps: Number(top.reps) || 0, date: a.start_time.slice(0, 10) };
+    }
+    if (Object.keys(out).length === want.size) break;
+  }
+  res.json(out);
+});
 
 r.post('/gyms/:id/equipment', (req, res) => {
   if (!db.prepare('SELECT 1 FROM gyms WHERE id = ?').get(req.params.id)) return res.status(404).json({ error: 'Gym not found' });

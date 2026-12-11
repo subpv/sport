@@ -262,3 +262,17 @@ test('widget data: streak, this week and the next session, in the app language',
   assert.match(de.text.unit, /Woche/);
   assert.equal((await fetch(`${B}/widget`)).status, 401);
 });
+
+test('eGym circuit: machines are saved as eGym, last weights prefill the next circuit', async () => {
+  const gym = (await call('POST', '/gyms', { name: 'eGym Studio' })).body;
+  const names = ['Brustpresse', 'Rudern', 'Beinpresse'];
+  const list = (await call('POST', `/gyms/${gym.id}/equipment`, names.map((name) => ({ name, category: 'egym' })))).body;
+  assert.deepEqual(list.filter((e) => e.category === 'egym').map((e) => e.name).sort(), [...names].sort());
+  const ex = (n, kg, reps) => ({ name: n, equipment: 'eGym', effort: 'ok', sets: [{ reps, weight_kg: kg, done: true }, { reps, weight_kg: kg + 2.5, done: true }] });
+  await call('POST', '/activities', { sport: 'gym', title: 'eGym-Zirkel', start_time: '2026-03-01T09:00:00Z', elapsed_s: 1500, gym: { exercises: [ex('Brustpresse', 30, 12), ex('Rudern', 35, 12)] } });
+  await call('POST', '/activities', { sport: 'gym', title: 'eGym-Zirkel', start_time: '2026-03-05T09:00:00Z', elapsed_s: 1500, gym: { exercises: [ex('Brustpresse', 32.5, 10)] } });
+  const last = (await call('GET', `/gym/last?names=${encodeURIComponent(names.join('|'))}`)).body;
+  assert.deepEqual(last.Brustpresse, { weight_kg: 35, reps: 10, date: '2026-03-05' }); // newest session, top set
+  assert.equal(last.Rudern.weight_kg, 37.5);
+  assert.equal(last.Beinpresse, undefined);
+});

@@ -7,6 +7,7 @@ import { saveScreen } from './record.js';
 import { loadLimits, limitsLine, currentLimits } from '../limits.js';
 
 import { state } from '../state.js';
+import { isGerman } from '../i18n.js';
 
 /** Unfinished gym session, kept per account. Old versions kept one per device: it goes to whoever opens it first. */
 export function gymStore() {
@@ -17,6 +18,7 @@ export function gymStore() {
 }
 const firstNum = (s) => { const m = String(s ?? '').match(/\d+(\.\d+)?/); return m ? Number(m[0]) : 0; };
 const EFFORTS = [['easy', 'laugh', 'Easy'], ['ok', 'smile', 'OK'], ['hard', 'frown', 'Hard'], ['failed', 'circle-x', 'Fail']];
+const isEgym = (ex) => !!ex.presc?.egym || /\begym\b/i.test(ex.equipment || '');
 const FOCUS = [['full body', 'Full body'], ['legs', 'Legs'], ['push', 'Push'], ['pull', 'Pull'], ['upper body', 'Upper'], ['core', 'Core']];
 
 function fromPrescription(ex) {
@@ -34,6 +36,7 @@ export async function gymLogger(view, { session = null }) {
   }
   if (!st) st = { sessionId: session?.id || null, title: session?.title || '', startedAt: null, exercises: (session?.details?.exercises || []).map(fromPrescription), details: session?.details || null };
   const save = () => localStorage.setItem(gymStore(), JSON.stringify(st));
+  let egym = null, rounds = 2;
 
   let restEnd = null, restEl = null;
   const tick = setInterval(() => {
@@ -68,7 +71,8 @@ export async function gymLogger(view, { session = null }) {
           <div class="chips" id="focus">${FOCUS.map(([v, l], i) => `<span class="chip ${i === 0 ? 'on' : ''}" data-v="${v}">${l}</span>`).join('')}</div>
           <div class="row nowrap" style="margin-top:12px"><span class="chip" style="cursor:default">${icon('clock')}<input id="mins" type="number" value="45" min="10" max="180" style="width:56px;padding:2px 4px;border:0;background:none"> min</span>
           <button class="btn primary grow" id="ask">${icon('sparkles')} Build workout</button></div>
-          <p class="small muted row between" style="margin:8px 0 0"><span id="askStatus"></span><span id="limLine">${limitsLine()}</span></p></div>` : ''}
+          <p class="small muted row between" style="margin:8px 0 0"><span id="askStatus"></span><span id="limLine">${limitsLine()}</span></p></div>
+        ${egym?.machines.length ? egymCard() : ''}` : ''}
       <div id="exs">${st.exercises.map(exHtml).join('')}</div>
       <div class="card row nowrap"><input id="newEx" placeholder="Add exercise" list="exList" class="grow"><button class="fab" id="addEx" title="Add">${icon('plus')}</button><datalist id="exList"></datalist></div>
       ${d?.cooldown ? `<div class="plan-hint">${icon('moon')}<span>${esc(d.cooldown)}</span></div>` : ''}
@@ -76,11 +80,50 @@ export async function gymLogger(view, { session = null }) {
     bind();
   }
 
+  function egymCard() {
+    return `<div class="card egym-card"><div class="row nowrap" style="margin-bottom:10px"><span class="badge" style="--c:var(--accent);width:40px;height:40px">${icon('refresh-cw')}</span>
+        <div class="grow"><b>eGym circuit</b><div class="small muted"><span data-noi18n>${esc(egym.gym)}</span> · ${egym.machines.length} ${isGerman() ? (egym.machines.length === 1 ? 'Gerät' : 'Geräte') : (egym.machines.length === 1 ? 'machine' : 'machines')}</div></div></div>
+      <div class="row nowrap"><span class="small muted">Rounds</span><div class="chips" id="rounds">${[1, 2, 3].map((n) => `<span class="chip ${n === rounds ? 'on' : ''}" data-v="${n}">${n}</span>`).join('')}</div>
+      <button class="btn primary grow" id="circuit">${icon('play')} Start circuit</button></div></div>`;
+  }
+
+  async function loadEgym() {
+    try {
+      const prof = await get('/coach/profile').catch(() => null);
+      const gyms = await get('/gyms');
+      const order = [...gyms].sort((a, b) => (b.id === prof?.gym_id) - (a.id === prof?.gym_id)).filter((g) => g.items);
+      for (const g of order.slice(0, 8)) {
+        const full = await get(`/gyms/${g.id}`);
+        const machines = full.equipment.filter((e) => e.category === 'egym').sort((a, b) => a.id - b.id);
+        if (machines.length) { egym = { gym: full.name, machines }; break; }
+      }
+    } catch { /* offline: no circuit card */ }
+    if (egym && !st.exercises.length && $('#exs')) draw();
+  }
+
+  async function startCircuit() {
+    const names = egym.machines.map((m) => m.name);
+    const last = await get(`/gym/last?names=${encodeURIComponent(names.join('|'))}`).catch(() => ({}));
+    st.title = isGerman() ? 'eGym-Zirkel' : 'eGym circuit';
+    st.startedAt = Date.now();
+    st.exercises = names.map((name) => ({
+      name, equipment: 'eGym', presc: { egym: true, rest_s: 30 }, effort: null,
+      sets: Array.from({ length: rounds }, () => ({ reps: last[name]?.reps || 12, weight_kg: last[name]?.weight_kg || 0, done: false })),
+    }));
+    save(); draw();
+  }
+
   function exHtml(ex, i) {
     const p = ex.presc;
+    if (isEgym(ex)) return exCard(ex, i, `<div class="presc"><span class="pill">${icon('refresh-cw')} eGym · sets itself</span>${p?.sets ? `<span class="pill">${icon('list-checks')} ${p.sets}×${esc(p.reps || '')}</span>` : ''}</div>
+      ${p?.notes ? `<p class="note">${esc(p.notes)}</p>` : ''}<p class="small muted" style="margin:0 0 6px">Enter the weight from the machine's display.</p>`);
+    return exCard(ex, i, p ? `<div class="presc"><span class="pill">${icon('list-checks')} ${p.sets}×${esc(p.reps)}</span>${p.weight_kg != null ? `<span class="pill">${icon('weight')} ${p.weight_kg} kg</span>` : `<span class="pill">${icon('biceps-flexed')} bodyweight</span>`}<span class="pill">${icon('hourglass')} ${p.rest_s || 90}s</span></div>${p.notes ? `<p class="note">${esc(p.notes)}</p>` : ''}` : '');
+  }
+
+  function exCard(ex, i, presc) {
     return `<div class="card ex" data-i="${i}">
       <div class="ex-head"><div class="grow"><h3>${esc(ex.name)}</h3>${ex.equipment ? `<div class="small muted">${esc(ex.equipment)}</div>` : ''}</div><button class="icon-btn" data-act="rm" title="Remove">${icon('x')}</button></div>
-      ${p ? `<div class="presc"><span class="pill">${icon('list-checks')} ${p.sets}×${esc(p.reps)}</span>${p.weight_kg != null ? `<span class="pill">${icon('weight')} ${p.weight_kg} kg</span>` : `<span class="pill">${icon('biceps-flexed')} bodyweight</span>`}<span class="pill">${icon('hourglass')} ${p.rest_s || 90}s</span></div>${p.notes ? `<p class="note">${esc(p.notes)}</p>` : ''}` : ''}
+      ${presc}
       <table class="sets"><tr><th>#</th><th>kg</th><th>reps</th><th></th></tr>
       ${ex.sets.map((s, j) => `<tr class="${s.done ? 'done' : ''}" data-j="${j}"><td class="muted">${j + 1}</td>
         <td><input type="number" inputmode="decimal" step="any" value="${s.weight_kg}" data-f="weight_kg"></td>
@@ -104,6 +147,8 @@ export async function gymLogger(view, { session = null }) {
     };
     $('#addEx').onclick = add;
     $('#newEx').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    $('#rounds')?.addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) { rounds = Number(c.dataset.v); [...$('#rounds').children].forEach((x) => x.classList.toggle('on', x === c)); } });
+    $('#circuit')?.addEventListener('click', startCircuit);
     $('#focus')?.addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) [...$('#focus').children].forEach((x) => x.classList.toggle('on', x === c)); });
     if ($('#limLine') && !currentLimits()) loadLimits().then(() => { if ($('#limLine')) $('#limLine').innerHTML = limitsLine(); });
     $('#ask')?.addEventListener('click', async () => {
@@ -172,5 +217,6 @@ export async function gymLogger(view, { session = null }) {
   }
 
   draw();
+  if (!st.exercises.length) loadEgym();
   return () => { clearInterval(tick); restEl?.remove(); };
 }
