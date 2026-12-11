@@ -10,7 +10,7 @@ const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Cha
 
 export async function render(view, { params }) {
   const profile = await get('/coach/profile');
-  const tab = TABS.some(([t]) => t === params[0]) ? params[0] : profile ? 'plan' : 'profile';
+  const tab = TABS.some(([t]) => t === params[0]) ? params[0] : profile?.level ? 'plan' : 'profile';
 
   view.innerHTML = `
     <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap"></div></div>
@@ -41,7 +41,7 @@ const shortDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc(), { d
 
 async function planTab(pane, show) {
   const [plan, profile] = await Promise.all([get('/coach/plan'), get('/coach/profile')]);
-  if (!profile) {
+  if (!profile?.level) {
     pane.innerHTML = `<div class="card">${empty('user-round', 'Tell me your sports and goals first.')}<button class="btn primary block" id="go">${icon('chevron-right')} Set up profile</button></div>`;
     $('#go').onclick = () => show('profile');
     return;

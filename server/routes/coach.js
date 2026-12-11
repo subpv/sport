@@ -57,6 +57,8 @@ r.put('/coach/profile', async (req, res) => {
     ...bodyRow(b, req.user.id),
   };
   } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
+  // Left out (the welcome flow) = keep the gym picked on the Gyms page.
+  if (b.gym_id === undefined) delete row.gym_id;
   // City for the weather: looked up once. Left out of the request = keep the saved one.
   if (b.city !== undefined) {
     const city = String(b.city || '').trim().slice(0, 100);
@@ -92,7 +94,7 @@ r.patch('/coach/profile', (req, res) => {
 });
 
 r.post('/coach/plan', (req, res) => {
-  if (!getProfile(req.user.id)) return res.status(400).json({ error: 'Fill in your coach profile first' });
+  if (!getProfile(req.user.id)?.level) return res.status(400).json({ error: 'Fill in your coach profile first' });
   const { weeks, start_date, notes, tz } = req.body || {};
   res.status(202).json({ job: createJob(req.user.id, 'plan', { weeks, start_date, notes: notes ? String(notes).slice(0, 1000) : '', tz: Number(tz) || 0 }) });
 });

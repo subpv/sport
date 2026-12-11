@@ -55,7 +55,8 @@ r.post('/logout', (req, res) => {
 
 r.get('/me', (req, res) => {
   const tz = Number(req.query.tz || 0);
-  const has_profile = !!db.prepare('SELECT 1 FROM coach_profiles WHERE user_id = ?').get(req.user.id);
+  // A row that only holds a picked gym (or a weight from Body) is not a filled-in profile: level is set by the coach form.
+  const has_profile = !!db.prepare('SELECT 1 FROM coach_profiles WHERE user_id = ? AND level IS NOT NULL').get(req.user.id);
   const friend_requests = db.prepare(`SELECT COUNT(*) n FROM friendships WHERE friend_id = ? AND status = 'pending'`).get(req.user.id).n;
   res.json({ user: { ...req.user, has_profile, friend_requests }, streaks: computeStreaks(req.user.id, tz) });
 });

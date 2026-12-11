@@ -884,3 +884,11 @@ a.card.has-req::after { top: 12px; right: 12px; min-width: 22px; height: 22px; f
 .friends-strip .avatar.add { width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1.5px dashed var(--muted); color: var(--muted); }
 .find-friends { gap: 12px; align-items: center; }
 .find-friends > .i { width: 26px; height: 26px; color: var(--accent); }
+
+/* Gyms: shared by everyone, pick yours instead of typing it twice */
+.my-gym { align-items: center; gap: 12px; }
+.my-gym.on { border-color: var(--accent); }
+.my-gym b .i { width: 16px; height: 16px; color: var(--accent); vertical-align: -2px; }
+.dupe-hint { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: .86rem; color: var(--muted); }
+.dupe-hint p { margin: 0; flex-basis: 100%; display: flex; gap: 8px; align-items: flex-start; }
+.dupe-hint p .i { width: 16px; height: 16px; flex: none; margin-top: 2px; color: #fcd34d; }

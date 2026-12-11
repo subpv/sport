@@ -389,3 +389,44 @@ test("one athlete's data never reaches another (Jonas stays Jonas, Erik stays Er
     assert.equal((await erik('GET', `/coach/sessions/${plan.id}`)).status, 404);
   }
 });
+
+test('gyms are shared: one person documents the machines, the others just pick the gym', async () => {
+  const as = (tk) => async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tk}` }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  };
+  const reg = async (name) => (await call('POST', '/register', { username: name + Date.now(), password: 'secret1', invite: 'secret' })).body.token;
+  const me = as(await reg('son')), mum = as(await reg('mum'));
+  const gym = (await me('POST', '/gyms', { name: 'EasyFitness - Ahrensburg' })).body;
+  await me('POST', `/gyms/${gym.id}/equipment`, [{ name: 'Leg press', category: 'machine' }, { name: 'Chest press', category: 'egym' }]);
+  assert.equal((await me('PUT', `/gyms/${gym.id}/mine`, {})).status, 200);
+
+  // Mum has no coach profile yet and is not friends with anyone: she still sees the gym and all machines.
+  const list = (await mum('GET', '/gyms')).body;
+  const seen = list.find((g) => g.id === gym.id);
+  assert.equal(seen.items, 2);
+  assert.equal(seen.members, 1);
+  assert.equal(seen.mine, false);
+  assert.ok(seen.created_by_name);
+  assert.equal(seen.can_delete, false);
+  assert.equal((await mum('GET', `/gyms/${gym.id}`)).body.equipment.length, 2);
+
+  // She picks it as hers (creates her coach profile row) and the coach uses it.
+  assert.equal((await mum('PUT', `/gyms/${gym.id}/mine`, {})).status, 200);
+  const page = (await mum('GET', `/gyms/${gym.id}`)).body;
+  assert.equal(page.mine, true);
+  assert.equal(page.members, 2);
+  assert.equal((await mum('GET', '/coach/profile')).body.gym_id, gym.id);
+  assert.equal((await mum('GET', '/me')).body.user.has_profile, false); // picking a gym doesn't skip onboarding
+  await mum('PUT', '/coach/profile', { sports: ['gym'], level: 'beginner' }); // the welcome flow sends no gym
+  assert.equal((await mum('GET', '/me')).body.user.has_profile, true);
+  assert.equal((await mum('GET', '/coach/profile')).body.gym_id, gym.id);
+  assert.equal((await mum('PUT', '/gyms/999999/mine', {})).status, 404);
+
+  // Only the person who added it can delete it.
+  assert.equal((await mum('DELETE', `/gyms/${gym.id}`)).status, 403);
+  assert.equal((await me('GET', `/gyms/${gym.id}`)).body.can_delete, true);
+
+  await mum('PUT', `/gyms/${gym.id}/mine`, { mine: false });
+  assert.equal((await mum('GET', `/gyms/${gym.id}`)).body.mine, false);
+});

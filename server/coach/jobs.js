@@ -182,7 +182,7 @@ const HANDLERS = {
  * Just the latest activity of the last 2 days, once; only for people who use the coach.
  */
 export function feedbackOnOpen(userId) {
-  if (!getProfile(userId)) return null;
+  if (!getProfile(userId)?.level) return null;
   const a = db.prepare(`SELECT id FROM activities WHERE user_id = ? AND start_time >= ? ORDER BY start_time DESC, id DESC LIMIT 1`)
     .get(userId, new Date(Date.now() - 48 * 3600e3).toISOString());
   if (!a) return null;

@@ -39,17 +39,45 @@ const PRESETS = [
 
 export async function render(view, { params }) {
   if (params[0]) return gymPage(view, Number(params[0]));
-  const gyms = await get('/gyms');
+  const gyms = (await get('/gyms')).sort((a, b) => b.mine - a.mine);
   view.innerHTML = `
     <h1>Gyms</h1>
+    <p class="muted small">${isGerman()
+      ? 'Gyms und ihre Geräte sind für alle auf dem Server sichtbar. Ist dein Gym schon da, öffne es und tippe auf <b>Das ist mein Gym</b>, dann musst du nichts doppelt eintragen.'
+      : 'Gyms and their equipment are shared with everyone on the server. If yours is already here, open it and tap <b>This is my gym</b>: no need to write the machines down twice.'}</p>
     ${gyms.length ? '' : `<div class="card">${empty('dumbbell', 'Add your gym and its equipment. The coach only picks exercises you can do there.')}</div>`}
-    ${gyms.map((g) => `<a class="card list-row" href="#/gym/${g.id}">${sportBadge('gym', 44)}<div class="grow"><b>${esc(g.name)}</b><div class="small muted">${icon('list-checks')} ${g.items}${g.notes ? ' · ' + esc(g.notes) : ''}</div></div><span class="chev">${icon('chevron-right')}</span></a>`).join('')}
-    <form class="card row nowrap" id="nf"><input name="name" placeholder="New gym name" class="grow" required><button class="fab" style="background:var(--accent);color:#fff" title="Add gym">${icon('plus')}</button></form>`;
-  $('#nf').onsubmit = async (e) => {
+    ${gyms.map((g) => `<a class="card list-row" href="#/gym/${g.id}">${sportBadge('gym', 44)}<div class="grow"><b>${esc(g.name)}</b>${g.mine ? ` <span class="pill done">${icon('check')} ${isGerman() ? 'Mein Gym' : 'My gym'}</span>` : ''}
+      <div class="small muted">${gymMeta(g)}</div></div><span class="chev">${icon('chevron-right')}</span></a>`).join('')}
+    <form class="card" id="nf"><div class="row nowrap"><input name="name" placeholder="New gym name" class="grow" required autocomplete="off"><button class="fab" style="background:var(--accent);color:#fff" title="Add gym">${icon('plus')}</button></div><div id="dupe"></div></form>`;
+  const form = $('#nf'), dupe = $('#dupe');
+  const similar = (name) => { const n = norm(name); return n.length < 3 ? [] : gyms.filter((g) => { const o = norm(g.name); return o === n || o.includes(n) || n.includes(o); }); };
+  form.name.oninput = () => {
+    const hits = similar(form.name.value);
+    dupe.innerHTML = hits.length ? `<div class="dupe-hint"><p>${icon('info')} <span>${isGerman() ? 'Gibt es schon. Öffne es und nutz die Geräte, die schon eingetragen sind:' : 'Already here. Open it and use the equipment others already added:'}</span></p>
+      ${hits.map((g) => `<a class="btn sm" href="#/gym/${g.id}">${esc(g.name)} · ${g.items}</a>`).join('')}</div>` : '';
+  };
+  form.onsubmit = async (e) => {
     e.preventDefault();
-    const g = await post('/gyms', { name: e.target.name.value });
+    const name = form.name.value.trim();
+    const same = gyms.find((g) => norm(g.name) === norm(name));
+    if (same && !(await confirmBox(isGerman() ? `„${same.name}“ gibt es schon mit ${same.items} Geräten. Trotzdem ein neues Gym anlegen?` : `"${same.name}" already exists with ${same.items} items. Create another one anyway?`, isGerman() ? 'Neu anlegen' : 'Create'))) return;
+    const g = await post('/gyms', { name });
+    // A fresh gym is almost always your own: pick it right away so the coach plans with it.
+    if (!gyms.some((x) => x.mine)) await put(`/gyms/${g.id}/mine`, {});
     location.hash = `#/gym/${g.id}`;
   };
+}
+
+const norm = (s) => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+
+function gymMeta(g) {
+  const de = isGerman();
+  return [
+    `${icon('list-checks')} ${g.items}`,
+    g.members ? `${icon('users')} ${g.members} ${de ? 'trainieren hier' : (g.members === 1 ? 'trains here' : 'train here')}` : '',
+    g.created_by_name ? `${de ? 'von' : 'by'} ${esc(g.created_by_name)}` : '',
+    g.notes ? esc(g.notes) : '',
+  ].filter(Boolean).join(' · ');
 }
 
 async function gymPage(view, id) {
@@ -59,12 +87,16 @@ async function gymPage(view, id) {
   groups.egym?.sort((a, b) => a.id - b.id); // the circuit keeps its order
   view.innerHTML = `
     <div class="row nowrap" style="margin-bottom:12px"><a class="icon-btn" href="#/gym">${icon('arrow-left')}</a><h1 style="margin:0" class="grow ellipsis">${esc(g.name)}</h1>
-      <button class="icon-btn" id="rename" title="Edit">${icon('pencil')}</button><button class="icon-btn" id="delGym" title="Delete">${icon('trash-2')}</button></div>
-    ${g.notes ? `<p class="muted">${esc(g.notes)}</p>` : ''}
+      <button class="icon-btn" id="rename" title="Edit">${icon('pencil')}</button>${g.can_delete ? `<button class="icon-btn" id="delGym" title="Delete">${icon('trash-2')}</button>` : ''}</div>
+    <p class="small muted" style="margin-top:-4px">${gymMeta(g)}</p>
+    <div class="card row nowrap my-gym${g.mine ? ' on' : ''}"><div class="grow">${g.mine
+      ? `<b>${icon('check')} ${isGerman() ? 'Dein Gym' : 'Your gym'}</b><div class="small muted">${isGerman() ? 'Der Coach plant mit diesen Geräten.' : 'The coach plans with this equipment.'}</div>`
+      : `<b>${isGerman() ? 'Trainierst du hier?' : 'Do you train here?'}</b><div class="small muted">${isGerman() ? 'Dann nutzt der Coach diese Geräte für deine Pläne. Du musst nichts selbst eintragen.' : 'The coach then uses this equipment for your plans. Nothing to type in yourself.'}</div>`}</div>
+      <button class="btn${g.mine ? '' : ' primary'}" id="mine">${g.mine ? (isGerman() ? 'Nicht mehr' : 'Unset') : `${icon('map-pin')} ${isGerman() ? 'Das ist mein Gym' : 'This is my gym'}`}</button></div>
     <div class="row" style="margin:0 0 12px"><button class="btn primary" id="add">${icon('plus')} Equipment</button>${g.equipment.length ? '' : `<button class="btn" id="preset">${icon('zap')} Typical gym</button>`}<button class="btn" id="egym">${icon('refresh-cw')} eGym circuit</button></div>
-    <div class="card">${g.equipment.length ? Object.keys(CATS).filter((c) => groups[c]).map((c) => `<div class="eq-cat">${icon(CATS[c][0])} ${CATS[c][1]}</div>${groups[c].map((e) => `
+    <div class="card" id="eqList">${g.equipment.length ? Object.keys(CATS).filter((c) => groups[c]).map((c) => `<div class="eq-cat">${icon(CATS[c][0])} ${CATS[c][1]}</div>${groups[c].map((e) => `
       <div class="eq" data-id="${e.id}"><div><b>${esc(e.name)}</b>${e.count > 1 ? ` <span class="muted">×${e.count}</span>` : ''}
-        <div class="small muted">${e.min_kg != null || e.max_kg != null ? `${e.min_kg ?? '?'}–${e.max_kg ?? '?'} kg` : ''}${e.step_kg ? ` · steps of ${e.step_kg} kg` : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}</div></div>
+        <div class="small muted">${e.min_kg != null || e.max_kg != null ? `${e.min_kg ?? '?'}–${e.max_kg ?? '?'} kg` : ''}${e.step_kg ? (isGerman() ? ` · in ${e.step_kg}-kg-Schritten` : ` · steps of ${e.step_kg} kg`) : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}</div></div>
         <div class="row nowrap" style="gap:0"><button class="icon-btn" data-edit="${e.id}" title="Edit">${icon('pencil')}</button><button class="icon-btn" data-del="${e.id}" title="Remove">${icon('x')}</button></div></div>`).join('')}`).join('')
       : empty('dumbbell', 'No equipment yet. Tap <b>Typical gym</b> and remove what yours doesn\'t have.')}</div>`;
 
@@ -75,8 +107,13 @@ async function gymPage(view, id) {
       <div class="row end" style="margin-top:12px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => { m.querySelector('#gf').onsubmit = async (e) => { e.preventDefault(); await patch(`/gyms/${id}`, Object.fromEntries(new FormData(e.target))); close(); gymPage(view, id); }; },
   });
-  $('#delGym').onclick = async () => { if (await confirmBox(`Delete ${g.name} and all its equipment? This affects everyone using it.`, 'Delete')) { await del(`/gyms/${id}`); location.hash = '#/gym'; } };
-  view.querySelector('.card').onclick = async (e) => {
+  $('#mine').onclick = async () => {
+    await put(`/gyms/${id}/mine`, { mine: !g.mine });
+    if (!g.mine) toast(isGerman() ? `${g.name} ist jetzt dein Gym` : `${g.name} is now your gym`, 'ok');
+    gymPage(view, id);
+  };
+  $('#delGym')?.addEventListener('click', async () => { if (await confirmBox(`Delete ${g.name} and all its equipment? This affects everyone using it.`, 'Delete')) { await del(`/gyms/${id}`); location.hash = '#/gym'; } });
+  $('#eqList').onclick = async (e) => {
     const d = e.target.closest('[data-del]'), ed = e.target.closest('[data-edit]');
     if (d) { await del(`/equipment/${d.dataset.del}`); d.closest('.eq').remove(); }
     if (ed) {

@@ -5,9 +5,28 @@ const r = Router();
 // egym: smart machines in a circuit that set the weight themselves (eGym and similar)
 const CATS = ['barbell', 'dumbbell', 'machine', 'cable', 'kettlebell', 'bodyweight', 'cardio', 'plates', 'egym', 'other'];
 
+// Gyms are places, not personal data: everyone on the server sees every gym and its equipment,
+// so one person writes down the machines and the others just pick the gym.
+const GYM = `SELECT g.*, u.display_name created_by_name,
+    (SELECT COUNT(*) FROM equipment e WHERE e.gym_id = g.id) items,
+    (SELECT COUNT(*) FROM coach_profiles p WHERE p.gym_id = g.id) members
+  FROM gyms g LEFT JOIN users u ON u.id = g.created_by`;
+const myGym = (userId) => db.prepare('SELECT gym_id FROM coach_profiles WHERE user_id = ?').get(userId)?.gym_id ?? null;
+const shape = (g, userId, mine) => ({ ...g, mine: g.id === mine, can_delete: g.created_by == null || g.created_by === userId });
+
 r.get('/gyms', (req, res) => {
-  const gyms = db.prepare('SELECT g.*, (SELECT COUNT(*) FROM equipment e WHERE e.gym_id = g.id) items FROM gyms g ORDER BY name').all();
-  res.json(gyms);
+  const mine = myGym(req.user.id);
+  res.json(db.prepare(`${GYM} ORDER BY name COLLATE NOCASE`).all().map((g) => shape(g, req.user.id, mine)));
+});
+
+/** "This is my gym": the coach plans with its equipment and the eGym circuit starts from it. */
+r.put('/gyms/:id/mine', (req, res) => {
+  const on = req.body?.mine !== false;
+  if (on && !db.prepare('SELECT 1 FROM gyms WHERE id = ?').get(req.params.id)) return res.status(404).json({ error: 'Gym not found' });
+  // No profile yet: a row with just the gym (level NULL = the coach form was never filled in, onboarding still shows).
+  db.prepare(`INSERT INTO coach_profiles (user_id, gym_id, level) VALUES (?, ?, NULL)
+              ON CONFLICT(user_id) DO UPDATE SET gym_id = excluded.gym_id, updated_at = datetime('now')`).run(req.user.id, on ? Number(req.params.id) : null);
+  res.json({ mine: on });
 });
 
 r.post('/gyms', (req, res) => {
@@ -18,8 +37,9 @@ r.post('/gyms', (req, res) => {
 });
 
 r.get('/gyms/:id', (req, res) => {
-  const gym = db.prepare('SELECT * FROM gyms WHERE id = ?').get(req.params.id);
-  if (!gym) return res.status(404).json({ error: 'Gym not found' });
+  const g = db.prepare(`${GYM} WHERE g.id = ?`).get(req.params.id);
+  if (!g) return res.status(404).json({ error: 'Gym not found' });
+  const gym = shape(g, req.user.id, myGym(req.user.id));
   gym.equipment = db.prepare('SELECT * FROM equipment WHERE gym_id = ? ORDER BY category, name').all(gym.id);
   res.json(gym);
 });
