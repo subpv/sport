@@ -1,7 +1,8 @@
 import { minmax } from '../ranges.js';
 import { loc, isGerman } from '../i18n.js';
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
-import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal } from '../ui.js';
+import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal, weatherIcon } from '../ui.js';
+import { scheduleWeatherAlerts } from '../weather-alerts.js';
 import { sessionCard } from './home.js';
 import { loadLimits, bindLimits, limitsLine, poweredBy, limitsModal } from '../limits.js';
 
@@ -62,7 +63,8 @@ async function planTab(pane, show) {
 
   pane.innerHTML = `
     <div class="card">
-      <div class="row nowrap"><div class="grow" style="min-width:0"><b class="ellipsis" style="font-size:1.1rem;display:block" title="${esc(plan.name)}">${esc(plan.name)}</b><div class="small muted">${icon('calendar')} ${plan.weeks} ${isGerman() ? 'Wo' : 'wk'} · ${shortDate(plan.start_date)} – ${shortDate(planEnd)}</div></div>
+      <div class="row nowrap"><div class="grow" style="min-width:0"><b class="ellipsis" style="font-size:1.1rem;display:block" title="${esc(plan.name)}">${esc(plan.name)}</b><div class="small muted">${icon('calendar')} ${plan.weeks} ${isGerman() ? 'Wo' : 'wk'} · ${shortDate(plan.start_date)} – ${shortDate(planEnd)}</div>
+          ${plan.city ? `<div class="small muted ellipsis" data-noi18n>${icon('map-pin')} ${esc(plan.city)}</div>` : `<a class="small" href="#/coach/profile" id="addCity">${icon('cloud-rain')} Add your city for rain warnings</a>`}</div>
         <button class="icon-btn" id="info" title="About this plan">${icon('info')}</button><button class="icon-btn" id="new" title="New plan">${icon('refresh-cw')}</button><button class="icon-btn" id="endPlan" title="Stop plan">${icon('trash-2')}</button></div>
       <div class="row between small" style="margin-top:12px"><span>${icon('circle-check', 'green')} ${done}/${plan.sessions.length}</span><span class="muted ellipsis" id="focus" style="max-width:60%"></span></div>
       <div class="progress" style="margin-top:6px"><div style="width:${plan.sessions.length ? (done / plan.sessions.length) * 100 : 0}%;background:var(--teal)"></div></div>
@@ -73,6 +75,25 @@ async function planTab(pane, show) {
     </div>
     <div id="day"></div>
     ${workoutLink()}`;
+
+  // Rainy day for an outdoor session: offer the nearest dry day without another session.
+  const wetDay = (w) => w.rain_prob >= 50 || w.code >= 51;
+  function dryDayFor(s) {
+    for (const n of [1, -1, 2, -2, 3, -3, 4, 5]) {
+      const d = addDays(s.date, n), w = plan.weather?.[d];
+      if (d < today || d > planEnd || !w || wetDay(w)) continue;
+      if (!(byDate[d] || []).some((x) => !x.skipped)) return d;
+    }
+    return null;
+  }
+  function moveButton(s) {
+    if (!s.weather?.warn || s.activity_id) return '';
+    const d = dryDayFor(s);
+    if (!d) return '';
+    const day = new Date(d + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' });
+    return `<button class="btn sm" data-move="${s.id}" data-to="${d}">${icon('calendar-sync')} ${isGerman() ? `Auf ${day} verschieben` : `Move to ${day}`}</button>`;
+  }
+  scheduleWeatherAlerts(plan.sessions);
 
   const status = (s) => (s.activity_id ? 'done' : s.skipped ? 'skipped' : s.date < today ? 'missed' : '');
   function drawWeek() {
@@ -86,7 +107,9 @@ async function planTab(pane, show) {
     $('#next').disabled = addDays(week, 7) > planEnd;
     $('#strip').innerHTML = Array.from({ length: 7 }, (_, i) => {
       const d = addDays(week, i), list = byDate[d] || [], dt = new Date(d + 'T12:00:00');
+      const w = plan.weather?.[d];
       return `<div class="wday ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-d="${d}">${dt.toLocaleDateString(loc(), { weekday: 'narrow' })}<b>${dt.getDate()}</b>
+        ${w && d >= today ? `<span class="wx ${wetDay(w) ? 'wet' : ''}" title="${w.rain_prob} %">${icon(weatherIcon(w.code))}${Math.round(w.tmax)}°</span>` : ''}
         ${list.length ? list.slice(0, 2).map((s) => sportBadge(s.sport, 26)).join('') : `<span class="rest">${icon('bed')}</span>`}
         ${list.length ? `<span class="st ${status(list[0])}"></span>` : ''}</div>`;
     }).join('');
@@ -96,6 +119,7 @@ async function planTab(pane, show) {
     const list = byDate[sel] || [];
     $('#day').innerHTML = list.length ? list.map((s) => sessionCard(s, {
       label: niceDate(s.date),
+      move: moveButton(s),
       actions: s.activity_id ? `<a class="btn ghost block" style="margin-top:12px" href="#/activity/${s.activity_id}">${icon('eye')} View</a>`
         : s.date >= today ? `<div class="row nowrap" style="margin-top:12px"><a class="btn primary grow" href="#/record/session/${s.id}">${icon('play')} Start</a>
           <button class="btn ghost" data-skip="${s.id}" data-val="${s.skipped ? 0 : 1}" title="${s.skipped ? 'Unskip' : 'Skip'}">${icon(s.skipped ? 'rotate-ccw' : 'skip-forward')}</button></div>`
@@ -115,6 +139,14 @@ async function planTab(pane, show) {
     show('plan');
   };
   pane.onclick = async (e) => {
+    const mv = e.target.closest('[data-move]');
+    if (mv) {
+      mv.disabled = true;
+      try { await patch(`/coach/sessions/${mv.dataset.move}`, { date: mv.dataset.to }); } catch (err) { toast(err.message, 'error'); mv.disabled = false; return; }
+      toast('Moved to a dry day', 'ok');
+      show('plan');
+      return;
+    }
     const b = e.target.closest('[data-skip]');
     if (!b) return;
     await patch(`/coach/sessions/${b.dataset.skip}`, { skipped: b.dataset.val === '1' });
@@ -217,6 +249,8 @@ async function profileTab(pane, show) {
       <div class="row nowrap"><select name="gym_id" class="grow"><option value="">None (bodyweight)</option>${gyms.map((g) => `<option value="${g.id}" ${v.gym_id === g.id ? 'selected' : ''}>${esc(g.name)} · ${g.items} items</option>`).join('')}</select><a class="fab" href="#/gym" title="Manage gyms">${icon('settings')}</a></div>
       <div class="grid2"><div><label>${icon('user-round')} Age</label><input name="age" type="number" inputmode="numeric" ${minmax('age')} value="${v.age ?? ''}"></div><div><label>${icon('user-round')} Sex</label><select name="sex"><option value=""></option>${['male', 'female', 'other'].map((x) => `<option ${v.sex === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
       <div><label>${icon('scale')} Weight kg</label><input name="weight_kg" type="number" step="any" inputmode="decimal" ${minmax('weight_kg')} value="${v.weight_kg ?? ''}"></div><div><label>${icon('ruler')} Height cm</label><input name="height_cm" type="number" inputmode="numeric" ${minmax('height_cm')} value="${v.height_cm ?? ''}"></div></div>
+      <label>${icon('map-pin')} City <span class="muted">(for the weather)</span></label><input name="city" autocomplete="address-level2" placeholder="Berlin" value="${esc(v.city || '')}">
+      <div class="small muted city-found" id="cityFound" data-noi18n>${v.city && v.lat != null ? `${icon('cloud-sun')} ${esc(v.city)}` : ''}</div>
       <label>${icon('heart-pulse')} Injuries / limits</label><textarea name="injuries" placeholder="Sensitive left knee, no overhead pressing">${esc(v.injuries || '')}</textarea>
       <button class="btn primary big block" style="margin-top:14px">${icon('check')} Save</button>
     </form>`;
@@ -229,8 +263,11 @@ async function profileTab(pane, show) {
     body.preferred_days = $$('#pdays .chip.on').map((c) => Number(c.dataset.v));
     body.level = $('#level .chip.on')?.dataset.v || 'beginner';
     if (!body.sports.length) { toast('Pick at least one sport', 'error'); return; }
-    try { await put('/coach/profile', body); } catch (err) { toast(err.message, 'error'); return; }
+    let saved;
+    try { saved = await put('/coach/profile', body); } catch (err) { toast(err.message, 'error'); return; }
     toast('Saved', 'ok');
+    // show the place the city was matched to ("Freiburg, Schweiz"), so a wrong match is easy to see
+    if (saved.city) { $('#pf [name=city]').value = saved.city; $('#cityFound').innerHTML = saved.lat != null ? `${icon('cloud-sun')} ${esc(saved.city)}` : ''; }
     if (!p) show('plan');
   };
 }

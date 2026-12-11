@@ -76,6 +76,15 @@ function planText(userId, today) {
   return rows.map((r) => `- ${r.date} (${weekday(r.date)}) ${r.sport}: ${r.title} — ${r.activity_id ? 'DONE' : r.skipped ? 'SKIPPED' : r.date < today ? 'MISSED' : 'planned'}`).join('\n');
 }
 
+/** The language the athlete has set in the app. Repeated at the end of every prompt, because a chat
+ *  history in the other language would otherwise pull the reply into that language. */
+export function languageRule(lang) {
+  return lang === 'de'
+    ? 'LANGUAGE: The athlete has set the app to German. Write every text for them (replies, plan names, titles, descriptions, notes, exercise names) in natural German, du-form, even if earlier messages or their message are in another language. JSON keys and enum values stay in English.'
+    : 'LANGUAGE: The athlete has set the app to English. Write every text for them (replies, plan names, titles, descriptions, notes, exercise names) in English, even if earlier messages or their message are in another language. JSON keys and enum values stay in English.';
+}
+export const userLang = (userId) => db.prepare('SELECT lang FROM users WHERE id = ?').get(userId)?.lang || 'en';
+
 /** Everything the coach needs to know, as compact text. */
 export function buildCoachContext(userId, tzOffsetMin = 0) {
   const user = db.prepare('SELECT display_name, lang FROM users WHERE id = ?').get(userId);
@@ -93,12 +102,11 @@ export function buildCoachContext(userId, tzOffsetMin = 0) {
         p.age ? `Age: ${p.age}` : null, p.sex ? `Sex: ${p.sex}` : null,
         p.weight_kg ? `Bodyweight: ${p.weight_kg} kg` : null, p.height_cm ? `Height: ${p.height_cm} cm` : null,
         p.injuries ? `Injuries / limitations: ${p.injuries}` : null,
+        p.city ? `Lives in: ${p.city}` : null,
       ].filter(Boolean).join('\n')
     : `Name: ${user.display_name}\n(No coach profile filled in yet.)`;
 
-  const language = user.lang === 'de'
-    ? '\nLANGUAGE: The athlete uses the app in German. Write every text for them (replies, plan names, titles, descriptions, notes, exercise names) in natural German, du-form. JSON keys and enum values stay in English.\n'
-    : '';
+  const language = `\n${languageRule(user.lang)}\n`;
   return `${language}TODAY: ${today} (${weekday(today)})
 
 ATHLETE PROFILE

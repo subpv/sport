@@ -24,7 +24,7 @@ export async function render(view) {
     sports: existing?.sports?.length ? existing.sports : [], sex: existing?.sex || '', age: existing?.age || 30,
     height_cm: existing?.height_cm || 175, weight_kg: existing?.weight_kg || 75, level: existing?.level || '',
     days_per_week: existing?.days_per_week || 2, session_min: existing?.session_min || 45,
-    goals: [], goalText: existing?.goals || '', injuries: existing?.injuries || '',
+    goals: [], goalText: existing?.goals || '', injuries: existing?.injuries || '', city: existing?.city || '',
     touched: { age: !!existing?.age, height_cm: !!existing?.height_cm, weight_kg: !!existing?.weight_kg },
   };
 
@@ -51,7 +51,9 @@ export async function render(view) {
         <div class="chips ob-goals">${GOALS.map(([g, ic]) => `<button class="chip ${v.goals.includes(g) ? 'on' : ''}" data-g="${esc(g)}">${icon(ic)} ${g}</button>`).join('')}</div>
         <textarea id="goalText" placeholder="e.g. 10K under 50 min by June, bench 100 kg">${esc(v.goalText)}</textarea>
         <label class="ob-label">${icon('heart-pulse')} Injuries or limits <span class="muted">(optional)</span></label>
-        <textarea id="injuries" placeholder="e.g. sensitive left knee">${esc(v.injuries)}</textarea>`,
+        <textarea id="injuries" placeholder="e.g. sensitive left knee">${esc(v.injuries)}</textarea>
+        <label class="ob-label">${icon('map-pin')} Your city <span class="muted">(for rain warnings)</span></label>
+        <input id="city" autocomplete="address-level2" placeholder="e.g. Berlin" value="${esc(v.city)}">`,
     () => `<div class="ob-hero ob-done"><div class="ob-check"><svg viewBox="10 10 100 100"><circle cx="60" cy="60" r="50"/><path d="M38 61 l15 15 l30 -32"/></svg></div>
         <h1>You're all set!</h1><p>Your coach knows you now. Want a plan for the next weeks?</p></div>`,
   ];
@@ -130,6 +132,7 @@ export async function render(view) {
     }));
     $('#goalText', stage)?.addEventListener('input', (e) => (v.goalText = e.target.value));
     $('#injuries', stage)?.addEventListener('input', (e) => (v.injuries = e.target.value));
+    $('#city', stage)?.addEventListener('input', (e) => (v.city = e.target.value));
   }
 
   async function save() {
@@ -139,6 +142,7 @@ export async function render(view) {
       sex: v.sex || null, age: v.touched.age ? v.age : null, height_cm: v.touched.height_cm ? v.height_cm : null, weight_kg: v.touched.weight_kg ? v.weight_kg : null,
       goals: goals || null, injuries: v.injuries.trim() || null,
       preferred_days: existing?.preferred_days || [], gym_id: existing?.gym_id || null,
+      ...(v.city.trim() || existing?.city ? { city: v.city.trim() } : {}),
     });
     me.has_profile = true;
   }

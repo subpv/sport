@@ -12,6 +12,8 @@ export function lang() {
 }
 export const isGerman = () => lang() === 'de';
 export function setLang(l) { localStorage.setItem(KEY, l); }
+/** The language picked by hand on this device (null = following the phone or the account). */
+export const chosenLang = () => localStorage.getItem(KEY);
 /** Locale for dates and numbers: the device's own in English mode, German in German mode. */
 // English in British style: 24-hour clock and day-month dates, like the rest of Europe.
 export const loc = () => (isGerman() ? 'de-DE' : 'en-GB');
@@ -32,7 +34,7 @@ const DE = {
   'Streak extended. Rest well.': 'Serie verlängert. Erhol dich gut.', 'Streak started. Rest well.': 'Serie gestartet. Erhol dich gut.',
   'Two Months Strong': 'Zwei starke Monate', 'Longest distance': 'Längste Distanz', 'Most climbing': 'Meiste Höhenmeter', 'Longest time': 'Längste Dauer',
   'Delete this comment?': 'Diesen Kommentar löschen?', 'Recording resumed': 'Aufzeichnung fortgesetzt', 'paused': 'pausiert', 'running': 'läuft',
-  'Today': 'Heute', 'Yesterday': 'Gestern', 'This week': 'Diese Woche', 'Week': 'Woche', 'Month': 'Monat', 'Year': 'Jahr', 'All': 'Alle',
+  'Today': 'Heute', 'Tomorrow': 'Morgen', 'Yesterday': 'Gestern', 'This week': 'Diese Woche', 'Week': 'Woche', 'Month': 'Monat', 'Year': 'Jahr', 'All': 'Alle',
   'Name': 'Name', 'Type': 'Typ', 'Date': 'Datum', 'Notes': 'Notizen', 'Title': 'Titel', 'Message': 'Nachricht', 'Count': 'Anzahl',
   'Other': 'Andere', 'Unknown': 'Unbekannt', 'Available': 'Verfügbar', 'High': 'Hoch', 'OK': 'OK', 'Connected': 'Verbunden',
   'Locked': 'Gesperrt', 'Manual': 'Manuell', 'Photo': 'Foto', 'Colour': 'Farbe', 'Device': 'Gerät', 'History': 'Verlauf',
@@ -136,6 +138,8 @@ const DE = {
   'Clear the whole conversation?': 'Den ganzen Chat löschen?', 'Pick at least one sport': 'Wähle mindestens eine Sportart',
   'Tell me your sports and goals first.': 'Erzähl mir zuerst deine Sportarten und Ziele.',
   'No plan yet. I build one from your goals, gym and history.': 'Noch kein Plan. Ich erstelle einen aus deinen Zielen, deinem Gym und deinem Verlauf.',
+  'Add your city for rain warnings': 'Stadt eintragen für Regenwarnungen', 'City': 'Stadt', '(for the weather)': '(fürs Wetter)',
+  'Your city': 'Deine Stadt', '(for rain warnings)': '(für Regenwarnungen)', 'e.g. Berlin': 'z. B. Berlin', 'Moved to a dry day': 'Auf einen trockenen Tag verschoben',
   'Rest day': 'Ruhetag', 'Ask me anything about your training.': 'Frag mich alles zu deinem Training.',
   'How did my week go?': 'Wie lief meine Woche?', 'Make tomorrow easier': 'Mach morgen leichter', 'Swap a session': 'Einheit tauschen',
   'My legs are sore': 'Ich habe Muskelkater in den Beinen', 'Tips for my next race': 'Tipps für meinen nächsten Wettkampf',
@@ -250,6 +254,7 @@ const PART = { Night: 'Nacht', Morning: 'Morgen', Lunch: 'Mittags', Afternoon: '
 const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wanderung', Swim: 'schwimmen', 'Gym Session': '-Gym-Session', Workout: 'training' };
 const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
+  [/^Couldn't find "(.+)"\. Check the spelling or add the country, e\.g\. "Freiburg, Germany"\.$/, (m, c) => `„${c}“ nicht gefunden. Prüf die Schreibweise oder gib das Land an, z. B. „Freiburg, Deutschland“.`],
   [/^Good (morning|afternoon|evening|night), (.+)$/, (m, p, n) => `${DE['Good ' + p]}, ${n}`],
   [/^About (\d.*)$/, (m, v) => `Etwa ${v}`],
   [/^Over the next 2–3 hours\. You sweated out roughly (.+?)\.( Add some salt or an electrolyte drink\.)? More if it was hot\.$/, (m, v, salt) => `In den nächsten 2–3 Stunden. Du hast ungefähr ${v} ausgeschwitzt.${salt ? ' Nimm etwas Salz oder ein Elektrolytgetränk dazu.' : ''} Bei Hitze mehr.`],

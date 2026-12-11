@@ -4,11 +4,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
+import { startFakeWeather } from './fixtures/fake-weather.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'sport-test-'));
 const PORT = 18000 + Math.floor(Math.random() * 1000);
 const B = `http://127.0.0.1:${PORT}/api`;
-let srv, token = '';
+let srv, weather, token = '';
 
 const call = async (method, path, body) => {
   const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
@@ -17,10 +18,11 @@ const call = async (method, path, body) => {
 const waitJob = async (id) => { for (;;) { const j = (await call('GET', `/coach/jobs/${id}`)).body; if (['done', 'error'].includes(j.status)) return j; await new Promise((r) => setTimeout(r, 100)); } };
 
 before(async () => {
-  srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], { env: { ...process.env, DATA_DIR: dir, PORT, COACH_MODE: 'mock', INVITE_CODE: 'secret', HOME: dir }, stdio: 'inherit' });
+  weather = await startFakeWeather();
+  srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'server/index.js'], { env: { ...process.env, DATA_DIR: dir, PORT, COACH_MODE: 'mock', INVITE_CODE: 'secret', HOME: dir, WEATHER_URL: `${weather.url}/forecast`, GEOCODE_URL: `${weather.url}/search` }, stdio: 'inherit' });
   for (let i = 0; i < 50; i++) { try { await fetch(`${B}/health`); return; } catch { await new Promise((r) => setTimeout(r, 100)); } }
 });
-after(() => { srv.kill(); rmSync(dir, { recursive: true, force: true }); });
+after(() => { srv.kill(); weather.close(); rmSync(dir, { recursive: true, force: true }); });
 
 test('first user needs no invite, second does', async () => {
   token = (await call('POST', '/register', { username: 'alice', password: 'secret1' })).body.token;
@@ -162,4 +164,42 @@ test('password guessing is slowed down', async () => {
   const r = await call('POST', '/login', { username: 'alice', password: 'secret1' });
   assert.equal(r.status, 429);
   assert.match(r.body.error, /Too many attempts/);
+});
+
+test('city in the coach profile: rain warnings on outdoor sessions', async () => {
+  assert.equal((await call('PUT', '/coach/profile', { sports: ['run'], city: 'Nowhereville' })).status, 400);
+  const p = (await call('PUT', '/coach/profile', { sports: ['run', 'gym'], city: 'Freiburg, Schweiz' })).body;
+  assert.equal(p.city, 'Freiburg, Schweiz');
+  assert.ok(Math.abs(p.lat - 46.8) < 0.01);
+  // a profile save without a city (onboarding) keeps it
+  assert.equal((await call('PUT', '/coach/profile', { sports: ['run'] })).body.city, 'Freiburg, Schweiz');
+  const plan = await waitJob((await call('POST', '/coach/plan', { weeks: 1 })).body.job);
+  assert.equal(plan.status, 'done', plan.error);
+  const got = (await call('GET', '/coach/plan')).body;
+  assert.equal(got.city, 'Freiburg, Schweiz');
+  assert.ok(Object.keys(got.weather).length >= 7);
+  // move a run to tomorrow (rain 13-19 h) and one to the day after (storm)
+  const runs = got.sessions.filter((s) => s.sport === 'run');
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await call('PATCH', `/coach/sessions/${runs[0].id}`, { date: day(1) });
+  await call('PATCH', `/coach/sessions/${runs[1].id}`, { date: day(2) });
+  const up = (await call('GET', '/coach/upcoming?tz=0')).body.sessions;
+  const r1 = up.find((s) => s.id === runs[0].id).weather, r2 = up.find((s) => s.id === runs[1].id).weather;
+  assert.equal(r1.warn, 'rain');
+  assert.deepEqual(r1.wet, [13, 19]);
+  assert.deepEqual(r1.dry, [6, 13]);
+  assert.equal(r2.warn, 'storm');
+  const gym = got.sessions.find((s) => s.sport === 'gym' && s.weather);
+  if (gym) assert.equal(gym.weather.warn, null); // indoors: no warning
+  assert.ok(weather.calls.forecast <= 2, `forecast cached (${weather.calls.forecast} calls)`);
+});
+
+test('the coach answers in the language set in the app', async () => {
+  const chat = async (lang) => {
+    const r = await fetch(`${B}/coach/chat`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'x-lang': lang }, body: JSON.stringify({ message: 'Hallo, wie geht es?' }) });
+    return (await waitJob((await r.json()).job)).result.reply;
+  };
+  assert.match(await chat('de'), /Mock-Coach hier/);
+  assert.equal((await call('GET', '/me')).body.user.lang, 'de');
+  assert.match(await chat('en'), /Mock coach here/); // German message, English app: English reply
 });

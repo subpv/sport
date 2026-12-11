@@ -1,4 +1,4 @@
-import { loc, t } from './i18n.js';
+import { loc, t, isGerman } from './i18n.js';
 // Small UI helpers: icons, escaping, formatting, toasts and modals.
 import ICONS from './icon-data.js';
 import { serverUrl, token } from './api.js';
@@ -63,6 +63,40 @@ export function paceParts(sport, m, s) {
 export const paceLabel = (sport, m, s) => paceParts(sport, m, s).join(' ');
 
 /** 850 -> "850 ml", 1800 -> "1.8 L" */
+// ---- weather (forecast for the athlete's city, from the server) ------------------
+export function weatherIcon(code) {
+  if (code >= 95) return 'cloud-lightning';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'cloud-snow';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'cloud-rain';
+  if (code >= 51 && code <= 57) return 'cloud-drizzle';
+  if (code === 45 || code === 48) return 'cloud-fog';
+  return code === 3 ? 'cloud' : code >= 1 ? 'cloud-sun' : 'sun';
+}
+const deg = (v) => (v == null ? '?' : Math.round(v));
+/** "☁ 6–14° · 90 %" */
+export const weatherChip = (w) => `<span class="wx-chip" data-noi18n>${icon(weatherIcon(w.code))}${deg(w.tmin)}–${deg(w.tmax)}°${w.rain_prob >= 30 ? ` · ${w.rain_prob} %` : ''}</span>`;
+
+/** Title + advice for a weather warning on an outdoor session (in the app's language). */
+export function weatherAdvice(w, sport) {
+  const de = isGerman();
+  const h = (r) => (de ? `${r[0]}–${r[1]} Uhr` : `${r[0]}–${r[1]} h`);
+  const go = de ? ({ run: 'lauf', ride: 'fahr' }[sport] || 'geh') : ({ run: 'run', ride: 'ride' }[sport] || 'go');
+  const dry = w.dry ? (de ? `Trocken ${h(w.dry)}: ${go} dann, oder verschieb die Einheit.` : `Dry ${h(w.dry)}: ${go} then, or move the session.`) : (de ? 'Verschieb die Einheit oder trainier drinnen.' : 'Move the session or train indoors.');
+  const mm = `${w.rain_prob} %, ${w.rain_mm.toLocaleString(loc())} mm`;
+  switch (w.warn) {
+    case 'storm': return { icon: 'cloud-lightning', title: de ? `Gewitter erwartet (${mm})` : `Thunderstorms expected (${mm})`, text: (de ? 'Kein Tag fürs Training draußen. ' : 'Not a day to train outside. ') + (w.dry ? (de ? `Trocken nur ${h(w.dry)}.` : `Only dry ${h(w.dry)}.`) : '') };
+    case 'rain': return { icon: 'umbrella', title: de ? `Regen erwartet (${mm})` : `Rain expected (${mm})`, text: `${w.wet ? (de ? `Vor allem ${h(w.wet)}. ` : `Mostly ${h(w.wet)}. `) : ''}${dry}` };
+    case 'snow': return { icon: 'cloud-snow', title: de ? 'Schnee erwartet' : 'Snow expected', text: de ? 'Glatt: langsam machen und Schuhe mit Grip.' : 'Slippery: take it easy and wear shoes with grip.' };
+    case 'heat': return { icon: 'thermometer-sun', title: de ? `Heiß: bis ${deg(w.tmax)} °C` : `Hot: up to ${deg(w.tmax)} °C`, text: de ? 'Geh früh morgens oder abends und trink mehr.' : 'Go early in the morning or in the evening, and drink more.' };
+    case 'wind': return { icon: 'wind', title: de ? `Starker Wind: bis ${w.wind} km/h` : `Strong wind: up to ${w.wind} km/h`, text: de ? 'Nimm eine geschützte Strecke oder trainier drinnen.' : 'Pick a sheltered route or train indoors.' };
+    default: return null;
+  }
+}
+export function weatherWarn(w, sport, extra = '') {
+  const a = w?.warn && weatherAdvice(w, sport);
+  return a ? `<div class="wx-warn ${w.warn}" data-noi18n>${icon(a.icon)}<div class="grow"><b>${esc(a.title)}</b><div class="small">${esc(a.text)}</div>${extra}</div></div>` : '';
+}
+
 export const litres = (ml) => (ml < 1000 ? `${ml} ml` : `${(ml / 1000).toLocaleString(loc(), { maximumFractionDigits: 1 })} L`);
 /** The "drink this much" card for a finished workout (cls: extra classes). */
 export const drinkCard = (hy, cls = '') => (hy ? `<div class="drink-card ${cls}">${icon('glass-water')}<div><small>Drink now</small><b>About ${litres(hy.drink_ml)}</b>

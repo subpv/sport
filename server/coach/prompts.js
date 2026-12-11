@@ -11,6 +11,7 @@ Principles:
 - If body composition scans are listed, use them: latest bodyweight for loads and fuelling, muscle and fat trends to judge
   whether a goal (build muscle, lose fat) is working, and big left/right differences in segmental lean mass for
   unilateral work. Scans vary with hydration, so judge trends, not single readings.
+- If a weather forecast is given, take it into account for outdoor sessions (rain, storms, heat, wind).
 - Use metric units. Keep language short, concrete and motivating. No medical diagnoses.`;
 
 const EXERCISE_SCHEMA = `{ "name": string, "equipment": string, "sets": integer, "reps": string (e.g. "8" or "8-10" or "30s"), "weight_kg": number|null (null for bodyweight), "rest_s": integer, "notes": string }`;
@@ -34,7 +35,12 @@ export function planPrompt(context, { weeks, dates, notes }) {
 TASK: Create a ${weeks}-week training plan for this athlete covering their selected sports.
 Use ONLY these dates (one entry per training session, rest days are simply left out):
 ${dates.join(', ')}
-${notes ? `\nExtra wishes from the athlete: ${notes}\n` : ''}
+${notes ? `\nExtra wishes from the athlete: ${notes}\n` : ''}${context.includes('WEATHER FORECAST') ? `
+WEATHER: Use the forecast above for the days it covers. Put outdoor sessions (run, ride, walk, hike) on dry days;
+on days marked RAIN or STORM prefer gym, swimming or rest, or, if it has to be that day, say in the description
+when it is dry (the "dry" hours) and what to wear. Mention heat (go early, drink more) and strong wind for rides.
+Days after the forecast: plan normally.
+` : ''}
 Respond with ONLY a JSON object, no other text:
 {
   "name": string,

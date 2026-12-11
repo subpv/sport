@@ -242,6 +242,9 @@ if (!hasColumn('users', 'avatar_v')) db.exec('ALTER TABLE users ADD COLUMN avata
 // Metric only: drop the old mile best effort from activities saved by earlier versions.
 db.exec(`UPDATE activities SET bests = json_remove(bests, '$."1609"') WHERE bests LIKE '%"1609"%'`);
 if (!hasColumn('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT'); // en | de, for the coach's replies
+if (!hasColumn('coach_profiles', 'city')) db.exec('ALTER TABLE coach_profiles ADD COLUMN city TEXT'); // for the weather
+if (!hasColumn('coach_profiles', 'lat')) db.exec('ALTER TABLE coach_profiles ADD COLUMN lat REAL');
+if (!hasColumn('coach_profiles', 'lon')) db.exec('ALTER TABLE coach_profiles ADD COLUMN lon REAL');
 if (!hasColumn('garmin_links', 'auto')) db.exec('ALTER TABLE garmin_links ADD COLUMN auto INTEGER NOT NULL DEFAULT 1');
 
 /** Run fn inside a transaction. */

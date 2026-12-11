@@ -699,3 +699,19 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .ob-check { border-radius: 50%; box-shadow: 0 12px 40px rgba(247,103,7,.45); line-height: 0; }
 .ob-check path { fill: none; stroke: #fff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 70; stroke-dashoffset: 70; animation: celeDraw .35s cubic-bezier(.65,0,.35,1) .35s forwards; }
 .ob .cele-fx { position: fixed; }
+
+/* weather on planned sessions */
+.wx-chip { display: inline-flex; align-items: center; gap: 5px; }
+.session-meta .wx-chip .i { color: #4da3ff; }
+.wx-warn { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(77,163,255,.1); border: 1px solid rgba(77,163,255,.35); text-align: left; }
+.wx-warn > .i { width: 26px; height: 26px; color: #4da3ff; flex: none; margin-top: 2px; }
+.wx-warn b { display: block; }
+.wx-warn .small { color: var(--muted); margin-top: 2px; }
+.wx-warn.storm, .wx-warn.heat { background: rgba(255,170,51,.1); border-color: rgba(255,170,51,.4); }
+.wx-warn.storm > .i, .wx-warn.heat > .i { color: #ffaa33; }
+.wx-warn .btn { margin-top: 10px; }
+.wday .wx { display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: .62rem; font-weight: 600; color: var(--muted); }
+.wday .wx .i { width: 15px; height: 15px; color: #4da3ff; }
+.wday .wx.wet .i { color: #4da3ff; }
+.wday .wx:not(.wet) .i { color: #ffc94d; }
+.city-found { margin-top: 6px; }

@@ -1,4 +1,4 @@
-import { loc, t } from './i18n.js';
+import { loc, t, chosenLang } from './i18n.js';
 // Talks to the server. In the browser / desktop app the UI is served by the server itself,
 // so the API is on the same origin. In the Android app the UI is bundled, so the user
 // enters the server address once (stored in localStorage).
@@ -26,6 +26,8 @@ const offlineError = () => new ApiError(navigator.onLine === false
 export async function api(method, path, body, { raw = false } = {}) {
   const headers = {};
   if (token()) headers.Authorization = `Bearer ${token()}`;
+  // the coach answers in the language set on this device, even if the last switch never reached the server
+  if (chosenLang()) headers['X-Lang'] = chosenLang();
   let payload;
   if (body instanceof FormData) payload = body;
   else if (body !== undefined) { headers['Content-Type'] = 'application/json'; payload = JSON.stringify(body); }

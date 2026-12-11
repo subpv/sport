@@ -5,8 +5,9 @@ import { config } from '../config.js';
 import { askClaude, extractJson } from './claude.js';
 import { mockReply } from './mock.js';
 import { limits, mockTick } from './limits.js';
-import { buildCoachContext, getProfile } from './context.js';
+import { buildCoachContext, getProfile, languageRule, userLang } from './context.js';
 import { hydrationFor } from '../lib/hydration.js';
+import { weatherText } from '../lib/weather.js';
 import { COACH_SYSTEM, planPrompt, workoutPrompt, chatPrompt, feedbackPrompt } from './prompts.js';
 import { todayLocal } from '../lib/streaks.js';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +16,8 @@ import { SCAN_SYSTEM, scanPrompt, cleanValues, cleanDate, syncProfileWeight } fr
 
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
 
-async function ask(kind, prompt) {
+async function ask(kind, prompt, userId) {
+  prompt += `\n\n${languageRule(userLang(userId))}`; // last word: answer in the app's language
   if (config.coachMode === 'mock') { mockTick(); return mockReply(kind, prompt); }
   return askClaude(COACH_SYSTEM, prompt);
 }
@@ -84,8 +86,9 @@ const HANDLERS = {
     const start = /^\d{4}-\d{2}-\d{2}$/.test(start_date || '') ? start_date : todayLocal(tz);
     const dates = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i));
     const allowed = new Set(dates);
-    const ctx = buildCoachContext(userId, tz);
-    const plan = extractJson(await ask('plan', planPrompt(ctx, { weeks, dates: dates.map((d) => `${d} ${new Date(d + 'T00:00:00Z').toUTCString().slice(0, 3)}`), notes })));
+    const weather = await weatherText(userId, dates).catch(() => null);
+    const ctx = buildCoachContext(userId, tz) + (weather ? `\n\n${weather}` : '');
+    const plan = extractJson(await ask('plan', planPrompt(ctx, { weeks, dates: dates.map((d) => `${d} ${new Date(d + 'T00:00:00Z').toUTCString().slice(0, 3)}`), notes }), userId));
     const sessions = (plan.sessions || []).filter((s) => allowed.has(s.date));
     if (!sessions.length) throw new Error('The coach returned a plan without any sessions. Try again.');
 
@@ -107,7 +110,7 @@ const HANDLERS = {
 
   async workout(userId, { focus, minutes, notes, tz = 0, date }) {
     const ctx = buildCoachContext(userId, tz);
-    const w = extractJson(await ask('workout', workoutPrompt(ctx, { focus, minutes, notes })));
+    const w = extractJson(await ask('workout', workoutPrompt(ctx, { focus, minutes, notes }), userId));
     const c = cleanSession({ ...w, sport: 'gym', intensity: 'moderate' });
     const day = date || todayLocal(tz);
     const info = db.prepare('INSERT INTO plan_sessions (plan_id, user_id, date, sport, title, details) VALUES (NULL, ?, ?, ?, ?, ?)')
@@ -119,7 +122,9 @@ const HANDLERS = {
     const history = db.prepare('SELECT role, content FROM coach_messages WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(userId).reverse();
     // the user's own message is already stored; don't repeat it as history
     if (history.length && history[history.length - 1].role === 'user') history.pop();
-    const reply = (await ask('chat', chatPrompt(buildCoachContext(userId, tz), history, message))).trim();
+    const weather = await weatherText(userId).catch(() => null);
+    const ctx = buildCoachContext(userId, tz) + (weather ? `\n\n${weather}` : '');
+    const reply = (await ask('chat', chatPrompt(ctx, history, message), userId)).trim();
     db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, reply);
     return { reply };
   },
@@ -160,8 +165,8 @@ const HANDLERS = {
     const planned = ps ? `${ps.title}: ${JSON.stringify(json(ps.details, {}))}` : null;
     const hy = hydrationFor(a);
     const drink = hy ? `Estimated sweat loss ${hy.sweat_ml} ml; recommended to drink about ${hy.drink_ml} ml over the next 2-3 hours${hy.electrolytes ? ', with some electrolytes (salt), since it was long or sweaty' : ''}.` : null;
-    const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned, drink))).trim();
-    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${db.prepare('SELECT lang FROM users WHERE id = ?').get(userId)?.lang === 'de' ? `Zu „${a.title}“` : `About "${a.title}"`}**\n\n${reply}`);
+    const reply = (await ask('feedback', feedbackPrompt(buildCoachContext(userId, a.tz_offset_min), text, planned, drink), userId)).trim();
+    db.prepare(`INSERT INTO coach_messages (user_id, role, content) VALUES (?, 'coach', ?)`).run(userId, `**${userLang(userId) === 'de' ? `Zu „${a.title}“` : `About "${a.title}"`}**\n\n${reply}`);
     return { reply };
   },
 };

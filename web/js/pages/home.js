@@ -1,8 +1,9 @@
 import { loc, isGerman } from '../i18n.js';
 import { get, tz, outbox, flushOutbox } from '../api.js';
 import { state, refreshMe } from '../state.js';
-import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, duration, durationWords, toast } from '../ui.js';
+import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, duration, durationWords, toast, weatherChip, weatherWarn } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
+import { scheduleWeatherAlerts } from '../weather-alerts.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -22,9 +23,10 @@ export function streakCard(s, week = null) {
 }
 
 /** Compact planned-session card. */
-export function sessionCard(s, { actions = '', label = '' } = {}) {
+export function sessionCard(s, { actions = '', label = '', move = '' } = {}) {
   const d = s.details || {};
   const meta = [
+    s.weather ? weatherChip(s.weather) : '',
     d.duration_min ? `<span>${icon('clock')}${d.duration_min} min</span>` : '',
     d.distance_km ? `<span>${icon('route')}${d.distance_km} km</span>` : '',
     d.target ? `<span>${icon('gauge')}${esc(d.target)}</span>` : '',
@@ -34,6 +36,7 @@ export function sessionCard(s, { actions = '', label = '' } = {}) {
     <div class="session-head">${sportBadge(s.sport, 46)}<div class="grow">${label ? `<small class="muted">${label}</small>` : ''}<b>${esc(s.title)}</b></div>
       ${s.activity_id ? `<span class="pill done">${icon('check')} done</span>` : d.intensity ? `<span class="pill ${d.intensity}">${d.intensity}</span>` : ''}</div>
     ${meta ? `<div class="session-meta">${meta}</div>` : ''}
+    ${!s.activity_id && !s.skipped ? weatherWarn(s.weather, s.sport, move) : ''}
     ${d.description ? `<div class="session-desc">${esc(d.description)}</div>` : ''}
     ${d.exercises?.length ? `<ul class="ex-list">${d.exercises.map((e) => `<li><span class="ellipsis">${esc(e.name)}</span><b>${e.sets}×${esc(e.reps)}${e.weight_kg ? ` · ${e.weight_kg} kg` : ''}</b></li>`).join('')}</ul>` : ''}
     ${actions}
@@ -82,6 +85,7 @@ export async function render(view) {
   Promise.all([refreshMe(), get(`/stats?tz=${tz()}`)]).then(([, st]) => { $('#streak') && ($('#streak').innerHTML = streakCard(state.streaks, sumWeek(st.totals))); }).catch(() => {});
 
   get(`/coach/upcoming?tz=${tz()}`).then(({ today, sessions }) => {
+    scheduleWeatherAlerts(sessions);
     const el = $('#today');
     if (!el) return;
     const todays = sessions.filter((s) => s.date === today && !s.skipped);

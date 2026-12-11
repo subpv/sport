@@ -24,5 +24,6 @@ export async function mockReply(kind, prompt) {
   }
   if (kind === 'bodyscan') return JSON.stringify({ measured_at: null, device: 'InBody 570 (mock)', weight_kg: 78.4, muscle_kg: 36.1, fat_pct: 16.2, fat_kg: 12.7, lean_kg: 65.7, water_l: 48.1, visceral: 6, bmr_kcal: 1790, bmi: 23.9, score: 82, segments: { right_arm: 3.9, left_arm: 3.8, trunk: 29.6, right_leg: 10.1, left_leg: 10.0 }, notes: 'Mock reading (COACH_MODE=mock).' });
   if (kind === 'feedback') return 'Nice work! (mock coach) Keep the easy days easy so you are fresh for the next quality session.';
+  if (/set the app to German/.test(prompt)) return 'Mock-Coach hier 👋 Setz COACH_MODE=claude auf dem Server, um mit dem echten Coach zu reden.';
   return 'Mock coach here 👋 Set COACH_MODE=claude on the server to talk to the real coach.';
 }

@@ -5,13 +5,15 @@ import { getProfile } from '../coach/context.js';
 import { todayLocal } from '../lib/streaks.js';
 import { limits, refreshLimits } from '../coach/limits.js';
 import { inRange } from '../lib/ranges.js';
+import { geocode, weatherFor, attach, overview } from '../lib/weather.js';
+import { userLang } from '../coach/context.js';
 
 const r = Router();
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
 
 r.get('/coach/profile', (req, res) => res.json(getProfile(req.user.id)));
 
-r.put('/coach/profile', (req, res) => {
+r.put('/coach/profile', async (req, res) => {
   const b = req.body || {};
   const num = (v, lo, hi) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.min(hi, Math.max(lo, Number(v))));
   let row;
@@ -27,6 +29,19 @@ r.put('/coach/profile', (req, res) => {
     injuries: b.injuries ? String(b.injuries).slice(0, 1000) : null,
     gym_id: num(b.gym_id, 1, 1e9),
   }; } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
+  // City for the weather: looked up once. Left out of the request = keep the saved one.
+  if (b.city !== undefined) {
+    const city = String(b.city || '').trim().slice(0, 100);
+    const old = db.prepare('SELECT city, lat, lon FROM coach_profiles WHERE user_id = ?').get(req.user.id);
+    if (!city) Object.assign(row, { city: null, lat: null, lon: null });
+    else if (old?.city && city === old.city && old.lat != null) { /* unchanged */ } else {
+      let g;
+      try { g = await geocode(city, userLang(req.user.id)); }
+      catch { g = { city, lat: null, lon: null }; } // weather service down: look it up later
+      if (!g) return res.status(400).json({ error: `Couldn't find "${city}". Check the spelling or add the country, e.g. "Freiburg, Germany".` });
+      Object.assign(row, g);
+    }
+  }
   const cols = Object.keys(row);
   db.prepare(`INSERT INTO coach_profiles (user_id, ${cols.join(',')}) VALUES (?, ${cols.map(() => '?').join(',')})
               ON CONFLICT(user_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_at = datetime('now')`)
@@ -76,10 +91,18 @@ r.delete('/coach/messages', (req, res) => {
 // ---- plan & sessions ------------------------------------------------------
 const presentSession = (s) => ({ id: s.id, plan_id: s.plan_id, date: s.date, sport: s.sport, title: s.title, details: json(s.details, {}), activity_id: s.activity_id, skipped: !!s.skipped });
 
-r.get('/coach/plan', (req, res) => {
+r.get('/coach/plan', async (req, res) => {
   const plan = db.prepare('SELECT id, name, summary, start_date, weeks, raw, created_at FROM plans WHERE user_id = ? AND active = 1 ORDER BY id DESC LIMIT 1').get(req.user.id);
-  const sessions = plan ? db.prepare('SELECT * FROM plan_sessions WHERE plan_id = ? ORDER BY date, id').all(plan.id).map(presentSession) : [];
-  res.json(plan ? { id: plan.id, name: plan.name, summary: plan.summary, start_date: plan.start_date, weeks: plan.weeks, weekly_focus: json(plan.raw, {}).weekly_focus || [], created_at: plan.created_at, sessions } : null);
+  if (!plan) return res.json(null);
+  const w = await weatherFor(req.user.id).catch(() => null);
+  const sessions = attach(w, db.prepare('SELECT * FROM plan_sessions WHERE plan_id = ? ORDER BY date, id').all(plan.id).map(presentSession));
+  res.json({ id: plan.id, name: plan.name, summary: plan.summary, start_date: plan.start_date, weeks: plan.weeks, weekly_focus: json(plan.raw, {}).weekly_focus || [], created_at: plan.created_at, sessions, weather: overview(w), city: w?.city || null });
+});
+
+/** The forecast for the athlete's city (calendar strip, rain warnings). */
+r.get('/coach/weather', async (req, res) => {
+  const w = await weatherFor(req.user.id).catch(() => null);
+  res.json(w ? { city: w.city, days: overview(w) } : null);
 });
 
 r.delete('/coach/plan', (req, res) => {
@@ -89,16 +112,17 @@ r.delete('/coach/plan', (req, res) => {
 });
 
 /** Sessions for today (planned + one-off workouts) and the next few days. */
-r.get('/coach/upcoming', (req, res) => {
+r.get('/coach/upcoming', async (req, res) => {
   const today = todayLocal(Number(req.query.tz) || 0);
   const rows = db.prepare(`SELECT * FROM plan_sessions WHERE user_id = ? AND date BETWEEN ? AND date(?, '+6 days') ORDER BY date, id`).all(req.user.id, today, today);
-  res.json({ today, sessions: rows.map(presentSession) });
+  const w = rows.length ? await weatherFor(req.user.id).catch(() => null) : null;
+  res.json({ today, sessions: attach(w, rows.map(presentSession)), city: w?.city || null });
 });
 
-r.get('/coach/sessions/:id', (req, res) => {
+r.get('/coach/sessions/:id', async (req, res) => {
   const s = db.prepare('SELECT * FROM plan_sessions WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id);
   if (!s) return res.status(404).json({ error: 'Session not found' });
-  res.json(presentSession(s));
+  res.json(attach(await weatherFor(req.user.id).catch(() => null), [presentSession(s)])[0]);
 });
 
 r.patch('/coach/sessions/:id', (req, res) => {
