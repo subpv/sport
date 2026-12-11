@@ -480,3 +480,73 @@ test('a gym workout remembers where it was; a weight from Body does not skip onb
   assert.equal((await fresh('GET', '/me')).body.user.has_profile, false);
   assert.equal((await fresh('GET', '/coach/profile')).body.weight_kg, 70);
 });
+
+test('invite link: sign up without the code and you are friends right away', async () => {
+  const as = (tk) => async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json() };
+  };
+  const host = (await as(null)('POST', '/register', { username: 'inviter', password: 'secret1', display_name: 'Ina', invite: 'secret' })).body.token;
+  const inv = (await as(host)('GET', '/invite')).body;
+  assert.match(inv.url, /\/join\/[\w-]{10,}$/);
+  assert.equal(inv.code, 'secret');
+  assert.equal((await as(host)('GET', '/invite')).body.url, inv.url); // the same link every time
+  const ref = inv.url.split('/').pop();
+  assert.equal((await as(null)('GET', `/invite/${ref}`)).body.inviter, 'Ina');
+  assert.equal((await as(null)('GET', '/invite/nope-not-a-link')).status, 404);
+  assert.equal((await as(null)('POST', '/register', { username: 'guest0', password: 'secret1', ref: 'nope-not-a-link' })).status, 403); // a wrong link is no invite
+  const guest = (await as(null)('POST', '/register', { username: 'guest', password: 'secret1', ref })).body.token;
+  assert.ok(guest);
+  const fr = (await as(guest)('GET', '/friends')).body;
+  assert.deepEqual(fr.friends.map((u) => u.username), ['inviter']);
+  assert.ok((await as(host)('GET', '/friends')).body.friends.some((u) => u.username === 'guest'));
+  // the link page redirects into the app
+  const red = await fetch(B.replace('/api', '') + `/join/${ref}`, { redirect: 'manual' });
+  assert.equal(red.status, 302);
+  assert.equal(red.headers.get('location'), `/#/join/${ref}`);
+});
+
+test('feedback: members send it, Claude reads it with a key, done means a message for the sender', async () => {
+  const as = (tk) => async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', ...(tk ? { authorization: `Bearer ${tk}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const text = await r.text();
+    try { return { status: r.status, body: JSON.parse(text) }; } catch { return { status: r.status, body: text }; }
+  };
+  const adminT = token; // alice: the first user is the admin
+  assert.equal((await as(adminT)('GET', '/me')).body.user.is_admin, 1);
+  const mia = (await as(null)('POST', '/register', { username: 'mia', password: 'secret1', display_name: 'Mia', invite: 'secret' })).body.token;
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  assert.equal((await as(mia)('POST', '/feedback', { kind: 'bug', text: 'x' })).status, 400);
+  const { id } = (await as(mia)('POST', '/feedback', { kind: 'bug', text: 'Gym timer covers the button\non my phone', context: { page: '#/gym', platform: 'android', app: '1.4.0' }, image: png })).body;
+  assert.ok(id);
+  assert.equal((await as(mia)('GET', '/admin/feedback')).status, 403); // members can't read everyone's
+  assert.equal((await as(null)('GET', '/admin/feedback')).status, 401);
+  assert.equal((await as('sfk_wrong')('GET', '/admin/feedback')).status, 401);
+
+  // the admin makes a key for Claude; with it the list comes as Markdown
+  const { key } = (await as(adminT)('POST', '/admin/feedback-key')).body;
+  assert.match(key, /^sfk_/);
+  const md = await as(key)('GET', '/admin/feedback?format=md');
+  assert.equal(md.status, 200);
+  assert.match(md.body, new RegExp(`## #${id} · Bug · open .* Mia \\(@mia\\)`));
+  assert.match(md.body, /> Gym timer covers the button\n> on my phone/);
+  assert.match(md.body, /page #\/gym/);
+  assert.match(md.body, /Screenshot: http.*\/image/);
+  const img = await fetch(`${B}/admin/feedback/${id}/image`, { headers: { authorization: `Bearer ${key}` } });
+  assert.equal(img.status, 200);
+
+  assert.equal((await as(mia)('GET', '/me')).body.user.feedback_done, 0);
+  const done = await as(key)('PATCH', `/admin/feedback/${id}`, { status: 'done', reply: 'Fixed: the timer moves out of the way.' });
+  assert.equal(done.body.status, 'done');
+  assert.equal((await as(mia)('GET', '/me')).body.user.feedback_done, 1);
+  assert.deepEqual((await as(mia)('GET', '/feedback/unseen')).body.map((f) => f.reply), ['Fixed: the timer moves out of the way.']);
+  const mine = (await as(mia)('GET', '/feedback')).body;
+  assert.equal(mine[0].status, 'done');
+  await as(mia)('POST', '/feedback/seen');
+  assert.equal((await as(mia)('GET', '/me')).body.user.feedback_done, 0);
+  assert.equal((await as(key)('GET', '/admin/feedback?status=open')).body.length, 0);
+
+  // a new key replaces the old one
+  await as(adminT)('POST', '/admin/feedback-key');
+  assert.equal((await as(key)('GET', '/admin/feedback')).status, 401);
+});

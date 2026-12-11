@@ -15,6 +15,7 @@ import garmin from './routes/garmin.js';
 import strava, { stravaCallback } from './routes/strava.js';
 import body from './routes/body.js';
 import widget from './routes/widget.js';
+import feedback from './routes/feedback.js';
 import { startGarminSync } from './garmin/sync.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { webManifest } from './lib/webmanifest.js';
@@ -39,13 +40,14 @@ app.use(express.json({ limit: '20mb' })); // long GPS tracks
 const version = { version: process.env.SPORT_VERSION || 'dev', commit: (process.env.SPORT_COMMIT || 'local').slice(0, 7) };
 app.get('/api/health', (req, res) => res.json({ ok: true, name: config.appName, ...version }));
 app.get('/api/strava/callback', stravaCallback); // public: Strava sends the browser here
+app.use('/api', feedback); // checks logins per route (the admin list also takes a feedback key)
 app.use('/api', users);
 app.use('/api', authenticate, activities, stats, gyms, coach, garmin, strava, body, widget);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // Android app updates (public, no login): the app compares its version with latest.json and downloads
 // sport.apk in one tap. Release builds bake both into the image (apk/); without them the app just stays as is.
-const apkDir = process.env.SPORT_APK_DIR || join(dirname(fileURLToPath(import.meta.url)), '..', 'apk');
+const apkDir = config.apkDir;
 app.get('/app/latest.json', (req, res) => {
   res.set('Access-Control-Allow-Origin', '*').set('Cache-Control', 'no-store');
   const file = join(apkDir, 'latest.json');
@@ -76,6 +78,8 @@ app.use(express.static(webDir, {
   index: 'index.html',
   setHeaders: (res, file) => res.set('Cache-Control', /[\\/](fonts|icons|vendor)[\\/]/.test(file) ? 'public, max-age=86400' : 'no-cache'),
 }));
+// Invite links (sport.example.com/join/abc123) open the sign-up page with the invitation filled in.
+app.get('/join/:ref', (req, res) => res.redirect(302, `/#/join/${encodeURIComponent(String(req.params.ref).replace(/[^\w-]/g, ''))}`));
 app.get(/^\/(?!api\/).*/, (req, res) => res.set('Cache-Control', 'no-cache').sendFile(join(webDir, 'index.html')));
 
 app.use((err, req, res, next) => {

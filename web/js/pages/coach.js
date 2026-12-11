@@ -3,7 +3,7 @@ import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal, weatherIcon } from '../ui.js';
 import { useSessions } from '../reminders.js';
 import { sessionCard } from './home.js';
-import { loadLimits, bindLimits, poweredBy, limitsModal } from '../limits.js';
+import { loadLimits, bindLimits, poweredBy, limitsModal, limitsStrip, onLimits, isLimited, resetLabel } from '../limits.js';
 import { ageFrom } from './about.js';
 
 const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Chat'], ['profile', 'user-round', 'Profile']];
@@ -13,8 +13,9 @@ export async function render(view, { params }) {
   const tab = TABS.some(([t]) => t === params[0]) ? params[0] : profile?.level ? 'plan' : 'profile';
 
   view.innerHTML = `
-    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap"></div></div>
-    <div class="tabs-sticky" id="tabsWrap"><div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div></div>
+    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div></div>
+    <div class="tabs-sticky" id="tabsWrap"><div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div>
+      <button class="lim-strip" id="limits" data-noi18n title="Claude usage"></button></div>
     <div id="pane"></div>`;
   const pane = $('#pane');
   const show = (t) => {
@@ -25,7 +26,8 @@ export async function render(view, { params }) {
     ({ plan: planTab, chat: chatTab, profile: profileTab })[t](pane, show).catch((e) => (pane.innerHTML = errorBox(e)));
   };
   $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
-  const unbind = bindLimits($('#limits'));
+  // Claude's 5-hour and weekly limits stay on screen with the tabs: you see if the coach can answer
+  const unbind = bindLimits($('#limits'), limitsStrip);
   $('#limits').onclick = () => limitsModal();
   const unbindP = bindLimits($('#powered'), (l) => `${icon('sparkles')} ${poweredBy(l)}`);
   loadLimits(true);
@@ -203,6 +205,18 @@ async function chatTab(pane) {
   ta.addEventListener('input', fit);
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); $('#cf').requestSubmit(); } });
   let busy = false;
+  // Claude's limit reached: no sending until it resets (then it unlocks by itself)
+  const btn = $('#cf button');
+  let wake = null;
+  const unLim = onLimits((l) => {
+    if (!ta.isConnected) return unLim?.();
+    const off = isLimited(l);
+    ta.disabled = off; btn.disabled = off;
+    $('#cf').classList.toggle('limited', off);
+    ta.placeholder = off ? (isGerman() ? `Claude-Limit erreicht · wieder ab ${resetLabel(l.limited_until)}` : `Claude limit reached · back ${resetLabel(l.limited_until)}`) : (isGerman() ? 'Nachricht' : 'Message');
+    clearTimeout(wake);
+    if (off && l.limited_until) wake = setTimeout(() => loadLimits(true), Math.min(Math.max(new Date(l.limited_until) - Date.now() + 5000, 5000), 2 ** 31 - 1));
+  });
   // Only now, with the chat open, the coach comments on the newest workout (if it hasn't yet).
   const typing = (id = 'typing') => `<div class="msg-row" id="${id}">${logo(30)}<div class="msg coach thinking"><span class="spinner"></span></div></div>`;
   post('/coach/feedback', {}).then(async ({ job }) => {
@@ -219,7 +233,7 @@ async function chatTab(pane) {
   $('#cf').onsubmit = async (e) => {
     e.preventDefault();
     const message = ta.value.trim();
-    if (!message || busy) return;
+    if (!message || busy || isLimited()) return;
     busy = true;
     ta.value = ''; fit();
     if (!chat.querySelector('.msg')) chat.innerHTML = '';

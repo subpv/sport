@@ -56,6 +56,17 @@ export async function start() {
     for (let i = 0; i < 100; i++) { const j = await u.api('GET', `/coach/jobs/${id}`); if (['done', 'error'].includes(j.status)) return j; await new Promise((r) => setTimeout(r, 100)); }
     throw new Error('coach job timed out');
   };
+  /** A page nobody is logged in on (sign-up, invite links). */
+  const anon = async (path = '/', lang = 'de') => {
+    const p = await browser.newPage({ viewport: { width: 400, height: 860 } });
+    p.errors = [];
+    p.on('pageerror', (e) => p.errors.push(e.message));
+    await p.goto(B);
+    await p.evaluate((l) => { localStorage.setItem('lang', l); localStorage.setItem('sfx-off', '1'); }, lang);
+    await p.goto(B + path);
+    await p.waitForSelector('#view > *');
+    return p;
+  };
   const stop = async () => { await browser.close(); server.kill(); };
-  return { B, api, user, page, job, stop };
+  return { B, api, user, page, anon, job, stop };
 }

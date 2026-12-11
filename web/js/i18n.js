@@ -21,7 +21,7 @@ export const loc = () => (isGerman() ? 'de-DE' : 'en-GB');
 const DE = {
   // navigation & common
   'Home': 'Start', 'Stats': 'Statistik', 'Record': 'Aufnehmen', 'Coach': 'Coach', 'More': 'Mehr', 'Trophies': 'Trophäen',
-  'Body': 'Körper', 'Friends': 'Freunde', 'Settings': 'Einstellungen', 'Gym': 'Gym', 'Gyms': 'Gyms', 'Feed': 'Feed',
+  'Body': 'Körper', 'Friends': 'Freunde', 'Invite': 'Einladen', 'Feedback': 'Feedback', 'Settings': 'Einstellungen', 'Gym': 'Gym', 'Gyms': 'Gyms', 'Feed': 'Feed',
   'Cancel': 'Abbrechen', 'Save': 'Speichern', 'Delete': 'Löschen', 'Edit': 'Bearbeiten', 'Close': 'Schließen', 'Back': 'Zurück',
   'Continue': 'Weiter', 'Next': 'Weiter', 'Done': 'Fertig', 'Finish': 'Fertig', 'Add': 'Hinzufügen', 'Remove': 'Entfernen',
   'Send': 'Senden', 'Share': 'Teilen', 'Post': 'Posten', 'Update': 'Aktualisieren', 'Later': 'Später', 'Retry': 'Nochmal',

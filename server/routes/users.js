@@ -8,6 +8,8 @@ import { authenticate, createToken, hashPassword, verifyPassword } from '../auth
 import { computeStreaks } from '../lib/streaks.js';
 import { listTrophies } from '../lib/trophies.js';
 import { friendIds, relation, requestFriend, removeFriend } from '../lib/friends.js';
+import { randomBytes } from 'node:crypto';
+import { unseenDone } from './feedback.js';
 
 const r = Router();
 const COLORS = ['#3ddc97', '#4f9dff', '#ff7a59', '#c084fc', '#facc15', '#f472b6', '#22d3ee', '#a3e635'];
@@ -19,8 +21,45 @@ r.get('/info', (req, res) => {
 
 const tooMany = (res, min) => res.status(429).json({ error: `Too many attempts. Try again in ${min} min.` });
 
+// ---- invites: every member has a personal link; whoever signs up with it becomes their friend ----
+db.exec(`CREATE TABLE IF NOT EXISTS invite_links (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  ref     TEXT NOT NULL UNIQUE
+)`);
+const inviterOf = (ref) => (/^[\w-]{6,40}$/.test(String(ref || '')) ? db.prepare('SELECT u.id, u.display_name FROM invite_links l JOIN users u ON u.id = l.user_id WHERE l.ref = ?').get(String(ref)) : null);
+function myRef(userId) {
+  const row = db.prepare('SELECT ref FROM invite_links WHERE user_id = ?').get(userId);
+  if (row) return row.ref;
+  const ref = randomBytes(9).toString('base64url'); // unguessable: the link is the invitation
+  db.prepare('INSERT INTO invite_links (user_id, ref) VALUES (?, ?)').run(userId, ref);
+  return ref;
+}
+const baseUrl = (req) => config.publicUrl || `${req.protocol}://${req.get('host')}`;
+
+/** Public: who invited you (shown on the sign-up page). */
+r.get('/invite/:ref', (req, res) => {
+  const u = inviterOf(req.params.ref);
+  if (!u) return res.status(404).json({ error: 'This invite link is not valid' });
+  res.json({ inviter: u.display_name });
+});
+
+/** My invite: a personal link, the server's invite code and where to get the Android app. */
+r.get('/invite', authenticate, (req, res) => {
+  const base = baseUrl(req);
+  res.json({
+    url: `${base}/join/${myRef(req.user.id)}`,
+    code: config.inviteCode || null,
+    server: base,
+    apk: existsSync(join(config.apkDir, 'sport.apk')) ? `${base}/app/sport.apk` : null,
+    name: config.appName,
+  });
+});
+
 r.post('/register', (req, res) => {
-  const { username, password, display_name, invite, lang } = req.body || {};
+  const { username, password, display_name, lang } = req.body || {};
+  // an invite link counts as the invite code
+  const inviter = inviterOf(req.body?.ref);
+  const invite = inviter ? config.inviteCode : req.body?.invite;
   const keys = [[`reg:${clientIp(req)}`, 10]];
   const wait = blockedFor(keys);
   if (wait) return tooMany(res, wait);
@@ -31,7 +70,9 @@ r.post('/register', (req, res) => {
   if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'Username taken' });
   const info = db.prepare('INSERT INTO users (username, display_name, password_hash, is_admin, avatar_color, lang) VALUES (?, ?, ?, ?, ?, ?)')
     .run(username, (display_name || username).slice(0, 60), hashPassword(password), users === 0 ? 1 : 0, COLORS[users % COLORS.length], lang === 'de' ? 'de' : 'en');
-  const token = createToken(Number(info.lastInsertRowid), req.get('user-agent'));
+  const id = Number(info.lastInsertRowid);
+  if (inviter) db.prepare(`INSERT OR IGNORE INTO friendships (user_id, friend_id, status, accepted_at) VALUES (?, ?, 'accepted', datetime('now'))`).run(inviter.id, id);
+  const token = createToken(id, req.get('user-agent'));
   res.json({ token });
 });
 
@@ -58,7 +99,7 @@ r.get('/me', (req, res) => {
   // A row that only holds a picked gym (or a weight from Body) is not a filled-in profile: level is set by the coach form.
   const has_profile = !!db.prepare('SELECT 1 FROM coach_profiles WHERE user_id = ? AND level IS NOT NULL').get(req.user.id);
   const friend_requests = db.prepare(`SELECT COUNT(*) n FROM friendships WHERE friend_id = ? AND status = 'pending'`).get(req.user.id).n;
-  res.json({ user: { ...req.user, has_profile, friend_requests }, streaks: computeStreaks(req.user.id, tz) });
+  res.json({ user: { ...req.user, has_profile, friend_requests, feedback_done: unseenDone(req.user.id) }, streaks: computeStreaks(req.user.id, tz) });
 });
 
 r.patch('/me', (req, res) => {

@@ -153,3 +153,48 @@ export function shareText(a) {
   const st = cardStats(a).map(([, v, u]) => `${v}${u ? ' ' + u : ''}`).join(' · ');
   return `${a.title || ''}: ${st}`;
 }
+
+// ---- invite card -----------------------------------------------------------------------------
+/** A picture for invites ("Anna invites you to Sport"), shared together with the link. */
+export async function inviteCard({ inviter, name = 'Sport', url, de }) {
+  await Promise.all(['500', '700', '800'].map((w) => document.fonts?.load(`${w} 20px Inter`).catch(() => {})));
+  const IW = 540, IH = 540;
+  const c = document.createElement('canvas'); c.width = IW * R; c.height = IH * R;
+  const g = c.getContext('2d'); g.scale(R, R);
+  g.fillStyle = '#0d1016'; g.fillRect(0, 0, IW, IH);
+  const glow = g.createRadialGradient(IW / 2, 150, 10, IW / 2, 150, 300);
+  glow.addColorStop(0, '#3ddc9755'); glow.addColorStop(1, '#0d101600');
+  g.fillStyle = glow; g.fillRect(0, 0, IW, IH);
+  const lg = await logoImg();
+  if (lg) g.drawImage(lg, IW / 2 - 56, 60, 112, 112);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffffff'; g.font = `800 34px ${FONT}`;
+  g.fillText(de ? `${inviter} lädt dich ein` : `${inviter} invites you`, IW / 2, 232, IW - 60);
+  g.fillStyle = '#c9d1dc'; g.font = `500 18px ${FONT}`;
+  g.fillText(de ? `Trainier mit uns bei ${name}` : `Train with us on ${name}`, IW / 2, 266, IW - 60);
+  const steps = de ? ['Link öffnen', 'Konto anlegen', 'Ihr seid befreundet'] : ['Open the link', 'Create an account', "You're friends"];
+  const icons = await Promise.all(['link', 'user-plus', 'users'].map((n) => iconImg(n, '#3ddc97', 26)));
+  const colW = (IW - 60) / 3;
+  steps.forEach((s, i) => {
+    const x = 30 + colW * i + colW / 2;
+    g.fillStyle = '#161b25'; g.beginPath(); g.arc(x, 336, 30, 0, Math.PI * 2); g.fill();
+    if (icons[i]) g.drawImage(icons[i], x - 13, 323, 26, 26);
+    g.fillStyle = '#eef1f5'; g.font = `700 15px ${FONT}`; g.fillText(s, x, 392, colW - 8);
+  });
+  g.fillStyle = '#1b2130'; g.fillRect(30, 430, IW - 60, 1);
+  g.fillStyle = '#8b94a5'; g.font = `600 15px ${FONT}`;
+  g.fillText(String(url).replace(/^https?:\/\//, ''), IW / 2, 478, IW - 60);
+  g.textAlign = 'left';
+  return new Promise((ok) => c.toBlob(ok, 'image/png'));
+}
+
+/** Copies text; works in the Android WebView too, where the clipboard API can be missing. */
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall back */ }
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.cssText = 'position:fixed;opacity:0;top:0';
+  document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* nothing else to try */ }
+  ta.remove();
+  return ok;
+}

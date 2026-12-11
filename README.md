@@ -18,7 +18,8 @@ Runs on your TrueNAS SCALE server. Use it in the browser, the **Android app**, o
 | **Coach** | Builds a week-by-week plan for the sports you pick, from your goals, history and personal bests. Shows today's session on the home screen with a *Start training* button. When you open the chat it comments on your newest workout (not before, to save tokens), and you can chat with it; answers are kept short. It always answers in the language set in the app. |
 | **Gym** | Write down the equipment at your gym once: gyms are shared with everyone on the server, so others just tap **Make default**; when training somewhere else, pick that gym in the logger and the coach rewrites the workout for its equipment. The coach prescribes exact **weights, sets, reps and rest**, only with equipment your gym has, and adds weight when you rate a lift "easy". The logger has a rest timer. |
 | **Garmin** | Connect your Garmin account once in *Settings*. Every 15 minutes the server imports new watch activities (GPS track, distance, heart rate, calories) into your feed, streaks, stats and trophies. Your password is used only to log in; the server keeps Garmin's login token, encrypted. Works with two-step verification. If you also recorded the same workout in the app, the watch copy is skipped. |
-| **Friends** | Send a friend request to anyone on your server (they are listed, no need to swap emails); they accept or decline. Only friends see each other's activities, streaks and stats. Leaderboard by streak, km, time or workouts in the last 7 days. |
+| **Friends** | Send a friend request to anyone on your server (they are listed, no need to swap emails); they accept or decline. Only friends see each other's activities, streaks and stats. Leaderboard by streak, km, time or workouts in the last 7 days. The *Invite* tab has your personal link (plus the server's invite code and the Android app) to share by WhatsApp & co.: whoever signs up with it needs no code and is your friend right away. |
+| **Feedback** | *More → Feedback*: report a bug or an idea, with a screenshot. The admin sees everyone's feedback, answers and marks it done; the sender then gets a message in the app. Claude can read and tick off the list too, see below. |
 | **Offline** | The Android app works without internet: pages show what was last loaded, and activities you save (photos included) wait on the phone and upload by themselves once the server can be reached. |
 | **Weather** | Put your city in the coach profile and plans take the 16-day forecast into account. Outdoor sessions on rainy, stormy or very hot days get a warning with the dry hours, a button to move them to a dry day, and a phone notification the evening before. Forecast from [Open-Meteo](https://open-meteo.com) (free, no key); only the city's coordinates are sent. |
 | **Live updates** | Most app updates need no new APK: when your server is updated, the Android app downloads just the changed interface files and uses them after a tap on *Reload* or at the next start, going back to the last working version if a new one doesn't start. See [docs/ANDROID.md](docs/ANDROID.md). |
@@ -37,6 +38,23 @@ The coach screen shows both as bars with their reset times, and the gym logger a
 limit is reached, the coach shows *No tokens* with the time it comes back, and new requests fail instantly instead of waiting.
 
 Set `COACH_MODE=mock` to try the app without Claude.
+
+## Feedback for Claude
+
+The admin can make a *feedback key* (More → Feedback → All → Access for Claude). With it, Claude (or any script)
+reads the feedback without a login and marks it done, which sends the sender the "your feedback is done" message:
+
+```bash
+curl -H "Authorization: Bearer $SPORT_FEEDBACK_KEY" "https://your-server/api/admin/feedback?status=open&format=md"
+```
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $SPORT_FEEDBACK_KEY" -H 'content-type: application/json' \
+  -d '{"status":"done","reply":"Fixed in the next update"}' https://your-server/api/admin/feedback/12
+```
+
+`status` can be `open`, `done` or `all`; without `format=md` the list is JSON. Screenshots are at
+`/api/admin/feedback/<id>/image` (same key). A new key replaces the old one; the server stores only its hash.
 
 ## Garmin sync: how it works
 

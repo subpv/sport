@@ -21,6 +21,7 @@ const routes = [
   [/^#\/server$/, 'auth', 'server', true],
   [/^#\/login$/, 'auth', 'login', true],
   [/^#\/register$/, 'auth', 'register', true],
+  [/^#\/join\/([\w-]+)$/, 'auth', 'join', true],
   [/^#\/?$/, 'home', null],
   [/^#\/record$/, 'record', null],
   [/^#\/record\/session\/(\d+)$/, 'record', 'session'],
@@ -30,10 +31,11 @@ const routes = [
   [/^#\/trophies(?:\/(\d+))?$/, 'trophies', null],
   [/^#\/coach(?:\/(\w+))?$/, 'coach', null],
   [/^#\/gym(?:\/(\d+))?$/, 'gym', null],
-  [/^#\/friends$/, 'friends', null],
+  [/^#\/friends(?:\/(invite))?$/, 'friends', null],
   [/^#\/athlete\/(\d+)$/, 'athlete', null],
   [/^#\/settings$/, 'settings', null],
   [/^#\/more$/, 'more', null],
+  [/^#\/feedback(?:\/(all))?$/, 'feedback', null],
   [/^#\/body$/, 'body', null],
   [/^#\/welcome$/, 'welcome', null],
 ];
@@ -43,6 +45,7 @@ let renderId = 0;
 
 async function route() {
   const hash = location.hash || '#/';
+  if (!/^#\/feedback/.test(hash)) state.prevPage = hash; // feedback says where it happened
   const view = $('#view');
   if (isNative() && !serverUrl() && hash !== '#/server') { location.hash = '#/server'; return; }
   const match = routes.find(([re]) => re.test(hash));
@@ -59,13 +62,14 @@ async function route() {
     try { await startMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
     flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});
     for (const init of [initReminders, initWidgets]) { try { init(); } catch (e) { console.error(e); } } // extras: never block the start
+    setTimeout(() => import('./pages/feedback.js').then((m) => m.checkFeedbackDone()).catch(() => {}), 2500); // "your feedback is done"
   }
   // New here (or never told the coach anything): the welcome flow, once.
   if (!isPublic && page === 'home' && !state.me.has_profile && !localStorage.getItem(`welcome-skip-${state.me.id}`)) { location.hash = '#/welcome'; return; }
   $('#nav').classList.toggle('hidden', !!isPublic || page === 'welcome');
   const raw = hash.split('/')[1] || 'home';
   const section = { activity: 'home', athlete: 'friends' }[raw] || raw;
-  const inMore = ['trophies', 'gym', 'friends', 'settings', 'body'].includes(section);
+  const inMore = ['trophies', 'gym', 'friends', 'settings', 'body', 'feedback'].includes(section);
   $$('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.nav === section || (a.dataset.nav === 'more' && inMore && innerWidth < 900)));
 
   // A fresh container per page: a slow page that finishes after you navigated away
@@ -123,7 +127,11 @@ pill.innerHTML = `${icon('wifi-off')} <span>Offline · showing saved data</span>
 document.body.append(pill);
 window.addEventListener('sport:online', (e) => { if (e.detail) uploadNow(); });
 window.addEventListener('online', uploadNow);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') uploadNow(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  uploadNow();
+  if (state.me) import('./pages/feedback.js').then((m) => m.checkFeedbackDone()).catch(() => {});
+});
 setInterval(uploadNow, 60000);
 
 // Android back button: go back in the app instead of closing it
