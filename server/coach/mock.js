@@ -20,7 +20,8 @@ export async function mockReply(kind, prompt) {
     return JSON.stringify({ name: 'Mock Base Builder', summary: 'A mock plan (COACH_MODE=mock). Switch to COACH_MODE=claude for real coaching.', weekly_focus: ['Base'], sessions });
   }
   if (kind === 'workout') {
-    return '```json\n' + JSON.stringify({ title: 'Push & Legs (mock)', description: 'Mock gym session.', duration_min: 45, warmup: '5 min bike, 2 light sets of the first lift', exercises: GYM, cooldown: '5 min stretching' }) + '\n```';
+    const at = prompt.match(/^GYM TODAY: (.+?) \(/m)?.[1];
+    return '```json\n' + JSON.stringify({ title: at ? `Push & Legs @ ${at} (mock)` : 'Push & Legs (mock)', description: 'Mock gym session.', duration_min: 45, warmup: '5 min bike, 2 light sets of the first lift', exercises: GYM, cooldown: '5 min stretching' }) + '\n```';
   }
   if (kind === 'bodyscan') return JSON.stringify({ measured_at: null, device: 'InBody 570 (mock)', weight_kg: 78.4, muscle_kg: 36.1, fat_pct: 16.2, fat_kg: 12.7, lean_kg: 65.7, water_l: 48.1, visceral: 6, bmr_kcal: 1790, bmi: 23.9, score: 82, segments: { right_arm: 3.9, left_arm: 3.8, trunk: 29.6, right_leg: 10.1, left_leg: 10.0 }, notes: 'Mock reading (COACH_MODE=mock).' });
   if (kind === 'feedback') return 'Nice work! (mock coach) Keep the easy days easy so you are fresh for the next quality session.';

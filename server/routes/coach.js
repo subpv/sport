@@ -100,8 +100,13 @@ r.post('/coach/plan', (req, res) => {
 });
 
 r.post('/coach/workout', (req, res) => {
-  const { focus, minutes, notes, tz } = req.body || {};
-  res.status(202).json({ job: createJob(req.user.id, 'workout', { focus: focus ? String(focus).slice(0, 200) : '', minutes: Number(minutes) || 45, notes: notes ? String(notes).slice(0, 500) : '', tz: Number(tz) || 0 }) });
+  const { focus, minutes, notes, tz, gym_id, session_id } = req.body || {};
+  if (gym_id && !db.prepare('SELECT 1 FROM gyms WHERE id = ?').get(gym_id)) return res.status(404).json({ error: 'Gym not found' });
+  if (session_id && !db.prepare("SELECT 1 FROM plan_sessions WHERE id = ? AND user_id = ? AND sport = 'gym'").get(session_id, req.user.id)) return res.status(404).json({ error: 'Session not found' });
+  res.status(202).json({ job: createJob(req.user.id, 'workout', {
+    focus: focus ? String(focus).slice(0, 200) : '', minutes: Number(minutes) || 45, notes: notes ? String(notes).slice(0, 500) : '', tz: Number(tz) || 0,
+    gym_id: Number(gym_id) || null, session_id: Number(session_id) || null,
+  }) });
 });
 
 r.post('/coach/chat', (req, res) => {

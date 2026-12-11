@@ -2,7 +2,7 @@
 // tick off each set with what you actually did. The effort rating per exercise tells the
 // coach whether to add weight next time.
 import { get, post, del, tz, waitForJob } from '../api.js';
-import { $, esc, icon, logo, duration, toast, confirmBox } from '../ui.js';
+import { $, esc, icon, logo, duration, toast, confirmBox, modal } from '../ui.js';
 import { saveScreen } from './record.js';
 import { loadLimits, limitsLine, currentLimits } from '../limits.js';
 
@@ -37,6 +37,9 @@ export async function gymLogger(view, { session = null }) {
   if (!st) st = { sessionId: session?.id || null, title: session?.title || '', startedAt: null, exercises: (session?.details?.exercises || []).map(fromPrescription), details: session?.details || null };
   const save = () => localStorage.setItem(gymStore(), JSON.stringify(st));
   let egym = null, rounds = 2;
+  // Where you train today: your standard gym unless you pick another one; the coach plans with its equipment.
+  let gyms = null, adapting = false;
+  const gymName = () => gyms?.find((g) => g.id === st.gymId)?.name;
 
   let restEnd = null, restEl = null;
   const tick = setInterval(() => {
@@ -66,6 +69,8 @@ export async function gymLogger(view, { session = null }) {
       <div class="gym-top"><div class="grow"><div class="muted small ellipsis">${esc(st.title || 'Gym session')}</div><div class="clock" id="clock">${icon('timer')}<b>${st.startedAt ? duration((Date.now() - st.startedAt) / 1000) : '0:00'}</b></div></div>
         ${st.startedAt ? `<button class="btn primary" id="finish">${icon('check')} Finish</button>` : `<button class="btn primary" id="start">${icon('play')} Start</button>`}</div>
       <div class="gym-progress"><div style="width:${progress()}%"></div></div>
+      ${gyms?.length ? `<button class="gym-where" id="where" title="${isGerman() ? 'Gym wechseln' : 'Change gym'}">${icon('map-pin')}<span class="grow ellipsis" data-noi18n>${st.gymId ? esc(gymName() || '') : (isGerman() ? 'Gym wählen' : 'Pick a gym')}</span>${gyms.find((g) => g.id === st.gymId)?.mine ? `<span class="pill">${isGerman() ? 'Standard' : 'Default'}</span>` : ''}${icon('chevron-down')}</button>` : ''}
+      ${adapting ? `<div class="plan-hint"><span class="spinner"></span><span>${isGerman() ? `Der Coach passt das Training an ${esc(gymName())} an…` : `The coach is adapting the workout to ${esc(gymName())}…`}</span></div>` : ''}
       ${d?.warmup ? `<div class="plan-hint">${icon('flame')}<span>${esc(d.warmup)}</span></div>` : ''}
       ${!st.exercises.length ? `<div class="card"><div class="row nowrap" style="margin-bottom:10px">${logo(40)}<div><b>What do you want to train?</b><div class="small muted">The coach picks exercises and weights for your gym.</div></div></div>
           <div class="chips" id="focus">${FOCUS.map(([v, l], i) => `<span class="chip ${i === 0 ? 'on' : ''}" data-v="${v}">${l}</span>`).join('')}</div>
@@ -88,17 +93,55 @@ export async function gymLogger(view, { session = null }) {
   }
 
   async function loadEgym() {
+    egym = null;
     try {
-      const prof = await get('/coach/profile').catch(() => null);
-      const gyms = await get('/gyms');
-      const order = [...gyms].sort((a, b) => (b.id === prof?.gym_id) - (a.id === prof?.gym_id)).filter((g) => g.items);
-      for (const g of order.slice(0, 8)) {
-        const full = await get(`/gyms/${g.id}`);
+      if (st.gymId) {
+        const full = await get(`/gyms/${st.gymId}`);
         const machines = full.equipment.filter((e) => e.category === 'egym').sort((a, b) => a.id - b.id);
-        if (machines.length) { egym = { gym: full.name, machines }; break; }
+        if (machines.length) egym = { gym: full.name, machines };
       }
     } catch { /* offline: no circuit card */ }
-    if (egym && !st.exercises.length && $('#exs')) draw();
+    if (!st.exercises.length && $('#exs')) draw();
+  }
+
+  async function loadGyms() {
+    try { gyms = await get('/gyms'); } catch { return; } // offline: train without the picker
+    if (st.gymId === undefined || (st.gymId && !gyms.some((g) => g.id === st.gymId))) { st.gymId = st.details?.gym_id || gyms.find((g) => g.mine)?.id || null; save(); }
+    draw();
+    if (!st.exercises.length) loadEgym();
+  }
+
+  function pickGym() {
+    const de = isGerman();
+    modal(`<h2>${icon('map-pin')} ${de ? 'Wo trainierst du heute?' : 'Where are you training today?'}</h2>
+      <p class="small muted">${de ? 'Gilt nur für dieses Training. Dein Standard-Gym änderst du unter Gyms.' : 'Just for this workout. Change your default gym under Gyms.'}</p>
+      <div class="gym-choices">${gyms.map((g) => `<button class="card list-row${g.id === st.gymId ? ' on' : ''}" data-g="${g.id}"><div class="grow"><b data-noi18n>${esc(g.name)}</b>${g.mine ? ` <span class="pill">${de ? 'Standard' : 'Default'}</span>` : ''}
+        <div class="small muted">${icon('list-checks')} ${g.items}</div></div>${g.id === st.gymId ? icon('check') : ''}</button>`).join('')}</div>
+      <a class="small" href="#/gym" data-close>${icon('settings')} ${de ? 'Gyms verwalten' : 'Manage gyms'}</a>`, {
+      onMount: (m, close) => m.querySelector('.gym-choices').onclick = (e) => {
+        const b = e.target.closest('[data-g]');
+        if (b) { close(); switchGym(Number(b.dataset.g)); }
+      },
+    });
+  }
+
+  async function switchGym(id) {
+    if (id === st.gymId) return;
+    const prescribed = st.sessionId && st.exercises.some((e) => e.presc);
+    const started = st.exercises.some((e) => e.sets.some((s) => s.done));
+    st.gymId = id; save();
+    if (!prescribed) { draw(); if (!st.exercises.length) loadEgym(); return; }
+    if (started && !(await confirmBox(isGerman() ? 'Du hast schon Sätze abgehakt. Trotzdem das Training an das andere Gym anpassen? Die abgehakten Sätze gehen verloren.' : 'You already ticked off sets. Adapt the workout to the other gym anyway? Ticked sets are lost.', isGerman() ? 'Anpassen' : 'Adapt'))) { draw(); return; }
+    adapting = true; draw();
+    try {
+      const { job } = await post('/coach/workout', { gym_id: id, session_id: st.sessionId, tz: tz() });
+      const r = await waitForJob(job, () => {});
+      const s = await get(`/coach/sessions/${r.session_id}`);
+      st = { ...st, title: s.title, details: s.details, exercises: s.details.exercises.map(fromPrescription) };
+      save();
+      toast(isGerman() ? `Training an ${gymName()} angepasst` : `Workout adapted to ${gymName()}`, 'ok');
+    } catch (e) { toast(e.message, 'error'); }
+    adapting = false; draw();
   }
 
   async function startCircuit() {
@@ -137,6 +180,7 @@ export async function gymLogger(view, { session = null }) {
 
   function bind() {
     $('#start')?.addEventListener('click', () => { st.startedAt = Date.now(); save(); draw(); });
+    $('#where')?.addEventListener('click', () => { if (!adapting) pickGym(); });
     $('#finish')?.addEventListener('click', finish);
     $('#discard').onclick = async () => { if (await confirmBox('Discard this gym session?', 'Discard')) await discard(); };
     const add = () => {
@@ -155,7 +199,7 @@ export async function gymLogger(view, { session = null }) {
       $('#ask').disabled = true;
       try {
         const focus = $('#focus .chip.on')?.dataset.v || '';
-        const { job } = await post('/coach/workout', { focus, minutes: $('#mins').value, tz: tz() });
+        const { job } = await post('/coach/workout', { focus, minutes: $('#mins').value, tz: tz(), gym_id: st.gymId || undefined });
         const r = await waitForJob(job, (s) => { if ($('#askStatus')) $('#askStatus').innerHTML = `<span class="thinking"><span class="spinner"></span>Coach is thinking… ${s}s</span>`; });
         const s = await get(`/coach/sessions/${r.session_id}`);
         st = { ...st, sessionId: s.id, title: s.title, details: s.details, exercises: s.details.exercises.map(fromPrescription) };
@@ -217,6 +261,6 @@ export async function gymLogger(view, { session = null }) {
   }
 
   draw();
-  if (!st.exercises.length) loadEgym();
+  loadGyms();
   return () => { clearInterval(tick); restEl?.remove(); };
 }

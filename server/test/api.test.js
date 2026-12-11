@@ -430,3 +430,31 @@ test('gyms are shared: one person documents the machines, the others just pick t
   await mum('PUT', `/gyms/${gym.id}/mine`, { mine: false });
   assert.equal((await mum('GET', `/gyms/${gym.id}`)).body.mine, false);
 });
+
+test('training at another gym: the workout is built (or rewritten) for that gym', async () => {
+  const as = (tk) => async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tk}` }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  };
+  const reg = async (name) => (await call('POST', '/register', { username: name + Date.now(), password: 'secret1', invite: 'secret' })).body.token;
+  const mum = as(await reg('mum2')), other = as(await reg('other'));
+  const usual = (await mum('POST', '/gyms', { name: 'Usual Gym' })).body, second = (await mum('POST', '/gyms', { name: 'Second Gym' })).body;
+  await mum('PUT', '/coach/profile', { sports: ['gym'], gym_id: usual.id });
+  const done = async (job) => { for (let k = 0; k < 100; k++) { const j = (await mum('GET', `/coach/jobs/${job}`)).body; if (['done', 'error'].includes(j.status)) return j; await new Promise((r) => setTimeout(r, 100)); } };
+
+  // Default gym: nothing special in the prompt
+  const a = await done((await mum('POST', '/coach/workout', { focus: 'legs' })).body.job);
+  const s1 = (await mum('GET', `/coach/sessions/${a.result.session_id}`)).body;
+  assert.ok(!s1.title.includes('@'));
+
+  // Switch to the second gym: the same session is rewritten for it
+  const b = await done((await mum('POST', '/coach/workout', { gym_id: second.id, session_id: s1.id })).body.job);
+  assert.equal(b.result.session_id, s1.id);
+  const s2 = (await mum('GET', `/coach/sessions/${s1.id}`)).body;
+  assert.match(s2.title, /@ Second Gym/);
+  assert.equal(s2.details.gym_id, second.id);
+
+  // Someone else's session can't be rewritten, unknown gyms are refused
+  assert.equal((await other('POST', '/coach/workout', { gym_id: second.id, session_id: s1.id })).status, 404);
+  assert.equal((await mum('POST', '/coach/workout', { gym_id: 999999 })).status, 404);
+});

@@ -9,7 +9,7 @@ const dir = join(dirname(require.resolve('lucide-static/package.json')), 'icons'
 
 const NAMES = `person-running person-swimming person-walking hiking-stick bike dumbbell zap mountain mountain-snow
 house chart-column circle-plus brain menu trophy users settings flame calendar calendar-days clock timer gauge route
-map-pin thumbs-up message-circle camera video clapperboard play pause square check x trash-2 pencil chevron-right
+map-pin chevron-down thumbs-up message-circle camera video clapperboard play pause square check x trash-2 pencil chevron-right
 chevron-left arrow-left upload download send lock satellite layers target trending-up plus minus log-out server
 volume-2 volume-x circle-check sparkles heart-pulse medal award crown star sunrise moon list-checks history tag
 skip-forward rotate-ccw image cloud-upload file-up info triangle-alert weight footprints share-2 eye smile frown

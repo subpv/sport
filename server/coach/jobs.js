@@ -109,10 +109,17 @@ const HANDLERS = {
     });
   },
 
-  async workout(userId, { focus, minutes, notes, tz = 0, date }) {
-    const ctx = buildCoachContext(userId, tz);
-    const w = extractJson(await ask('workout', workoutPrompt(ctx, { focus, minutes, notes }), userId));
-    const c = cleanSession({ ...w, sport: 'gym', intensity: 'moderate' });
+  // gym_id: where they train today (default: the profile's gym). session_id: rewrite that session for this gym.
+  async workout(userId, { focus, minutes, notes, tz = 0, date, gym_id, session_id }) {
+    const ctx = buildCoachContext(userId, tz, { gymId: gym_id });
+    const old = session_id ? db.prepare('SELECT * FROM plan_sessions WHERE id = ? AND user_id = ?').get(session_id, userId) : null;
+    const adapt = old ? JSON.parse(old.details || '{}') : null;
+    const w = extractJson(await ask('workout', workoutPrompt(ctx, { focus, minutes, notes, adapt }), userId));
+    const c = { ...cleanSession({ ...w, sport: 'gym', intensity: adapt?.intensity || 'moderate' }), gym_id: gym_id || null };
+    if (old) {
+      db.prepare('UPDATE plan_sessions SET title = ?, details = ? WHERE id = ?').run(c.title, JSON.stringify(c), old.id);
+      return { session_id: old.id };
+    }
     const day = date || todayLocal(tz);
     const info = db.prepare('INSERT INTO plan_sessions (plan_id, user_id, date, sport, title, details) VALUES (NULL, ?, ?, ?, ?, ?)')
       .run(userId, day, 'gym', c.title, JSON.stringify(c));

@@ -43,10 +43,10 @@ export async function render(view, { params }) {
   view.innerHTML = `
     <h1>Gyms</h1>
     <p class="muted small">${isGerman()
-      ? 'Gyms und ihre Geräte sind für alle auf dem Server sichtbar. Ist dein Gym schon da, öffne es und tippe auf <b>Das ist mein Gym</b>, dann musst du nichts doppelt eintragen.'
-      : 'Gyms and their equipment are shared with everyone on the server. If yours is already here, open it and tap <b>This is my gym</b>: no need to write the machines down twice.'}</p>
+      ? 'Gyms und ihre Geräte sind für alle auf dem Server sichtbar. Ist dein Gym schon da, öffne es und tippe auf <b>Als Standard-Gym</b>, dann musst du nichts doppelt eintragen. Beim Training kannst du jederzeit ein anderes Gym wählen.'
+      : 'Gyms and their equipment are shared with everyone on the server. If yours is already here, open it and tap <b>Make default</b>: no need to write the machines down twice. When you train you can always pick another gym.'}</p>
     ${gyms.length ? '' : `<div class="card">${empty('dumbbell', 'Add your gym and its equipment. The coach only picks exercises you can do there.')}</div>`}
-    ${gyms.map((g) => `<a class="card list-row" href="#/gym/${g.id}">${sportBadge('gym', 44)}<div class="grow"><b>${esc(g.name)}</b>${g.mine ? ` <span class="pill done">${icon('check')} ${isGerman() ? 'Mein Gym' : 'My gym'}</span>` : ''}
+    ${gyms.map((g) => `<a class="card list-row" href="#/gym/${g.id}">${sportBadge('gym', 44)}<div class="grow"><b>${esc(g.name)}</b>${g.mine ? ` <span class="pill done">${icon('check')} ${isGerman() ? 'Standard-Gym' : 'Default gym'}</span>` : ''}
       <div class="small muted">${gymMeta(g)}</div></div><span class="chev">${icon('chevron-right')}</span></a>`).join('')}
     <form class="card" id="nf"><div class="row nowrap"><input name="name" placeholder="New gym name" class="grow" required autocomplete="off"><button class="fab" style="background:var(--accent);color:#fff" title="Add gym">${icon('plus')}</button></div><div id="dupe"></div></form>`;
   const form = $('#nf'), dupe = $('#dupe');
@@ -90,9 +90,9 @@ async function gymPage(view, id) {
       <button class="icon-btn" id="rename" title="Edit">${icon('pencil')}</button>${g.can_delete ? `<button class="icon-btn" id="delGym" title="Delete">${icon('trash-2')}</button>` : ''}</div>
     <p class="small muted" style="margin-top:-4px">${gymMeta(g)}</p>
     <div class="card row nowrap my-gym${g.mine ? ' on' : ''}"><div class="grow">${g.mine
-      ? `<b>${icon('check')} ${isGerman() ? 'Dein Gym' : 'Your gym'}</b><div class="small muted">${isGerman() ? 'Der Coach plant mit diesen Geräten.' : 'The coach plans with this equipment.'}</div>`
-      : `<b>${isGerman() ? 'Trainierst du hier?' : 'Do you train here?'}</b><div class="small muted">${isGerman() ? 'Dann nutzt der Coach diese Geräte für deine Pläne. Du musst nichts selbst eintragen.' : 'The coach then uses this equipment for your plans. Nothing to type in yourself.'}</div>`}</div>
-      <button class="btn${g.mine ? '' : ' primary'}" id="mine">${g.mine ? (isGerman() ? 'Nicht mehr' : 'Unset') : `${icon('map-pin')} ${isGerman() ? 'Das ist mein Gym' : 'This is my gym'}`}</button></div>
+      ? `<b>${icon('check')} ${isGerman() ? 'Dein Standard-Gym' : 'Your default gym'}</b><div class="small muted">${isGerman() ? 'Der Coach plant mit diesen Geräten. Beim Training kannst du oben ein anderes Gym wählen.' : 'The coach plans with this equipment. When you train, you can pick another gym at the top.'}</div>`
+      : `<b>${isGerman() ? 'Trainierst du meistens hier?' : 'Do you usually train here?'}</b><div class="small muted">${isGerman() ? 'Dann plant der Coach mit diesen Geräten. Du musst nichts selbst eintragen.' : 'The coach then plans with this equipment. Nothing to type in yourself.'}</div>`}</div>
+      <button class="btn${g.mine ? '' : ' primary'}" id="mine">${g.mine ? (isGerman() ? 'Nicht mehr' : 'Unset') : `${icon('map-pin')} ${isGerman() ? 'Als Standard-Gym' : 'Make default'}`}</button></div>
     <div class="row" style="margin:0 0 12px"><button class="btn primary" id="add">${icon('plus')} Equipment</button>${g.equipment.length ? '' : `<button class="btn" id="preset">${icon('zap')} Typical gym</button>`}<button class="btn" id="egym">${icon('refresh-cw')} eGym circuit</button></div>
     <div class="card" id="eqList">${g.equipment.length ? Object.keys(CATS).filter((c) => groups[c]).map((c) => `<div class="eq-cat">${icon(CATS[c][0])} ${CATS[c][1]}</div>${groups[c].map((e) => `
       <div class="eq" data-id="${e.id}"><div><b>${esc(e.name)}</b>${e.count > 1 ? ` <span class="muted">×${e.count}</span>` : ''}
@@ -109,7 +109,7 @@ async function gymPage(view, id) {
   });
   $('#mine').onclick = async () => {
     await put(`/gyms/${id}/mine`, { mine: !g.mine });
-    if (!g.mine) toast(isGerman() ? `${g.name} ist jetzt dein Gym` : `${g.name} is now your gym`, 'ok');
+    if (!g.mine) toast(isGerman() ? `${g.name} ist jetzt dein Standard-Gym` : `${g.name} is now your default gym`, 'ok');
     gymPage(view, id);
   };
   $('#delGym')?.addEventListener('click', async () => { if (await confirmBox(`Delete ${g.name} and all its equipment? This affects everyone using it.`, 'Delete')) { await del(`/gyms/${id}`); location.hash = '#/gym'; } });

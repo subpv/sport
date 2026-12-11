@@ -50,10 +50,15 @@ Respond with ONLY a JSON object, no other text:
 }`;
 }
 
-export function workoutPrompt(context, { focus, minutes, notes }) {
+export function workoutPrompt(context, { focus, minutes, notes, adapt }) {
   return `${context}
 
-TASK: Prescribe ONE gym session for today${focus ? ` with focus: ${focus}` : ''}, about ${minutes || 45} minutes.
+${adapt ? `PLANNED SESSION (written for another gym):
+${JSON.stringify({ title: adapt.title, description: adapt.description, duration_min: adapt.duration_min, exercises: (adapt.exercises || []).map((e) => ({ name: e.name, sets: e.sets, reps: e.reps, weight_kg: e.weight_kg })) })}
+
+TASK: The athlete trains at a different gym today. Rewrite this session for the equipment listed above:
+keep the goal, muscle groups, effort and length; swap every exercise that needs equipment this gym lacks for the closest
+alternative it has, and adjust weights to that equipment (e.g. machine vs. free weight, available dumbbell steps).` : `TASK: Prescribe ONE gym session for today${focus ? ` with focus: ${focus}` : ''}, about ${minutes || 45} minutes.`}
 Choose exact weights, sets and reps for every exercise using the equipment list and the strength history
 (apply progressive overload when the last session was "easy"/"ok", repeat or reduce when it was "hard"/"failed").
 ${notes ? `Athlete note: ${notes}\n` : ''}

@@ -26,6 +26,12 @@ export function getProfile(userId) {
   return { ...p, age: p.birthdate ? ageFrom(p.birthdate) : p.age, sports: json(p.sports, []), preferred_days: json(p.preferred_days, []) };
 }
 
+/** Training somewhere else today: the session must fit that gym, not the usual one. */
+function gymToday(gymId) {
+  const g = db.prepare('SELECT name FROM gyms WHERE id = ?').get(gymId);
+  return g ? `GYM TODAY: ${g.name} (not the athlete's usual gym: use ONLY the equipment below)` : '';
+}
+
 export function equipmentText(gymId) {
   if (!gymId) return 'No gym selected (assume bodyweight only, unless the athlete says otherwise).';
   const gym = db.prepare('SELECT * FROM gyms WHERE id = ?').get(gymId);
@@ -103,7 +109,7 @@ export function languageRule(lang) {
 export const userLang = (userId) => db.prepare('SELECT lang FROM users WHERE id = ?').get(userId)?.lang || 'en';
 
 /** Everything the coach needs to know, as compact text. */
-export function buildCoachContext(userId, tzOffsetMin = 0) {
+export function buildCoachContext(userId, tzOffsetMin = 0, { gymId } = {}) {
   const user = db.prepare('SELECT display_name, lang FROM users WHERE id = ?').get(userId);
   const p = getProfile(userId);
   const today = todayLocal(tzOffsetMin);
@@ -132,7 +138,7 @@ ${profile}
 STREAK: ${streaks.week.current} weeks in a row with ${streaks.week.goal}+ workouts of 10+ minutes (any days, two on one day count), counting this week only once it has ${streaks.week.goal} (${streaks.week.previous ?? 0} weeks in a row before this week; longest ${streaks.week.longest}); this week ${streaks.week.sessions} such workout(s) so far. Rest days matter: never push for daily training.
 
 EQUIPMENT
-${equipmentText(p?.gym_id)}
+${gymId && gymId !== p?.gym_id ? `${gymToday(gymId)}\n` : ''}${equipmentText(gymId || p?.gym_id)}
 
 PERSONAL BESTS & RECORDS
 ${bestsText(userId)}

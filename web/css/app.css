@@ -892,3 +892,13 @@ a.card.has-req::after { top: 12px; right: 12px; min-width: 22px; height: 22px; f
 .dupe-hint { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; font-size: .86rem; color: var(--muted); }
 .dupe-hint p { margin: 0; flex-basis: 100%; display: flex; gap: 8px; align-items: flex-start; }
 .dupe-hint p .i { width: 16px; height: 16px; flex: none; margin-top: 2px; color: #fcd34d; }
+
+/* Gym logger: where you train today */
+.gym-where { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.gym-where > .i:first-child { color: var(--accent); width: 18px; height: 18px; flex: none; }
+.gym-where .small { color: var(--muted); font-weight: 600; }
+.gym-where > .i:last-child { width: 16px; height: 16px; color: var(--muted); }
+.gym-choices { display: grid; gap: 8px; margin: 12px 0; }
+.gym-choices .list-row { width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; margin: 0; }
+.gym-choices .list-row.on { border-color: var(--accent); }
+.gym-choices .list-row > .i { color: var(--accent); }
