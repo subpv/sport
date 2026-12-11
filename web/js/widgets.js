@@ -1,9 +1,9 @@
 // Android home-screen widgets (streak, week, next session): the app hands the native widgets
 // the server, login and latest numbers; they refresh themselves from the server every half hour.
 // Tapping a widget opens the app on a page through a link like app.sport.training://open?to=#/record.
-import { get, isNative, serverUrl, token, tz } from './api.js';
+import { get, isNative, nativePlugin, serverUrl, token, tz } from './api.js';
 
-const plugin = () => (isNative() && window.Capacitor?.registerPlugin ? window.Capacitor.registerPlugin('Widgets') : null);
+const plugin = () => nativePlugin('Widgets');
 
 let timer = null;
 /** Sends fresh widget data to the home screen (debounced; quietly does nothing in old app versions). */
@@ -47,8 +47,8 @@ export function initWidgets() {
   window.addEventListener('sport:me', updateWidgets); // after load and after every save
   document.addEventListener('visibilitychange', () => { if (document.hidden) updateWidgets(); });
   try {
-    const App = window.Capacitor.registerPlugin('App');
-    App.addListener('appUrlOpen', ({ url }) => openLink(url));
+    const App = nativePlugin('App');
+    App?.addListener?.('appUrlOpen', ({ url }) => openLink(url));
     App.getLaunchUrl?.().then((r) => r?.url && openLink(r.url)).catch(() => {});
   } catch { /* no App plugin */ }
 }

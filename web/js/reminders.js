@@ -4,7 +4,7 @@
 //  - streak: when the week isn't done yet (2 training days a week) — Thursday evening,
 //    Saturday and Sunday morning, as long as the week can still be saved
 //  - weather: the evening before an outdoor session with rain, storm or heat
-import { get, tz, isNative } from './api.js';
+import { get, tz, isNative, nativePlugin } from './api.js';
 import { isGerman, loc, t } from './i18n.js';
 import { state } from './state.js';
 import { weatherAdvice, SPORTS } from './ui.js';
@@ -20,7 +20,7 @@ export function setReminderSettings(s) {
 }
 export const remindersSupported = () => isNative();
 
-const plugin = () => (isNative() ? window.Capacitor.registerPlugin('LocalNotifications') : null);
+const plugin = () => nativePlugin('LocalNotifications');
 const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const at = (ymd, days, hh, mm = 0) => { const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + days); d.setHours(hh, mm, 0, 0); return d; };
 

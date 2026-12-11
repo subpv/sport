@@ -15,7 +15,7 @@ export function isNewer(a, b) {
 }
 
 const plugins = () => window.Capacitor?.Plugins || {};
-const installer = () => plugins().Installer || window.Capacitor?.registerPlugin?.('Installer');
+const installer = () => plugins().Installer || null;
 
 export async function installedVersion() {
   try { return (await plugins().App?.getInfo?.())?.version || null; } catch { return null; }

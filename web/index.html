@@ -27,8 +27,19 @@
         if (window.__booted) return;
         var v = document.getElementById('view');
         if (!v) return;
-        // a freshly downloaded interface that can't start: go back to the last one that worked
-        try { var LU = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LiveUpdate; if (LU && !window.__rolledBack) { window.__rolledBack = true; LU.rollback().catch(function () {}); } } catch (e) { /* old app */ }
+        // The app's interface can't start. A freshly downloaded one: go back to the last that worked.
+        // Otherwise: fetch the server's interface, which may have the fix (no new APK needed).
+        try {
+          var LU = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LiveUpdate;
+          var srv = localStorage.getItem('serverUrl');
+          if (LU && !window.__repairing) {
+            window.__repairing = true;
+            LU.rollback().then(function (r) {
+              if ((r && r.rolledBack) || !srv) return;
+              return LU.check({ server: srv }).then(function (c) { if (c && c.state === 'ready') return LU.apply(); });
+            }).catch(function () {});
+          }
+        } catch (e) { /* old app */ }
         var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
         v.innerHTML = '<div class="boot boot-err"><img src="icons/logo.svg" alt="" width="64" height="64">'
           + '<h2>' + (de ? 'Sport startet nicht' : "Sport didn't start") + '</h2>'

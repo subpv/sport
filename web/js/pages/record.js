@@ -1,4 +1,4 @@
-import { get, del, saveActivity, api, tz } from '../api.js';
+import { get, del, saveActivity, api, tz, nativePlugin } from '../api.js';
 import { Recorder, dist } from '../gps.js';
 import { liveMap } from '../map.js';
 import { $, $$, esc, mmss, dec, icon, SPORTS, sportBadge, sportIcon, sportLabel, duration, km, pace, toast, confirmBox, loading, uuid, modal, FEELINGS } from '../ui.js';
@@ -145,7 +145,7 @@ function manualEntry() {
 
 // ---- voice coach: speaks every kilometre ------------------------------------------
 function speak(text) {
-  const tts = window.Capacitor?.isNativePlatform?.() && window.Capacitor.registerPlugin?.('TextToSpeech');
+  const tts = nativePlugin('TextToSpeech');
   const l = isGerman() ? 'de-DE' : 'en-US';
   if (tts) { tts.speak({ text, lang: l, rate: 1.0 }).catch(() => {}); return; }
   if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(text); u.lang = l; speechSynthesis.speak(u); }

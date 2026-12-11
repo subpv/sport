@@ -4,6 +4,9 @@ import { loc, t, chosenLang } from './i18n.js';
 // enters the server address once (stored in localStorage).
 
 export const isNative = () => !!window.Capacitor?.isNativePlatform?.();
+/** A native plugin of the Android app, or null. The app's bridge puts every plugin on Capacitor.Plugins
+ *  (Capacitor.registerPlugin only exists with @capacitor/core, which this app doesn't load). */
+export const nativePlugin = (name) => (isNative() ? window.Capacitor?.Plugins?.[name] || null : null);
 
 export function serverUrl() {
   const saved = localStorage.getItem('serverUrl');

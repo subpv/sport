@@ -3,8 +3,9 @@
 import { esc, icon, duration, distLabel, SPORTS, onBack, drinkCard } from './ui.js';
 import { cardStats } from './share.js';
 import { isGerman, loc } from './i18n.js';
+import { nativePlugin } from './api.js';
 
-const native = () => window.Capacitor?.isNativePlatform?.() && window.Capacitor.registerPlugin?.('Haptics');
+const native = () => nativePlugin('Haptics');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Haptic beats. Uses the phone's own click effects and amplitude waveforms where possible. */

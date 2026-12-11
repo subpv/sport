@@ -58,8 +58,7 @@ async function route() {
     if (!view.innerHTML.trim() || view.querySelector('.boot')) view.innerHTML = loading();
     try { await startMe(); } catch (e) { if (e.status === 401) return; view.innerHTML = errorBox(e) + retryBtn(); bindRetry(); return; }
     flushOutbox().then((n) => n && toast(`Uploaded ${n} activit${n > 1 ? 'ies' : 'y'} recorded offline`, 'ok')).catch(() => {});
-    initReminders();
-    initWidgets();
+    for (const init of [initReminders, initWidgets]) { try { init(); } catch (e) { console.error(e); } } // extras: never block the start
   }
   // New here (or never told the coach anything): the welcome flow, once.
   if (!isPublic && page === 'home' && !state.me.has_profile && !localStorage.getItem(`welcome-skip-${state.me.id}`)) { location.hash = '#/welcome'; return; }

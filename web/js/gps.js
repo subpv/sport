@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { nativePlugin as plugin } from './api.js';
 import { state } from './state.js';
 // GPS tracking. In the Android app we use the background-geolocation plugin, which runs a
 // foreground service so tracking continues with the screen off. In a browser we fall back to
@@ -16,11 +17,7 @@ function storeKey() {
 const R = 6371008.8, rad = (d) => (d * Math.PI) / 180;
 export const dist = (a, b) => { const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]); const s = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(s))); };
 
-function nativePlugin() {
-  const C = window.Capacitor;
-  if (!C?.isNativePlatform?.()) return null;
-  try { return C.registerPlugin ? C.registerPlugin('BackgroundGeolocation') : C.Plugins?.BackgroundGeolocation; } catch { return C.Plugins?.BackgroundGeolocation || null; }
-}
+const nativePlugin = () => plugin('BackgroundGeolocation');
 
 /** The recording currently tracking GPS. It keeps going while you look at other pages. */
 let active = null;
@@ -79,7 +76,7 @@ export class Recorder {
     if (plugin) {
       this.native = plugin;
       // Android 13+: the "recording" notification of the GPS service needs notification permission
-      try { await window.Capacitor.registerPlugin('LocalNotifications').requestPermissions(); } catch { /* optional */ }
+      try { await plugin('LocalNotifications')?.requestPermissions(); } catch { /* optional */ }
       this.watchId = await plugin.addWatcher({
         backgroundTitle: t('Recording activity'), backgroundMessage: t('Tracking your route'), requestPermissions: true, stale: false, distanceFilter: 2,
       }, (loc, err) => {
