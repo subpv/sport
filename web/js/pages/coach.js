@@ -3,7 +3,7 @@ import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal, weatherIcon } from '../ui.js';
 import { useSessions } from '../reminders.js';
 import { sessionCard } from './home.js';
-import { loadLimits, bindLimits, poweredBy, limitsModal, limitsStrip, onLimits, isLimited, resetLabel } from '../limits.js';
+import { loadLimits, bindLimits, poweredBy, limitsModal, onLimits, isLimited, resetLabel } from '../limits.js';
 import { ageFrom } from './about.js';
 
 const TABS = [['plan', 'calendar-days', 'Plan'], ['chat', 'message-circle', 'Chat'], ['profile', 'user-round', 'Profile']];
@@ -13,9 +13,8 @@ export async function render(view, { params }) {
   const tab = TABS.some(([t]) => t === params[0]) ? params[0] : profile?.level ? 'plan' : 'profile';
 
   view.innerHTML = `
-    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div></div>
-    <div class="tabs-sticky" id="tabsWrap"><div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div>
-      <button class="lim-strip" id="limits" data-noi18n title="Claude usage"></button></div>
+    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap" title="Claude usage"></div></div>
+    <div class="tabs-sticky" id="tabsWrap"><div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div></div>
     <div id="pane"></div>`;
   const pane = $('#pane');
   const show = (t) => {
@@ -26,8 +25,7 @@ export async function render(view, { params }) {
     ({ plan: planTab, chat: chatTab, profile: profileTab })[t](pane, show).catch((e) => (pane.innerHTML = errorBox(e)));
   };
   $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.t); };
-  // Claude's 5-hour and weekly limits stay on screen with the tabs: you see if the coach can answer
-  const unbind = bindLimits($('#limits'), limitsStrip);
+  const unbind = bindLimits($('#limits'));
   $('#limits').onclick = () => limitsModal();
   const unbindP = bindLimits($('#powered'), (l) => `${icon('sparkles')} ${poweredBy(l)}`);
   loadLimits(true);

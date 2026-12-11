@@ -1059,18 +1059,7 @@ a.card.has-req::after { top: 12px; right: 12px; min-width: 22px; height: 22px; f
 .invite-banner { display: flex; align-items: center; gap: 12px; text-align: left; margin: 4px 0 10px; border-color: #3ddc9766; }
 .invite-banner > svg { color: #3ddc97; width: 28px; height: 28px; flex: none; }
 
-/* coach: Claude limits under the tabs, always visible */
-.lim-strip { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--muted); font: inherit; font-size: .78rem; cursor: pointer; text-align: left; min-height: 30px; }
-.lim-strip .ls-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.lim-strip .ls-item b { color: var(--text); font-variant-numeric: tabular-nums; }
-.lim-strip .ls-item small { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; color: var(--muted); font-size: .72rem; }
-.lim-strip .i { width: 13px; height: 13px; }
-.lim-strip small .i { width: 10px; height: 10px; }
-.lim-strip .ls-item.mid b { color: var(--gold, #f2a541); }
-.lim-strip .ls-item.high b, .lim-strip .ls-item.out b { color: #ff6b70; }
-.lim-strip .ls-item.out { color: #ff6b70; white-space: normal; }
-.lim-strip .ls-more { margin-left: auto; flex: none; }
-.lim-strip:has(.out) { border-color: rgba(229, 72, 77, .45); background: rgba(229, 72, 77, .1); }
+/* coach chat while Claude's limit is reached */
 .chat-input.limited textarea { opacity: .7; }
 .chat-input.limited .fab { opacity: .4; filter: grayscale(1); }
 

@@ -1,4 +1,4 @@
-import { loc, t, isGerman } from './i18n.js';
+import { loc, t } from './i18n.js';
 // Claude subscription limits (5-hour window + weekly), shared by everyone on the server.
 // The server attaches them to every coach answer; widgets here update live.
 import { get } from './api.js';
@@ -104,17 +104,3 @@ export function onLimits(fn) {
 /** True while Claude's limit is reached (the coach can't answer until limited_until). */
 export const isLimited = (l = last) => !!(l?.limited && (!l.limited_until || new Date(l.limited_until) > new Date()));
 
-/** A slim always-visible bar (under the coach tabs): "5h 42% · 16:30 | Week 18% · Tue 09:00". */
-export function limitsStrip(l = last) {
-  const de = isGerman();
-  if (!l) return `<span class="ls-item muted">${icon('gauge')} ${de ? 'Claude-Limits werden geladen…' : 'Loading Claude limits…'}</span>`;
-  if (!l.known) return `<span class="ls-item muted">${icon('gauge')} ${de ? 'Claude-Limits unbekannt' : 'Claude limits unknown'}</span>`;
-  if (isLimited(l)) return `<span class="ls-item out">${icon('battery-low')} <b>${de ? 'Limit erreicht' : 'Limit reached'}</b> · ${de ? 'Coach wieder ab' : 'coach back'} <b>${esc(resetLabel(l.limited_until))}</b></span>`;
-  const item = (ic, label, w) => {
-    const p = w?.pct;
-    const val = p != null ? `${Math.round(p)}%` : w?.status === 'allowed_warning' ? (de ? 'hoch' : 'high') : /allowed/.test(w?.status || '') ? 'OK' : '–';
-    const lv = p != null ? level(p) : w?.status === 'allowed_warning' ? 'high' : 'low';
-    return `<span class="ls-item ${lv}">${icon(ic)} ${label} <b>${val}</b>${w?.resets_at ? `<small>${icon('rotate-ccw')}${esc(resetLabel(w.resets_at))}</small>` : ''}</span>`;
-  };
-  return `${item('clock', '5h', l.five_hour)}${item('calendar', de ? 'Woche' : 'Week', l.seven_day)}${icon('chevron-right', 'ls-more')}`;
-}
