@@ -3,6 +3,7 @@ import { state, startMe } from './state.js';
 import { initReminders } from './reminders.js';
 import { initWidgets } from './widgets.js';
 import { startUpdateChecks } from './update.js';
+import { startLiveUpdates } from './live.js';
 import { startI18n } from './i18n.js';
 import { $, $$, toast, errorBox, icon, logo, closeTopModal, loading } from './ui.js';
 
@@ -84,6 +85,7 @@ async function route() {
     if (id !== renderId) { if (typeof c === 'function') try { c(); } catch { /* ignore */ } return; }
     cleanup = c;
     window.__booted = true;
+    if (!liveStarted) { liveStarted = true; startLiveUpdates(); } // this interface version works
   } catch (e) {
     if (id !== renderId) return;
     window.__booted = true;
@@ -93,6 +95,7 @@ async function route() {
   }
 }
 
+let liveStarted = false;
 const retryBtn = () => `<button class="btn" id="retry">${icon('refresh-cw')} Try again</button>`;
 const bindRetry = () => { const b = $('#retry'); if (b) b.onclick = () => { state.me = null; route(); }; };
 

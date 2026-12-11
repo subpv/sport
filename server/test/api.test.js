@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -275,4 +275,21 @@ test('eGym circuit: machines are saved as eGym, last weights prefill the next ci
   assert.deepEqual(last.Brustpresse, { weight_kg: 35, reps: 10, date: '2026-03-05' }); // newest session, top set
   assert.equal(last.Rudern.weight_kg, 37.5);
   assert.equal(last.Beinpresse, undefined);
+});
+
+test('live updates: the server lists its web UI with hashes, and the app agrees on the native level', async () => {
+  const m = await (await fetch(`http://127.0.0.1:${PORT}/app/web.json`)).json();
+  assert.ok(m.version);
+  const idx = m.files.find((f) => f.p === 'index.html');
+  assert.ok(idx && /^[0-9a-f]{64}$/.test(idx.h));
+  assert.ok(m.files.some((f) => f.p === 'js/live.js'));
+  assert.ok(m.files.every((f) => !f.p.startsWith('/') && !f.p.split('/').includes('..')));
+  // each listed file is served exactly as hashed
+  const { createHash } = await import('node:crypto');
+  for (const f of m.files.filter((x) => /^(index\.html|js\/app\.js|css\/app\.css)$/.test(x.p))) {
+    const buf = Buffer.from(await (await fetch(`http://127.0.0.1:${PORT}/${f.p}`)).arrayBuffer());
+    assert.equal(createHash('sha256').update(buf).digest('hex'), f.h, f.p);
+  }
+  const java = readFileSync('apps/android/android/app/src/main/java/app/sport/training/LiveUpdatePlugin.java', 'utf8');
+  assert.equal(Number(java.match(/NATIVE_API = (\d+);/)[1]), m.native, 'bump NATIVE_API in both places');
 });

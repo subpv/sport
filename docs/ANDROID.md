@@ -21,6 +21,16 @@ allow Sport to install apps; allow it and tap Update again. *Settings → Check 
 
 This needs the signing key below: without it, CI uses a throwaway key and doesn't put the APK on the server.
 
+### Interface updates without a new APK
+
+Most changes are to the interface (pages, buttons, texts), not to the native parts (GPS in the background,
+widgets, sharing). For those the app doesn't need a new APK: once the server is updated, the app downloads just
+the changed files from it (checked by SHA-256) and shows **New version ready**. *Reload* switches right away;
+otherwise the next start does. The first start of a new interface is a trial: if it doesn't come up, the app goes
+back to the last one that worked and skips that version. Settings shows both versions (*App 1.0.44 · Interface
+1.0.47*). A new APK always starts from its own copy again, and when an interface needs native parts the installed
+app lacks (`NATIVE_API` in `server/lib/webmanifest.js` and `LiveUpdatePlugin.java`), the app waits for the APK.
+
 ## Signing key (one-time setup)
 
 Android only installs an update over an existing app if both are signed with the same key. Without a key,

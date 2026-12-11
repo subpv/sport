@@ -112,6 +112,7 @@ const DE = {
   'Gym session discarded': 'Gym-Training verworfen', 'Add at least one exercise': 'Füge mindestens eine Übung hinzu',
   'Tip: rate each exercise so the coach knows when to add weight': 'Tipp: Bewerte jede Übung, damit der Coach weiß, wann er Gewicht erhöhen soll',
   'Legs': 'Beine', 'Push': 'Drücken', 'Pull': 'Ziehen', 'Core': 'Core', 'Full body': 'Ganzkörper', 'Upper': 'Oberkörper', 'Skip rest': 'Pause überspringen',
+  'Interface': 'Oberfläche', 'New version ready': 'Neue Version bereit', 'Reload': 'Neu laden',
   'eGym circuit': 'eGym-Zirkel', 'eGym circuit added': 'eGym-Zirkel hinzugefügt', 'All eGym machines are already in this gym': 'Alle eGym-Geräte sind schon in diesem Gym',
   'Smart machines that set the weight themselves. Pick the ones in your gym, in the order of your circuit.': 'Smarte Geräte, die das Gewicht selbst einstellen. Wähl die aus, die dein Gym hat, in der Reihenfolge deines Zirkels.',
   'Pick at least one machine': 'Wähl mindestens ein Gerät', 'Rounds': 'Runden', 'Start circuit': 'Zirkel starten',
@@ -276,6 +277,8 @@ const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wander
 const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
   [/^(\d+) files$/, (m, n) => `${n} Dateien`],
+  [/^Sport updated to ([\d.]+)$/, (m, v) => `Sport aktualisiert auf ${v}`],
+  [/^([\d.]+) · loads on the next start$/, (m, v) => `${v} · wird beim nächsten Start geladen`],
   [/^(\d+) different measurements, e\.g\. older ones$/, (m, n) => `${n} verschiedene Messungen, z. B. ältere`],
   [/^(\d+) scans read: check the numbers in the history$/, (m, n) => `${n} Scans gelesen: prüf die Werte im Verlauf`],
   [/^Couldn't find "(.+)"\. Check the spelling or add the country, e\.g\. "Freiburg, Germany"\.$/, (m, c) => `„${c}“ nicht gefunden. Prüf die Schreibweise oder gib das Land an, z. B. „Freiburg, Deutschland“.`],

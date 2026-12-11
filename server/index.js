@@ -16,6 +16,7 @@ import body from './routes/body.js';
 import widget from './routes/widget.js';
 import { startGarminSync } from './garmin/sync.js';
 import { existsSync, readFileSync } from 'node:fs';
+import { webManifest } from './lib/webmanifest.js';
 
 const app = express();
 const webDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
@@ -58,6 +59,14 @@ app.get('/app/sport.apk', (req, res) => {
   if (!existsSync(file)) return res.status(404).json({ error: 'No app update on this server' });
   res.set('Access-Control-Allow-Origin', '*');
   res.type('application/vnd.android.package-archive').sendFile(file, { headers: { 'Content-Disposition': 'attachment; filename="Sport.apk"' } });
+});
+
+// Live updates of the app's interface (public, like the web UI itself): what web/ holds right now, with hashes,
+// so the app fetches only what changed. Built once per image; recomputed in development, where files change.
+let manifest = null;
+app.get('/app/web.json', (req, res) => {
+  if (!manifest || version.version === 'dev') manifest = webManifest(webDir, version.version);
+  res.set('Access-Control-Allow-Origin', '*').set('Cache-Control', 'no-store').json(manifest);
 });
 
 // Page + code: browsers check for a newer copy every time (cheap 304s), so an update shows up straight away.

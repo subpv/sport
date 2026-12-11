@@ -12,6 +12,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SharePlugin.class);     // share cards and flyovers to WhatsApp, Element, ...
         registerPlugin(HapticsPlugin.class);   // the satisfying buzz when an activity is saved
         registerPlugin(WidgetPlugin.class);    // home-screen widgets: streak, week, next session
+        registerPlugin(LiveUpdatePlugin.class); // interface updates from your server without a new APK
+        LiveUpdatePlugin.beforeStart(this);     // pick the interface version before Capacitor loads it
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
