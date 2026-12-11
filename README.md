@@ -72,7 +72,9 @@ pauses at the limit and carries on by itself. Server setup (once): see *Strava* 
 ```bash
 npm install
 npm run dev          # http://localhost:8080 with the mock coach
-npm test
+npm test             # server tests
+npx playwright-core install --only-shell chromium   # once, for the browser tests
+npm run test:e2e     # clicks through the app in headless Chromium (CHROMIUM_PATH=... for your own browser)
 ```
 
 ```

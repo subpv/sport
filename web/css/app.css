@@ -1041,3 +1041,6 @@ a.card.has-req::after { top: 12px; right: 12px; min-width: 22px; height: 22px; f
 /* video tiles: app-coloured shimmer while loading instead of the system's grey play picture */
 .car-slide.vid, .media-grid .m:has(video), .viewer video { background: #1e2431; }
 .car-slide.vid video:not(.ready), .media-grid video:not(.ready) { background: linear-gradient(90deg, #1e2431 0%, #283042 50%, #1e2431 100%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
+.toast .grow { flex: 1; }
+.toast-act { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 800; padding: 6px 4px 6px 10px; cursor: pointer; white-space: nowrap; }
+.act-place { display: flex; align-items: center; gap: 4px; margin: 2px 0 4px; } .act-place .i { width: 14px; height: 14px; color: var(--accent); }

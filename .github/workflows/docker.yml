@@ -7,7 +7,7 @@ on:
   push:
     branches: [main, 'claude/**']
     tags: ['v*']
-    paths: ['server/**', 'web/**', 'scripts/**', 'apps/android/**', 'package*.json', 'Dockerfile', '.github/workflows/docker.yml']
+    paths: ['server/**', 'web/**', 'scripts/**', 'test/**', 'apps/android/**', 'package*.json', 'Dockerfile', '.github/workflows/docker.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,8 +23,19 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci && npm test
 
+  # The app in a real browser: gyms, the gym workout flow, friends, coach chat, the save celebration.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npx playwright-core install --with-deps --only-shell chromium
+      - run: npm run test:e2e
+
   android:
-    needs: test
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}

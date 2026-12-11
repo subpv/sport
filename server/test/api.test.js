@@ -458,3 +458,25 @@ test('training at another gym: the workout is built (or rewritten) for that gym'
   assert.equal((await other('POST', '/coach/workout', { gym_id: second.id, session_id: s1.id })).status, 404);
   assert.equal((await mum('POST', '/coach/workout', { gym_id: 999999 })).status, 404);
 });
+
+test('a gym workout remembers where it was; a weight from Body does not skip onboarding', async () => {
+  const as = (tk) => async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${tk}` }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json().catch(() => null) };
+  };
+  const reg = async (name) => (await call('POST', '/register', { username: name + Date.now(), password: 'secret1', invite: 'secret' })).body.token;
+  const me = as(await reg('lifter'));
+  const g = (await me('POST', '/gyms', { name: 'McFit Bargteheide' })).body;
+  const ex = [{ name: 'Leg press', sets: [{ reps: 10, weight_kg: 100, done: true }] }];
+  const a = (await me('POST', '/activities', { sport: 'gym', elapsed_s: 1800, gym: { exercises: ex, gym_id: g.id }, client_uuid: `gp-${Date.now()}` })).body.activity;
+  assert.equal(a.gym.gym_name, 'McFit Bargteheide');
+  await me('PATCH', `/gyms/${g.id}`, { name: 'McFit Bargteheide Nord' });
+  assert.equal((await me('GET', `/activities/${a.id}`)).body.gym.gym_name, 'McFit Bargteheide Nord'); // follows a rename
+  const b = (await me('POST', '/activities', { sport: 'gym', elapsed_s: 1800, gym: { exercises: ex, gym_id: 999999 }, client_uuid: `gq-${Date.now()}` })).body.activity;
+  assert.equal(b.gym.gym_name, undefined); // unknown gym: no place
+
+  const fresh = as(await reg('newbie'));
+  await fresh('PATCH', '/coach/profile', { weight_kg: 70 });
+  assert.equal((await fresh('GET', '/me')).body.user.has_profile, false);
+  assert.equal((await fresh('GET', '/coach/profile')).body.weight_kg, 70);
+});

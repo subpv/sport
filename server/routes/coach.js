@@ -86,7 +86,8 @@ r.patch('/coach/profile', (req, res) => {
   try { row = bodyRow(req.body || {}, req.user.id); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
   const cols = Object.keys(row);
   if (cols.length) {
-    db.prepare(`INSERT INTO coach_profiles (user_id, ${cols.join(',')}) VALUES (?, ${cols.map(() => '?').join(',')})
+    // a new row from the Body page is not a filled-in coach profile: level stays empty, so onboarding still shows
+    db.prepare(`INSERT INTO coach_profiles (user_id, level, ${cols.join(',')}) VALUES (?, NULL, ${cols.map(() => '?').join(',')})
                 ON CONFLICT(user_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_at = datetime('now')`)
       .run(req.user.id, ...Object.values(row));
   }

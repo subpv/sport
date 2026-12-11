@@ -34,6 +34,7 @@ export function feedCard(a) {
     </div>
     <a class="act-body" href="#/activity/${a.id}">
       <span class="act-title">${esc(a.title)}</span>
+      ${a.gym?.gym_name ? `<div class="act-place small muted">${icon('map-pin')} <span data-noi18n>${esc(a.gym.gym_name)}</span></div>` : ''}
       ${a.description ? `<p class="act-desc">${esc(a.description).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</p>` : ''}
       ${statsHtml(a)}
       ${lifts}

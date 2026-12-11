@@ -80,6 +80,21 @@ function gymMeta(g) {
   ].filter(Boolean).join(' · ');
 }
 
+/**
+ * Gyms are shared, so a mistaken tap would remove the machine for everyone: it disappears at once,
+ * but is only deleted after a few seconds, with Undo in between.
+ */
+function removeLater(eqId, row) {
+  const name = row.querySelector('b')?.textContent || '';
+  row.hidden = true;
+  let undone = false;
+  const t = setTimeout(() => { if (!undone) del(`/equipment/${eqId}`).then(() => row.remove()).catch((e) => { row.hidden = false; toast(e.message, 'error'); }); }, 5000);
+  toast(isGerman() ? `„${esc(name)}“ entfernt` : `"${esc(name)}" removed`, 'ok', 5000, {
+    action: isGerman() ? 'Rückgängig' : 'Undo',
+    onAction: () => { undone = true; clearTimeout(t); row.hidden = false; },
+  });
+}
+
 async function gymPage(view, id) {
   const g = await get(`/gyms/${id}`);
   const groups = {};
@@ -115,7 +130,7 @@ async function gymPage(view, id) {
   $('#delGym')?.addEventListener('click', async () => { if (await confirmBox(`Delete ${g.name} and all its equipment? This affects everyone using it.`, 'Delete')) { await del(`/gyms/${id}`); location.hash = '#/gym'; } });
   $('#eqList').onclick = async (e) => {
     const d = e.target.closest('[data-del]'), ed = e.target.closest('[data-edit]');
-    if (d) { await del(`/equipment/${d.dataset.del}`); d.closest('.eq').remove(); }
+    if (d) removeLater(d.dataset.del, d.closest('.eq'));
     if (ed) {
       const item = g.equipment.find((x) => x.id === Number(ed.dataset.edit));
       itemModal(item, async (v) => { await put(`/equipment/${item.id}`, v); gymPage(view, id); });

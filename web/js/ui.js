@@ -166,13 +166,15 @@ export function md(text) {
 const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>').replace(/`(.+?)`/g, '<code>$1</code>');
 
 const TOAST_ICON = { info: 'info', error: 'triangle-alert', ok: 'circle-check' };
-export function toast(msg, type = 'info', ms = 3500) {
+/** A short message at the top. With { action, onAction } it gets a button (e.g. Undo) that closes it. */
+export function toast(msg, type = 'info', ms = 3500, { action, onAction } = {}) {
   const el = document.createElement('div');
   el.className = `toast ${type}`;
-  el.innerHTML = type === 'trophy' ? msg : `${icon(TOAST_ICON[type] || 'info')}<span>${msg}</span>`;
+  el.innerHTML = type === 'trophy' ? msg : `${icon(TOAST_ICON[type] || 'info')}<span class="grow">${msg}</span>${action ? `<button class="toast-act">${esc(action)}</button>` : ''}`;
   document.getElementById('toasts').append(el);
-  setTimeout(() => el.classList.add('out'), ms);
-  setTimeout(() => el.remove(), ms + 400);
+  const hide = () => { el.classList.add('out'); setTimeout(() => el.remove(), 400); };
+  if (action) el.querySelector('.toast-act').onclick = () => { onAction?.(); hide(); };
+  setTimeout(hide, ms);
 }
 
 /** Shows trophies earned by an activity save. */

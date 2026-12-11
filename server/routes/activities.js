@@ -38,7 +38,9 @@ function cleanGym(gym) {
       done: s.done !== false,
     })),
   })).filter((e) => e.name);
-  return { exercises };
+  // where it happened: a real gym on this server (its name is kept too, in case the gym is deleted later)
+  const place = Number(gym.gym_id) ? db.prepare('SELECT id, name FROM gyms WHERE id = ?').get(Number(gym.gym_id)) : null;
+  return place ? { exercises, gym_id: place.id, gym_name: place.name } : { exercises };
 }
 
 const volumeOf = (gym) => (gym?.exercises || []).reduce((v, ex) => v + ex.sets.filter((s) => s.done).reduce((a, s) => a + s.reps * s.weight_kg, 0), 0);
@@ -56,6 +58,7 @@ function commentsOf(activityId, viewerId, limit = -1) {
 export function present(a, viewerId, full = false) {
   const track = json(a.track, []);
   const gym = json(a.gym, null);
+  if (gym?.gym_id) gym.gym_name = db.prepare('SELECT name FROM gyms WHERE id = ?').get(gym.gym_id)?.name || gym.gym_name; // renamed since
   const out = {
     id: a.id, sport: a.sport, title: a.title, description: a.description,
     start_time: a.start_time, tz_offset_min: a.tz_offset_min,

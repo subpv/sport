@@ -120,7 +120,7 @@ function bestsHtml(a) {
 
 function gymHtml(a) {
   const EFF = { easy: 'laugh', ok: 'smile', hard: 'frown', failed: 'circle-x' };
-  return `<div class="card"><h3>${icon('dumbbell')} Exercises</h3>${a.gym.exercises.map((ex) => `
+  return `<div class="card"><h3>${icon('dumbbell')} Exercises</h3>${a.gym.gym_name ? `<p class="small muted" style="margin:-4px 0 8px">${icon('map-pin')} <a href="#/gym/${a.gym.gym_id}" data-noi18n>${esc(a.gym.gym_name)}</a></p>` : ''}${a.gym.exercises.map((ex) => `
     <div class="pr-row"><div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${ex.sets.map((s) => `<span style="${s.done ? '' : 'text-decoration:line-through'}">${s.reps}×${num(s.weight_kg)}</span>`).join(' · ')}</div></div>
     ${ex.effort ? `<span class="pill" title="${esc(ex.effort)}">${icon(EFF[ex.effort] || 'meh')} ${esc(ex.effort)}</span>` : ''}</div>`).join('')}</div>`;
 }

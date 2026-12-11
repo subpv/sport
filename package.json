@@ -9,7 +9,8 @@
     "dev": "COACH_MODE=mock node --disable-warning=ExperimentalWarning --watch server/index.js",
     "vendor": "node scripts/vendor.js",
     "postinstall": "node scripts/vendor.js",
-    "test": "node --disable-warning=ExperimentalWarning --test server/test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test server/test/*.test.js",
+    "test:e2e": "node --disable-warning=ExperimentalWarning --test --test-concurrency=2 test/e2e/*.e2e.js"
   },
   "engines": {
     "node": ">=22.13"

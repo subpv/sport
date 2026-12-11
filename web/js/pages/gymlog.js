@@ -390,7 +390,7 @@ export async function gymLogger(view, { session = null }) {
     const startedAt = st.startedAt || Date.now();
     saveScreen(view, {
       sport: 'gym', title: st.title, start_time: new Date(startedAt).toISOString(),
-      elapsed_s: Math.round((Date.now() - startedAt) / 1000), gym: { exercises }, plan_session_id: st.sessionId,
+      elapsed_s: Math.round((Date.now() - startedAt) / 1000), gym: { exercises, gym_id: st.gymId || null }, plan_session_id: st.sessionId,
     }, () => localStorage.removeItem(gymStore()), () => draw(), discard);
   }
 

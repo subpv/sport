@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { db } from './db.js';
 import { migrate } from './migrate.js';
+import './lib/cleanup.js'; // one-time tidy-ups of older data
 import { authenticate } from './auth.js';
 import users from './routes/users.js';
 import activities from './routes/activities.js';
