@@ -248,6 +248,8 @@ const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wander
 const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
   [/^Good (morning|afternoon|evening|night), (.+)$/, (m, p, n) => `${DE['Good ' + p]}, ${n}`],
+  [/^Coach back (.+)$/, (m, d) => `Coach wieder da: ${d}`],
+  [/^Limit reached, back (.+)$/, (m, d) => `Limit erreicht, wieder da: ${d}`],
   [/^(\d+) day streak$/, (m, n) => `${n}-Tage-Serie`],
   [/^(\d+) of (\d+) days this week$/, (m, a, b) => `${a} von ${b} Tagen diese Woche`],
   [/^Train on (\d+) days this week to (keep|start) your streak$/, (m, n, k) => `Trainier diese Woche an ${n} Tagen, um deine Serie ${k === 'keep' ? 'zu halten' : 'zu starten'}`],

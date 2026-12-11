@@ -77,7 +77,7 @@ export function limitsModal(l = last) {
 /** One-line version for small spots (gym logger, chat). */
 export function limitsLine(l = last) {
   if (!l || !l.known) return '';
-  if (l.limited) return `<span class="lim-inline out">${icon('battery-low')} back ${esc(resetLabel(l.limited_until))}</span>`;
+  if (l.limited) return `<span class="lim-inline out">${icon('battery-low')} Coach back ${esc(resetLabel(l.limited_until))}</span>`;
   const p = (w) => (w?.pct != null ? Math.round(w.pct) + '%' : /allowed/.test(w?.status || '') ? 'OK' : '–');
   return `<span class="lim-inline ${level(Math.max(l.five_hour?.pct ?? 0, l.seven_day?.pct ?? 0))}" title="Claude usage: 5-hour window / week">${icon('clock')} ${p(l.five_hour)} ${icon('calendar')} ${p(l.seven_day)}</span>`;
 }

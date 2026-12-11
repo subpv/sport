@@ -160,12 +160,15 @@ async function chatTab(pane) {
     <div class="chat" id="chat">${msgs.length ? msgs.map(msgHtml).join('') : empty('message-circle', 'Ask me anything about your training.')}</div>
     <div class="suggest" id="sugg" style="margin-top:12px">${SUGGEST.map((s) => `<span class="chip">${esc(s)}</span>`).join('')}</div>
     <form class="chat-input" id="cf"><textarea name="m" placeholder="Message" rows="1"></textarea><button class="fab" title="Send">${icon('send')}</button></form>
-    <div class="row between" style="margin-top:8px"><span id="climits"></span>${msgs.length ? `<button class="btn ghost sm" id="clear">${icon('trash-2')} Clear</button>` : ''}</div>`;
+    <div style="margin-top:8px"><span id="climits"></span></div>`;
   bindLimits($('#climits', pane), limitsLine);
   const chat = $('#chat');
   const scroll = () => window.scrollTo(0, document.body.scrollHeight);
   scroll();
   const ta = $('#cf textarea');
+  // grows with the text (up to ~5 lines) instead of a resize handle
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight + 2, 140)}px`; };
+  ta.addEventListener('input', fit);
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); $('#cf').requestSubmit(); } });
   $('#sugg').onclick = (e) => { const c = e.target.closest('.chip'); if (c) { ta.value = c.textContent; $('#cf').requestSubmit(); } };
   let busy = false;
@@ -174,7 +177,7 @@ async function chatTab(pane) {
     const message = ta.value.trim();
     if (!message || busy) return;
     busy = true;
-    ta.value = '';
+    ta.value = ''; fit();
     if (!chat.querySelector('.msg')) chat.innerHTML = '';
     chat.insertAdjacentHTML('beforeend', msgHtml({ role: 'user', content: message }) + `<div class="msg-row" id="typing">${logo(30)}<div class="msg coach thinking"><span class="spinner"></span></div></div>`);
     scroll();
@@ -186,7 +189,6 @@ async function chatTab(pane) {
     busy = false;
     scroll();
   };
-  $('#clear')?.addEventListener('click', async () => { if (await confirmBox('Clear the whole conversation?', 'Clear')) { await del('/coach/messages'); chatTab(pane); } });
 }
 
 const msgHtml = (m) => m.role === 'coach'

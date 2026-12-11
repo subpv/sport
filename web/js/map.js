@@ -1,7 +1,8 @@
 // Maps: light-weight static thumbnails for the feed (plain raster tiles + SVG, no WebGL),
 // interactive MapLibre maps for activity details / live recording, and the 3D flyover.
 
-import { esc, km, duration, paceLabel } from './ui.js';
+import { esc, km, duration, paceLabel, paceParts } from './ui.js';
+import { t } from './i18n.js';
 
 export const STYLE_URL = 'https://tiles.openfreemap.org/styles/fiord'; // dark blue-grey, fits the app
 const TERRAIN_TILES = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png';
@@ -131,10 +132,18 @@ export function bounds(route) {
 }
 
 /** MapLibre opens the "©" box on load and only closes it at the first drag: start it closed, so it never covers buttons. */
+/** Small text credit instead of MapLibre's ⓘ button. The map data licence asks for it to be visible. */
 function collapseAttribution(map) {
-  const close = () => map.getContainer().querySelectorAll('.maplibregl-compact-show').forEach((el) => el.classList.remove('maplibregl-compact-show'));
-  map.once('load', close);
-  map.once('idle', close);
+  const c = map.getContainer();
+  if (!c.querySelector('.map-credit')) {
+    const a = document.createElement('a');
+    a.className = 'map-credit';
+    a.href = 'https://www.openstreetmap.org/copyright';
+    a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = '© OpenStreetMap';
+    a.setAttribute('data-noi18n', '');
+    c.appendChild(a);
+  }
   return map;
 }
 
@@ -149,7 +158,7 @@ function addTerrain(map, exaggeration = 1.4) {
 export function routeMap(container, route, { interactive = true, terrain = false } = {}) {
   const map = new maplibregl.Map({
     container, style: STYLE_URL, bounds: bounds(route), fitBoundsOptions: { padding: 40 },
-    interactive, attributionControl: { compact: true },
+    interactive, attributionControl: false,
     canvasContextAttributes: { preserveDrawingBuffer: true }, preserveDrawingBuffer: true,
   });
   collapseAttribution(map);
@@ -192,7 +201,7 @@ export function routeSvg(route, w = 600, h = 340) {
 
 /** Map used while recording: shows the track so far and follows the athlete. */
 export function liveMap(container) {
-  const map = new maplibregl.Map({ container, style: STYLE_URL, center: [0, 20], zoom: 1, attributionControl: { compact: true } });
+  const map = new maplibregl.Map({ container, style: STYLE_URL, center: [0, 20], zoom: 1, attributionControl: false });
   collapseAttribution(map);
   let ready = false, pending = null, first = true;
   map.on('load', () => {
@@ -244,7 +253,7 @@ export function flyover(container, activity) {
   const prep = prepare(activity.track);
   const map = new maplibregl.Map({
     container, style: STYLE_URL, bounds: bounds(activity.track), fitBoundsOptions: { padding: 60 },
-    attributionControl: { compact: true }, pitch: 0, maxPitch: 80,
+    attributionControl: false, pitch: 0, maxPitch: 80,
     canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true }, preserveDrawingBuffer: true,
   });
   collapseAttribution(map);
@@ -268,19 +277,38 @@ export function flyover(container, activity) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const waitIdle = (max = 4000) => Promise.race([new Promise((r) => map.once('idle', r)), wait(max)]);
 
+  /** Title, stats and name at the bottom of the video, sized for a phone screen. */
   function drawOverlay(ctx, w, h, s) {
-    const scale = w / 800;
+    const u = Math.min(w, h) / 100; // 1% of the short side
+    const pad = 5 * u, font = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const fit = (txt, weight, size, max) => { // shrink long titles to one line
+      let px = size;
+      do { ctx.font = `${weight} ${px}px ${font}`; px -= u * 0.4; } while (ctx.measureText(txt).width > max && px > size * 0.5);
+    };
     ctx.save();
-    const g = ctx.createLinearGradient(0, h - 160 * scale, 0, h);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.75)');
-    ctx.fillStyle = g; ctx.fillRect(0, h - 160 * scale, w, 160 * scale);
-    ctx.fillStyle = '#fff'; ctx.font = `700 ${28 * scale}px system-ui, sans-serif`;
-    ctx.fillText(activity.title, 24 * scale, h - 92 * scale);
-    ctx.font = `600 ${22 * scale}px system-ui, sans-serif`;
-    const stats = [`${km(s.dist)} km`, duration(s.t), paceLabel(activity.sport, s.dist, s.t)];
-    stats.forEach((txt, i) => ctx.fillText(txt, 24 * scale + i * 200 * scale, h - 44 * scale));
-    ctx.font = `500 ${15 * scale}px system-ui, sans-serif`; ctx.globalAlpha = 0.8;
-    ctx.fillText(`${activity.user?.display_name || ''}`, 24 * scale, h - 16 * scale);
+    const panel = 46 * u;
+    const g = ctx.createLinearGradient(0, h - panel, 0, h);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.35, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,.85)');
+    ctx.fillStyle = g; ctx.fillRect(0, h - panel, w, panel);
+    ctx.textBaseline = 'alphabetic'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = u;
+
+    // stats: big values with small labels, three equal columns
+    const [pv, pu] = paceParts(activity.sport, s.dist, s.t);
+    const stats = [[km(s.dist), 'km'], [duration(s.t), t('Time')], [pv, pu]];
+    const colW = (w - 2 * pad) / 3, valY = h - pad - 5 * u, labY = h - pad;
+    stats.forEach(([v, l], i) => {
+      const x = pad + i * colW;
+      ctx.fillStyle = '#fff'; fit(v, 800, 9 * u, colW - 2 * u); ctx.fillText(v, x, valY);
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = `600 ${3.6 * u}px ${font}`; ctx.fillText(l, x, labY);
+    });
+    // title and athlete above
+    ctx.fillStyle = '#fff'; fit(activity.title || '', 800, 7 * u, w - 2 * pad);
+    ctx.fillText(activity.title || '', pad, valY - 13 * u);
+    ctx.fillStyle = ACCENT; ctx.font = `700 ${4 * u}px ${font}`;
+    ctx.fillText(activity.user?.display_name || '', pad, valY - 22 * u);
+    // map data credit
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.font = `500 ${2.2 * u}px ${font}`; ctx.textAlign = 'right';
+    ctx.fillText('© OpenStreetMap', w - 2 * u, 3.5 * u);
     ctx.restore();
   }
 
