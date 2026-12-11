@@ -3,7 +3,7 @@ import { get, tz, outbox, flushOutbox } from '../api.js';
 import { state, refreshMe } from '../state.js';
 import { $, esc, avatar, logo, icon, loading, errorBox, empty, sportBadge, sportColor, SPORTS, niceDate, stat, km, duration, durationWords, toast, weatherChip, weatherWarn } from '../ui.js';
 import { feedCard, bindFeed } from './feedcard.js';
-import { scheduleWeatherAlerts } from '../weather-alerts.js';
+import { useSessions } from '../reminders.js';
 
 const DAY_LETTERS = isGerman() ? ['M', 'D', 'M', 'D', 'F', 'S', 'S'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
@@ -85,7 +85,7 @@ export async function render(view) {
   Promise.all([refreshMe(), get(`/stats?tz=${tz()}`)]).then(([, st]) => { $('#streak') && ($('#streak').innerHTML = streakCard(state.streaks, sumWeek(st.totals))); }).catch(() => {});
 
   get(`/coach/upcoming?tz=${tz()}`).then(({ today, sessions }) => {
-    scheduleWeatherAlerts(sessions);
+    useSessions(sessions);
     const el = $('#today');
     if (!el) return;
     const todays = sessions.filter((s) => s.date === today && !s.skipped);

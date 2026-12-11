@@ -14,5 +14,6 @@ export async function refreshMe() {
     if (r.user.lang !== before) location.reload();
   }
   state.streaks = r.streaks;
+  window.dispatchEvent(new Event('sport:me')); // reminders follow the streak
   return r;
 }

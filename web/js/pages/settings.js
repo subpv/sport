@@ -3,6 +3,7 @@ import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
 import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
 import { LANGS, lang, setLang } from '../i18n.js';
+import { reminderSettings, setReminderSettings, remindersSupported, clearReminders } from '../reminders.js';
 
 const COLORS = ['#4caf98', '#4f9dff', '#f76707', '#8065ab', '#f2a541', '#e9879a', '#22b8cf', '#a3e635'];
 
@@ -22,6 +23,7 @@ export async function render(view) {
       <button class="btn primary block" style="margin-top:14px">${icon('check')} Save</button></form>
     <div class="card"><label style="margin-top:0">${icon('languages')} Language</label>
       <div class="chips" id="langs" data-noi18n>${LANGS.map(([k, l]) => `<span class="chip ${lang() === k ? 'on' : ''}" data-l="${k}">${l}</span>`).join('')}</div></div>
+    ${remindersSupported() ? remindersCard() : ''}
     <div class="card" id="garmin"></div>
     <div class="card" id="strava"></div>
     <div class="card">
@@ -68,6 +70,7 @@ export async function render(view) {
     await patch('/me', { lang: c.dataset.l }).catch(() => {}); // so the coach answers in it
     location.reload();
   }));
+  bindReminders();
   garminCard($('#garmin'));
   linkCard($('#strava'), 'strava');
   if (isNative()) {
@@ -82,7 +85,7 @@ export async function render(view) {
   }
   $('#logout').onclick = async () => {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
-    await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); clearCache(); location.hash = '#/login';
+    await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); clearCache(); clearReminders(); location.hash = '#/login';
   };
 }
 
@@ -285,4 +288,26 @@ function linkModal(el) {
       };
     },
   });
+}
+
+// ---- reminders (Android app) ----------------------------------------------
+function remindersCard() {
+  const r = reminderSettings();
+  const row = (k, ic, label, hint) => `<label class="switch-row rem-row"><span>${icon(ic)}<div><b>${label}</b><small class="muted">${hint}</small></div></span>
+    <input type="checkbox" class="switch" data-rem="${k}" ${r[k] ? 'checked' : ''}></label>`;
+  return `<div class="card rem-card"><label style="margin-top:0">${icon('bell')} Reminders</label>
+    ${row('coach', 'sparkles', 'Coach sessions', 'On days with a planned session')}
+    <div class="rem-time ${r.coach ? '' : 'hidden'}" id="remTimeRow"><span class="small muted">${icon('clock')} Time</span><input type="time" id="remTime" value="${r.coachTime}"></div>
+    ${row('streak', 'flame', 'Week streak', 'When you still need training days this week')}
+    ${row('weather', 'umbrella', 'Rain warnings', 'The evening before a rainy outdoor session')}
+  </div>`;
+}
+function bindReminders() {
+  if (!remindersSupported()) return;
+  document.querySelectorAll('[data-rem]').forEach((c) => (c.onchange = () => {
+    setReminderSettings({ [c.dataset.rem]: c.checked });
+    if (c.dataset.rem === 'coach') document.getElementById('remTimeRow').classList.toggle('hidden', !c.checked);
+  }));
+  const t = document.getElementById('remTime');
+  t.onchange = () => { if (/^\d{2}:\d{2}$/.test(t.value)) { setReminderSettings({ coachTime: t.value }); toast('Saved', 'ok'); } };
 }

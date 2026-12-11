@@ -2,7 +2,7 @@ import { minmax } from '../ranges.js';
 import { loc, isGerman } from '../i18n.js';
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal, weatherIcon } from '../ui.js';
-import { scheduleWeatherAlerts } from '../weather-alerts.js';
+import { useSessions } from '../reminders.js';
 import { sessionCard } from './home.js';
 import { loadLimits, bindLimits, limitsLine, poweredBy, limitsModal } from '../limits.js';
 
@@ -93,7 +93,7 @@ async function planTab(pane, show) {
     const day = new Date(d + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' });
     return `<button class="btn sm" data-move="${s.id}" data-to="${d}">${icon('calendar-sync')} ${isGerman() ? `Auf ${day} verschieben` : `Move to ${day}`}</button>`;
   }
-  scheduleWeatherAlerts(plan.sessions);
+  useSessions(plan.sessions);
 
   const status = (s) => (s.activity_id ? 'done' : s.skipped ? 'skipped' : s.date < today ? 'missed' : '');
   function drawWeek() {

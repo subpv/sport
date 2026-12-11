@@ -729,3 +729,13 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .trophy.locked .prog-text { opacity: .95; }
 .prog-bar { height: 8px; border-radius: 8px; background: rgba(255,255,255,.08); overflow: hidden; margin: 8px 24px 0; }
 .prog-bar div { height: 100%; background: var(--accent); border-radius: 8px; }
+
+/* reminder settings */
+.rem-card .rem-row { padding: 10px 0; border-top: 1px solid var(--line); }
+.rem-card > label:first-child + .rem-row { border-top: 0; }
+.rem-row > span { align-items: flex-start !important; }
+.rem-row > span > .i { margin-top: 2px; color: var(--accent); }
+.rem-row b { display: block; font-size: .95rem; }
+.rem-row small { display: block; font-size: .78rem; font-weight: 400; }
+.rem-time { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 0 10px 26px; }
+.rem-time input { width: auto; margin: 0; padding: 6px 10px; }
