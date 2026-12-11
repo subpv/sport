@@ -222,3 +222,29 @@ test('the coach answers in the language set in the app', async () => {
   assert.equal((await call('GET', '/me')).body.user.lang, 'de');
   assert.match(await chat('en'), /Mock coach here/); // German message, English app: English reply
 });
+
+test('birthday sets the age; body details are kept when the coach profile is saved', async () => {
+  const y = new Date().getFullYear() - 23;
+  const today = new Date();
+  // the day after today, 23 years ago: still 22
+  const next = new Date(today.getTime() + 86400000);
+  const pad = (n) => String(n).padStart(2, '0');
+  const before23 = `${y}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`;
+  let p = (await call('PATCH', '/coach/profile', { birthdate: `${y}-01-01`, height_cm: 181, sex: 'female' })).body;
+  assert.equal(p.age, 23);
+  assert.equal(p.birthdate, `${y}-01-01`);
+  if (next.getFullYear() === today.getFullYear()) assert.equal((await call('PATCH', '/coach/profile', { birthdate: before23 })).body.age, 22);
+  await call('PATCH', '/coach/profile', { birthdate: `${y}-01-01` });
+  assert.equal((await call('PATCH', '/coach/profile', { birthdate: 'soon' })).status, 400);
+  // the coach form no longer sends body details: they stay
+  p = (await call('PUT', '/coach/profile', { sports: ['run'], goals: 'faster' })).body;
+  assert.equal(p.age, 23);
+  assert.equal(p.height_cm, 181);
+  assert.equal(p.sex, 'female');
+  assert.equal(p.goals, 'faster');
+  // an old app sending only an age still works, and clearing the birthday clears the age
+  assert.equal((await call('PUT', '/coach/profile', { sports: ['run'], age: 40 })).body.age, 40);
+  p = (await call('PATCH', '/coach/profile', { birthdate: '' })).body;
+  assert.equal(p.age, null);
+  assert.equal(p.birthdate, null);
+});

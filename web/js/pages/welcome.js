@@ -7,6 +7,7 @@ import { haptic, confetti } from '../celebrate.js';
 import { cropModal } from './settings.js';
 import { minmax } from '../ranges.js';
 import { t } from '../i18n.js';
+import { birthdayField, bindBirthday, youAre } from './about.js';
 
 const GOALS = [
   ['Run a 5K', 'person-running'], ['Run a 10K', 'person-running'], ['Half marathon', 'route'], ['Marathon', 'medal'],
@@ -21,11 +22,11 @@ export async function render(view) {
   const me = state.me;
   const existing = await get('/coach/profile').catch(() => null);
   const v = {
-    sports: existing?.sports?.length ? existing.sports : [], sex: existing?.sex || '', age: existing?.age || 30,
+    sports: existing?.sports?.length ? existing.sports : [], sex: existing?.sex || '', birthdate: existing?.birthdate || '', age: existing?.birthdate ? existing.age : null,
     height_cm: existing?.height_cm || 175, weight_kg: existing?.weight_kg || 75, level: existing?.level || '',
     days_per_week: existing?.days_per_week || 2, session_min: existing?.session_min || 45,
     goals: [], goalText: existing?.goals || '', injuries: existing?.injuries || '', city: existing?.city || '',
-    touched: { age: !!existing?.age, height_cm: !!existing?.height_cm, weight_kg: !!existing?.weight_kg },
+    touched: { height_cm: !!existing?.height_cm, weight_kg: !!existing?.weight_kg },
   };
 
   const steps = [
@@ -37,7 +38,7 @@ export async function render(view) {
         <div class="ob-grid">${Object.entries(SPORTS).filter(([k]) => k !== 'other').map(([k, s]) => `<button class="ob-tile ${v.sports.includes(k) ? 'on' : ''}" data-sport="${k}" style="--c:${s.color}">${sportIcon(k)}<b>${s.label}</b></button>`).join('')}</div>`,
     () => `<h2>About you</h2><p class="muted">For training zones, calories and gym weights.</p>
         <div class="ob-seg" id="sex">${[['male', 'Male'], ['female', 'Female']].map(([x, l]) => `<button class="${v.sex === x ? 'on' : ''}" data-v="${x}">${l}</button>`).join('')}</div>
-        ${slider('age', 'Age', 'years', 12, 90, 1, 'user-round')}
+        <div class="ob-bday"><span class="ob-label">${icon('cake')} Age</span>${birthdayField(v.birthdate, v.age)}</div>
         ${slider('height_cm', 'Height', 'cm', 130, 215, 1, 'ruler')}
         ${slider('weight_kg', 'Weight', 'kg', 35, 180, 0.5, 'scale')}
         <p class="small muted" style="margin-top:4px">${icon('lock')} Only you and your coach see this.</p>`,
@@ -130,6 +131,7 @@ export async function render(view) {
       v.goals = v.goals.includes(g) ? v.goals.filter((x) => x !== g) : [...v.goals, g];
       b.classList.toggle('on'); haptic('click');
     }));
+    bindBirthday(stage, (d, age) => { v.birthdate = d; v.age = age; toast(youAre(age), 'ok'); haptic('click'); });
     $('#goalText', stage)?.addEventListener('input', (e) => (v.goalText = e.target.value));
     $('#injuries', stage)?.addEventListener('input', (e) => (v.injuries = e.target.value));
     $('#city', stage)?.addEventListener('input', (e) => (v.city = e.target.value));
@@ -139,7 +141,7 @@ export async function render(view) {
     const goals = [v.goals.join(', '), v.goalText.trim()].filter(Boolean).join('. ');
     await put('/coach/profile', {
       sports: v.sports, level: v.level, days_per_week: v.days_per_week, session_min: v.session_min,
-      sex: v.sex || null, age: v.touched.age ? v.age : null, height_cm: v.touched.height_cm ? v.height_cm : null, weight_kg: v.touched.weight_kg ? v.weight_kg : null,
+      sex: v.sex || null, ...(v.birthdate ? { birthdate: v.birthdate } : {}), height_cm: v.touched.height_cm ? v.height_cm : null, weight_kg: v.touched.weight_kg ? v.weight_kg : null,
       goals: goals || null, injuries: v.injuries.trim() || null,
       preferred_days: existing?.preferred_days || [], gym_id: existing?.gym_id || null,
       ...(v.city.trim() || existing?.city ? { city: v.city.trim() } : {}),

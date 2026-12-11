@@ -1,4 +1,3 @@
-import { minmax } from '../ranges.js';
 import { loc, isGerman } from '../i18n.js';
 import { get, put, post, patch, del, tz, waitForJob } from '../api.js';
 import { $, $$, esc, md, icon, logo, sportIcon, sportBadge, SPORTS, ymd, niceDate, toast, confirmBox, loading, errorBox, empty, modal, weatherIcon } from '../ui.js';
@@ -247,18 +246,14 @@ async function profileTab(pane, show) {
       <div class="chips" id="pdays">${days.map((d, i) => `<span class="chip ${v.preferred_days.includes(i + 1) ? 'on' : ''}" data-v="${i + 1}" style="width:38px;justify-content:center">${d}</span>`).join('')}</div>
       <label>${icon('dumbbell')} Gym</label>
       <div class="row nowrap" style="align-items:flex-start"><div class="chips grow" id="gymPick"><span class="chip ${v.gym_id ? '' : 'on'}" data-v="">None (bodyweight)</span>${gyms.map((g) => `<span class="chip ${v.gym_id === g.id ? 'on' : ''}" data-v="${g.id}"><span data-noi18n>${esc(g.name)}</span> <small class="muted">${g.items}</small></span>`).join('')}</div><a class="fab" href="#/gym" title="Manage gyms">${icon('settings')}</a></div>
-      <div class="grid2"><div><label>${icon('user-round')} Age</label><input name="age" type="number" inputmode="numeric" ${minmax('age')} value="${v.age ?? ''}"></div><div><label>${icon('user-round')} Sex</label><div class="ob-seg pick-seg" id="sexPick">${[['male', 'Male'], ['female', 'Female']].map(([x, l]) => `<button type="button" class="${v.sex === x ? 'on' : ''}" data-v="${x}">${l}</button>`).join('')}</div></div>
-      <div><label>${icon('scale')} Weight kg</label><input name="weight_kg" type="number" step="any" inputmode="decimal" ${minmax('weight_kg')} value="${v.weight_kg ?? ''}"></div><div><label>${icon('ruler')} Height cm</label><input name="height_cm" type="number" inputmode="numeric" ${minmax('height_cm')} value="${v.height_cm ?? ''}"></div></div>
       <label>${icon('map-pin')} City <span class="muted">(for the weather)</span></label><input name="city" autocomplete="address-level2" placeholder="Berlin" value="${esc(v.city || '')}">
       <div class="small muted city-found" id="cityFound" data-noi18n>${v.city && v.lat != null ? `${icon('cloud-sun')} ${esc(v.city)}` : ''}</div>
-      <label>${icon('heart-pulse')} Injuries / limits</label><textarea name="injuries" placeholder="Sensitive left knee, no overhead pressing">${esc(v.injuries || '')}</textarea>
+      <a class="card list-row body-link" href="#/body">${icon('user-round')}<div class="grow"><b>Age, weight, height, injuries</b><div class="small muted">${[v.age != null ? (isGerman() ? `${v.age} Jahre` : `${v.age} years`) : '', v.weight_kg ? `${v.weight_kg} kg` : '', v.height_cm ? `${v.height_cm} cm` : ''].filter(Boolean).join(' · ') || 'On the Body page'}</div></div><span class="chev">${icon('chevron-right')}</span></a>
       <button class="btn primary big block" style="margin-top:14px">${icon('check')} Save</button>
     </form>`;
   $$('#sports .chip, #pdays .chip').forEach((c) => (c.onclick = () => c.classList.toggle('on')));
   $$('#level .chip').forEach((c) => (c.onclick = () => $$('#level .chip').forEach((x) => x.classList.toggle('on', x === c))));
   $$('#gymPick .chip').forEach((c) => (c.onclick = () => $$('#gymPick .chip').forEach((x) => x.classList.toggle('on', x === c))));
-  // tap again to clear: sex is optional
-  $$('#sexPick button').forEach((c) => (c.onclick = () => { const on = !c.classList.contains('on'); $$('#sexPick button').forEach((x) => x.classList.toggle('on', on && x === c)); }));
   $('#pf').onsubmit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.target));
@@ -266,7 +261,6 @@ async function profileTab(pane, show) {
     body.preferred_days = $$('#pdays .chip.on').map((c) => Number(c.dataset.v));
     body.level = $('#level .chip.on')?.dataset.v || 'beginner';
     body.gym_id = $('#gymPick .chip.on')?.dataset.v || null;
-    body.sex = $('#sexPick button.on')?.dataset.v || null;
     if (!body.sports.length) { toast('Pick at least one sport', 'error'); return; }
     let saved;
     try { saved = await put('/coach/profile', body); } catch (err) { toast(err.message, 'error'); return; }

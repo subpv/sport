@@ -6,10 +6,39 @@ import { todayLocal } from '../lib/streaks.js';
 import { limits, refreshLimits } from '../coach/limits.js';
 import { inRange } from '../lib/ranges.js';
 import { geocode, weatherFor, attach, overview } from '../lib/weather.js';
-import { userLang } from '../coach/context.js';
+import { userLang, ageFrom } from '../coach/context.js';
 
 const r = Router();
 const SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'gym', 'other'];
+
+/**
+ * Body details (birthday, sex, weight, height, injuries) as columns to save.
+ * Only the fields sent are returned, so a field left out keeps its saved value.
+ * The app asks for the birthday and stores the age next to it; old app versions send only an age.
+ */
+function bodyRow(b, userId) {
+  const row = {};
+  if (b.age !== undefined && b.birthdate === undefined) row.age = inRange('age', b.age);
+  if (b.sex !== undefined) row.sex = ['male', 'female'].includes(b.sex) ? b.sex : null;
+  if (b.weight_kg !== undefined) row.weight_kg = inRange('weight_kg', b.weight_kg);
+  if (b.height_cm !== undefined) row.height_cm = inRange('height_cm', b.height_cm);
+  if (b.injuries !== undefined) row.injuries = b.injuries ? String(b.injuries).slice(0, 1000) : null;
+  if (b.birthdate !== undefined) {
+    const bd = String(b.birthdate || '').slice(0, 10);
+    if (!bd) Object.assign(row, { birthdate: null, age: null });
+    else {
+      const age = ageFrom(bd);
+      if (age == null || Number.isNaN(age)) throw Object.assign(new Error('Pick your birthday'), { status: 400 });
+      Object.assign(row, { birthdate: bd, age: inRange('age', age) });
+    }
+  }
+  // an age typed in an old app wins over a birthday that no longer matches it
+  if (row.age !== undefined && row.birthdate === undefined) {
+    const old = db.prepare('SELECT birthdate FROM coach_profiles WHERE user_id = ?').get(userId)?.birthdate;
+    if (old && ageFrom(old) !== row.age) row.birthdate = null;
+  }
+  return row;
+}
 
 r.get('/coach/profile', (req, res) => res.json(getProfile(req.user.id)));
 
@@ -24,11 +53,10 @@ r.put('/coach/profile', async (req, res) => {
     days_per_week: inRange('days_per_week', b.days_per_week) ?? 2, // matches the week streak: 2 days
     session_min: inRange('session_min', b.session_min) ?? 45,
     preferred_days: JSON.stringify((Array.isArray(b.preferred_days) ? b.preferred_days : []).map(Number).filter((d) => d >= 1 && d <= 7)),
-    age: inRange('age', b.age), sex: ['male', 'female'].includes(b.sex) ? b.sex : null,
-    weight_kg: inRange('weight_kg', b.weight_kg), height_cm: inRange('height_cm', b.height_cm),
-    injuries: b.injuries ? String(b.injuries).slice(0, 1000) : null,
     gym_id: num(b.gym_id, 1, 1e9),
-  }; } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
+    ...bodyRow(b, req.user.id),
+  };
+  } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
   // City for the weather: looked up once. Left out of the request = keep the saved one.
   if (b.city !== undefined) {
     const city = String(b.city || '').trim().slice(0, 100);
@@ -50,6 +78,19 @@ r.put('/coach/profile', async (req, res) => {
 });
 
 // ---- jobs -----------------------------------------------------------------
+/** Body details from the Body page (birthday, sex, weight, height, injuries): only what is sent changes. */
+r.patch('/coach/profile', (req, res) => {
+  let row;
+  try { row = bodyRow(req.body || {}, req.user.id); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
+  const cols = Object.keys(row);
+  if (cols.length) {
+    db.prepare(`INSERT INTO coach_profiles (user_id, ${cols.join(',')}) VALUES (?, ${cols.map(() => '?').join(',')})
+                ON CONFLICT(user_id) DO UPDATE SET ${cols.map((c) => `${c} = excluded.${c}`).join(', ')}, updated_at = datetime('now')`)
+      .run(req.user.id, ...Object.values(row));
+  }
+  res.json(getProfile(req.user.id));
+});
+
 r.post('/coach/plan', (req, res) => {
   if (!getProfile(req.user.id)) return res.status(400).json({ error: 'Fill in your coach profile first' });
   const { weeks, start_date, notes, tz } = req.body || {};

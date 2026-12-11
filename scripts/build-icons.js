@@ -15,7 +15,7 @@ volume-2 volume-x circle-check sparkles heart-pulse medal award crown star sunri
 skip-forward rotate-ccw image cloud-upload file-up info triangle-alert weight footprints share-2 eye smile frown
 meh laugh angry activity cable cog chart-line hourglass bed scale refresh-cw ellipsis sport-shoe watch rocket goal
 user-round wifi-off biceps-flexed battery-low ruler languages glass-water droplets wifi heart
-sun cloud cloud-sun cloud-fog cloud-drizzle cloud-rain cloud-snow cloud-lightning umbrella wind thermometer-sun calendar-sync bell`.split(/\s+/).filter(Boolean);
+sun cloud cloud-sun cloud-fog cloud-drizzle cloud-rain cloud-snow cloud-lightning umbrella wind thermometer-sun calendar-sync bell cake`.split(/\s+/).filter(Boolean);
 
 const out = {};
 for (const n of NAMES) {

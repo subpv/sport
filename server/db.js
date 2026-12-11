@@ -242,6 +242,7 @@ if (!hasColumn('users', 'avatar_v')) db.exec('ALTER TABLE users ADD COLUMN avata
 // Metric only: drop the old mile best effort from activities saved by earlier versions.
 db.exec(`UPDATE activities SET bests = json_remove(bests, '$."1609"') WHERE bests LIKE '%"1609"%'`);
 if (!hasColumn('users', 'lang')) db.exec('ALTER TABLE users ADD COLUMN lang TEXT'); // en | de, for the coach's replies
+if (!hasColumn('coach_profiles', 'birthdate')) db.exec('ALTER TABLE coach_profiles ADD COLUMN birthdate TEXT'); // YYYY-MM-DD; age follows from it
 if (!hasColumn('body_scans', 'files')) db.exec('ALTER TABLE body_scans ADD COLUMN files TEXT'); // more pages of the same scan: [{file, mime}]
 if (!hasColumn('coach_profiles', 'city')) db.exec('ALTER TABLE coach_profiles ADD COLUMN city TEXT'); // for the weather
 if (!hasColumn('coach_profiles', 'lat')) db.exec('ALTER TABLE coach_profiles ADD COLUMN lat REAL');

@@ -9,10 +9,21 @@ export const weekday = (ymd) => WEEKDAYS[new Date(ymd + 'T00:00:00Z').getUTCDay(
 const fmtDur = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}h${String(m).padStart(2, '0')}m` : `${m}:${String(x).padStart(2, '0')}`; };
 const pace = (m, s) => (m > 0 && s > 0 ? `${fmtDur((s / m) * 1000)}/km` : '');
 
+/** Age in whole years on `today` from a YYYY-MM-DD birthday. */
+export function ageFrom(birthdate, today = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthdate || '');
+  if (!m) return null;
+  const [y, mo, d] = m.slice(1).map(Number);
+  let age = today.getFullYear() - y;
+  if (today.getMonth() + 1 < mo || (today.getMonth() + 1 === mo && today.getDate() < d)) age--;
+  return age;
+}
+
 export function getProfile(userId) {
   const p = db.prepare('SELECT * FROM coach_profiles WHERE user_id = ?').get(userId);
   if (!p) return null;
-  return { ...p, sports: json(p.sports, []), preferred_days: json(p.preferred_days, []) };
+  // with a birthday the age is always today's (a birthday since the last save counts)
+  return { ...p, age: p.birthdate ? ageFrom(p.birthdate) : p.age, sports: json(p.sports, []), preferred_days: json(p.preferred_days, []) };
 }
 
 export function equipmentText(gymId) {

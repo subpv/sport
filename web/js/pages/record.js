@@ -49,7 +49,18 @@ function bindChips(root) {
     const c = e.target.closest('.chip');
     if (!c) return;
     $$('.chip', g).forEach((x) => x.classList.toggle('on', x === c));
+    if (g.dataset.pick === 'sport') kmFor(root, c.dataset.v);
   }));
+}
+/** Gym and Training have no distance: hide the km field for them. */
+const NO_KM = new Set(['gym', 'other']);
+function kmFor(root, sport) {
+  const box = $('.km-field', root);
+  if (!box) return;
+  const off = NO_KM.has(sport);
+  box.hidden = off;
+  if (off) $('input', box).value = '';
+  box.parentElement.classList.toggle('grid2', !off && box.parentElement.dataset.grid === '2');
 }
 const chipValue = (root, name) => $(`[data-pick="${name}"] .chip.on`, root)?.dataset.v;
 
@@ -110,8 +121,8 @@ function manualEntry() {
       ${sportChips('sport', 'run')}
       <label>${icon('pencil')} Title</label><input name="title" placeholder="Optional">
       <label>${icon('calendar')} Start</label><input name="start" type="datetime-local" value="${now}" required>
-      <div class="grid2"><div><label>${icon('clock')} Minutes</label><input name="minutes" type="number" min="1" step="any" inputmode="decimal" required></div>
-      <div><label>${icon('route')} Km</label><input name="km" type="number" min="0" step="any" inputmode="decimal"></div></div>
+      <div class="grid2" data-grid="2"><div><label>${icon('clock')} Minutes</label><input name="minutes" type="number" min="1" step="any" inputmode="decimal" required></div>
+      <div class="km-field"><label>${icon('route')} Km</label><input name="km" type="number" min="0" step="any" inputmode="decimal"></div></div>
       <div class="row end" style="margin-top:16px"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn primary">${icon('check')} Save</button></div></form>`, {
     onMount: (m, close) => {
       bindChips(m);
@@ -317,7 +328,7 @@ export function saveScreen(view, data, onSaved = () => {}, onResume = null, onDi
       <label>${icon('smile')} How did it feel?</label>
       <div class="feel" id="feel">${FEELINGS.map(([ic, l], i) => `<button type="button" data-v="${i + 1}">${icon(ic)}${l}</button>`).join('')}</div>
       <label>${icon('message-circle')} Notes</label><textarea name="description" placeholder="How did it go?"></textarea>
-      ${data.askDistance ? `<label>${icon('route')} Distance (km)</label><input name="km" type="number" step="any" min="0" inputmode="decimal">` : ''}
+      ${data.askDistance ? `<div class="km-field"${NO_KM.has(data.sport) ? ' hidden' : ''}><label>${icon('route')} Distance (km)</label><input name="km" type="number" step="any" min="0" inputmode="decimal"></div>` : ''}
       ${data.sport === 'gym' ? '' : `<label>${icon('activity')} Sport</label>${sportChips('sport', data.sport, !!data.track)}`}
       <label>${icon('camera')} Photos & videos</label>
       <label class="upload-drop" id="drop" style="margin:0">${icon('cloud-upload')}<span id="dropText">Add</span><input type="file" name="files" accept="image/*,video/*" multiple hidden></label>

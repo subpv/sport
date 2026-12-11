@@ -3,6 +3,7 @@ import { loc, t } from '../i18n.js';
 // or typed in. Trends over time, and the coach uses them for plans. Private to you.
 import { get, post, patch, del, api, waitForJob, tz, serverUrl, token } from '../api.js';
 import { $, $$, esc, icon, modal, confirmBox, toast, empty } from '../ui.js';
+import { aboutCard, bindAbout } from './about.js';
 
 const METRICS = [
   ['weight_kg', 'Weight', 'kg', 'scale', 0],
@@ -31,7 +32,7 @@ const fileUrl = (s, page = 0) => `${serverUrl()}/api/body/${s.id}/file?token=${e
 let chartKey = 'weight_kg';
 
 export async function render(view) {
-  const scans = await get('/body');
+  const [scans, profile] = await Promise.all([get('/body'), get('/coach/profile')]);
   const ok = scans.filter((s) => s.status === 'ok' && Object.keys(s.data).length);
   const latest = ok.at(-1), prev = ok.at(-2);
   const reading = scans.filter((s) => s.status === 'reading');
@@ -53,6 +54,7 @@ export async function render(view) {
   view.innerHTML = `
     <div class="row nowrap" style="align-items:flex-end"><h1 class="grow" style="margin-bottom:4px">Body</h1></div>
     <p class="muted small" style="margin-top:0">${icon('lock')} Only you can see this. The coach uses it for your plans and weights.</p>
+    ${aboutCard(profile, latest)}
     <div class="row nowrap" style="gap:8px;margin-bottom:12px">
       <label class="btn primary big grow" style="justify-content:center">${icon('camera')} Upload scan<input type="file" id="scanFile" accept="image/*,application/pdf" multiple hidden></label>
       <button class="btn big" id="manual">${icon('pencil')} Enter</button>
@@ -73,6 +75,7 @@ export async function render(view) {
       <div class="grow"><b>${dateLabel(s.measured_at)}</b><div class="small muted">${['weight_kg', 'muscle_kg', 'fat_pct'].filter((k) => s.data[k] != null).map((k) => `${t(M[k][1])} ${fmt(s.data[k])}${M[k][2] === '%' ? '%' : ' ' + M[k][2]}`).join(' · ') || esc(s.error || 'No values')}</div></div>
       <span class="chev">${icon('chevron-right')}</span></button>`).join('')}` : ''}`;
 
+  bindAbout(view);
   if (keys.length) drawChart(ok);
   $$('#chartKeys .chip').forEach((b) => (b.onclick = () => { chartKey = b.dataset.k; $$('#chartKeys .chip').forEach((x) => x.classList.toggle('on', x === b)); drawChart(ok); }));
   const rerender = () => render(view);
@@ -157,7 +160,7 @@ async function follow(jobs, rerender, ids = []) {
   const failed = done.filter((r) => r.status === 'rejected');
   if (failed.length) toast(failed[0].reason?.message || 'Could not read the scan', 'error');
   try {
-    const scans = await get('/body');
+    const [scans, profile] = await Promise.all([get('/body'), get('/coach/profile')]);
     await rerender();
     if (failed.length === jobs.length) return;
     if (ids.length > 1) { toast(`${ids.length - failed.length} scans read: check the numbers in the history`, 'ok'); return; }
