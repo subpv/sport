@@ -763,3 +763,6 @@ a.scan-file:not(:has(img)) { padding: 14px; display: flex; gap: 8px; align-items
 .pick-seg { background: var(--bg2); border: 1px solid var(--line); margin: 0; padding: 3px; }
 .pick-seg button { padding: 10px 6px; }
 #gymPick .chip small { margin-left: 2px; }
+/* body scan with several pages: side by side, swipe */
+.scan-pages.multi { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.scan-pages.multi .scan-file { flex: 0 0 78%; scroll-snap-align: start; }

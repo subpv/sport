@@ -143,6 +143,8 @@ const DE = {
   'Reminders': 'Erinnerungen', 'Coach sessions': 'Coach-Einheiten', 'On days with a planned session': 'An Tagen mit geplanter Einheit',
   'When you still need training days this week': 'Wenn dir diese Woche noch Trainingstage fehlen',
   'Rain warnings': 'Regenwarnungen', 'The evening before a rainy outdoor session': 'Am Vorabend, wenn es bei einer Einheit draußen regnet', 'Time': 'Uhrzeit',
+  'One scan': 'Ein Scan', 'Pages or photos of the same printout': 'Seiten oder Fotos vom selben Ausdruck', 'Separate scans': 'Getrennte Scans',
+  'Up to 10 files at once': 'Höchstens 10 Dateien auf einmal',
   'Rest day': 'Ruhetag', 'Ask me anything about your training.': 'Frag mich alles zu deinem Training.',
   'How did my week go?': 'Wie lief meine Woche?', 'Make tomorrow easier': 'Mach morgen leichter', 'Swap a session': 'Einheit tauschen',
   'My legs are sore': 'Ich habe Muskelkater in den Beinen', 'Tips for my next race': 'Tipps für meinen nächsten Wettkampf',
@@ -257,6 +259,9 @@ const PART = { Night: 'Nacht', Morning: 'Morgen', Lunch: 'Mittags', Afternoon: '
 const NOUN = { Run: 'lauf', Ride: 'radfahrt', Walk: 'spaziergang', Hike: 'wanderung', Swim: 'schwimmen', 'Gym Session': '-Gym-Session', Workout: 'training' };
 const tr = (x) => DE[x] || DE[x[0].toUpperCase() + x.slice(1)] || x;
 const PATTERNS = [
+  [/^(\d+) files$/, (m, n) => `${n} Dateien`],
+  [/^(\d+) different measurements, e\.g\. older ones$/, (m, n) => `${n} verschiedene Messungen, z. B. ältere`],
+  [/^(\d+) scans read: check the numbers in the history$/, (m, n) => `${n} Scans gelesen: prüf die Werte im Verlauf`],
   [/^Couldn't find "(.+)"\. Check the spelling or add the country, e\.g\. "Freiburg, Germany"\.$/, (m, c) => `„${c}“ nicht gefunden. Prüf die Schreibweise oder gib das Land an, z. B. „Freiburg, Deutschland“.`],
   [/^Good (morning|afternoon|evening|night), (.+)$/, (m, p, n) => `${DE['Good ' + p]}, ${n}`],
   [/^About (\d.*)$/, (m, v) => `Etwa ${v}`],

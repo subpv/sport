@@ -26,7 +26,7 @@ const SEGMENTS = [['right_arm', 'Right arm'], ['left_arm', 'Left arm'], ['trunk'
 const M = Object.fromEntries(METRICS.map((m) => [m[0], m]));
 const fmt = (v) => (v == null ? '–' : Number.isInteger(v) ? String(v) : v.toFixed(1));
 const dateLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString(loc(), { day: 'numeric', month: 'short', year: 'numeric' });
-const fileUrl = (s) => `${serverUrl()}/api/body/${s.id}/file?token=${encodeURIComponent(token())}`;
+const fileUrl = (s, page = 0) => `${serverUrl()}/api/body/${s.id}/file?token=${encodeURIComponent(token())}${page ? `&page=${page}` : ''}`;
 
 let chartKey = 'weight_kg';
 
@@ -54,7 +54,7 @@ export async function render(view) {
     <div class="row nowrap" style="align-items:flex-end"><h1 class="grow" style="margin-bottom:4px">Body</h1></div>
     <p class="muted small" style="margin-top:0">${icon('lock')} Only you can see this. The coach uses it for your plans and weights.</p>
     <div class="row nowrap" style="gap:8px;margin-bottom:12px">
-      <label class="btn primary big grow" style="justify-content:center">${icon('camera')} Upload scan<input type="file" id="scanFile" accept="image/*,application/pdf" hidden></label>
+      <label class="btn primary big grow" style="justify-content:center">${icon('camera')} Upload scan<input type="file" id="scanFile" accept="image/*,application/pdf" multiple hidden></label>
       <button class="btn big" id="manual">${icon('pencil')} Enter</button>
     </div>
     ${reading.map((s) => `<div class="card row nowrap reading" data-id="${s.id}"><span class="spinner"></span><div class="grow"><b>Coach is reading your scan…</b><div class="small muted">Usually takes under a minute.</div></div></div>`).join('')}
@@ -76,7 +76,7 @@ export async function render(view) {
   if (keys.length) drawChart(ok);
   $$('#chartKeys .chip').forEach((b) => (b.onclick = () => { chartKey = b.dataset.k; $$('#chartKeys .chip').forEach((x) => x.classList.toggle('on', x === b)); drawChart(ok); }));
   const rerender = () => render(view);
-  $('#scanFile').onchange = (e) => { const f = e.target.files[0]; if (f) uploadScan(f, rerender); };
+  $('#scanFile').onchange = (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) pickMode(files, rerender); };
   $('#manual').onclick = () => editModal(null, rerender, latest);
   $$('[data-edit]').forEach((b) => (b.onclick = () => editModal(scans.find((s) => s.id === Number(b.dataset.edit)), rerender)));
   $$('[data-retry]').forEach((b) => (b.onclick = async () => { const { job } = await post(`/body/${b.dataset.retry}/read`); rerender(); follow(job, rerender); }));
@@ -123,26 +123,48 @@ async function shrink(file) {
   return blob ? new File([blob], 'scan.jpg', { type: 'image/jpeg' }) : file;
 }
 
-async function uploadScan(file, rerender) {
+/** More than one file: pages of one scan (a 2-page InBody printout), or several scans (older ones). */
+function pickMode(files, rerender) {
+  if (files.length > 10) { toast('Up to 10 files at once', 'error'); return; }
+  if (files.length === 1) { uploadScan(files, 'pages', rerender); return; }
+  modal(`<h2>${icon('file-up')} ${files.length} files</h2>
+    <div class="ob-list" id="mode">
+      <button class="ob-row" data-m="pages">${icon('layers')}<div><b>One scan</b><span>Pages or photos of the same printout</span></div></button>
+      <button class="ob-row" data-m="separate">${icon('history')}<div><b>Separate scans</b><span>${files.length} different measurements, e.g. older ones</span></div></button>
+    </div>
+    <div class="row end" style="margin-top:12px"><button class="btn ghost" data-close>Cancel</button></div>`, {
+    onMount: (m, close) => {
+      m.querySelector('#mode').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; close(); uploadScan(files, b.dataset.m, rerender); };
+    },
+  });
+}
+
+async function uploadScan(files, mode, rerender) {
   const fd = new FormData();
-  fd.append('file', await shrink(file));
+  fd.append('mode', mode); // before the files, so the server knows it while they stream in
   fd.append('tz', String(tz()));
+  for (const f of files) fd.append('file', await shrink(f));
   try {
-    const { scan, job } = await api('POST', '/body/scan', fd);
+    const { scans, jobs, scan, job } = await api('POST', '/body/scan', fd);
     rerender();
-    follow(job, rerender, scan.id);
+    follow(jobs || [job], rerender, (scans || [scan]).map((s) => s.id));
   } catch (e) { toast(e.message, 'error'); }
 }
 
-async function follow(job, rerender, id) {
+async function follow(jobs, rerender, ids = []) {
+  if (!Array.isArray(jobs)) jobs = [jobs]; // a single job (retry)
+  const done = await Promise.allSettled(jobs.map((j) => waitForJob(j)));
+  const failed = done.filter((r) => r.status === 'rejected');
+  if (failed.length) toast(failed[0].reason?.message || 'Could not read the scan', 'error');
   try {
-    await waitForJob(job);
-    toast('Scan read: check the numbers', 'ok');
     const scans = await get('/body');
-    const s = id ? scans.find((x) => x.id === id) : null;
     await rerender();
+    if (failed.length === jobs.length) return;
+    if (ids.length > 1) { toast(`${ids.length - failed.length} scans read: check the numbers in the history`, 'ok'); return; }
+    toast('Scan read: check the numbers', 'ok');
+    const s = scans.find((x) => x.id === ids[0]);
     if (s) editModal(s, rerender);
-  } catch (e) { toast(e.message, 'error'); rerender(); }
+  } catch (e) { toast(e.message, 'error'); }
 }
 
 function editModal(s, rerender, latest = null) {
@@ -151,7 +173,7 @@ function editModal(s, rerender, latest = null) {
   const field = ([k, label, unit]) => `<div><label>${label}${unit ? ` <span class="muted">(${unit})</span>` : ''}</label><input name="${k}" type="number" step="any" inputmode="decimal" min="${BOUNDS[k][0]}" max="${BOUNDS[k][1]}" value="${d[k] ?? ''}" placeholder="${latest?.data[k] ?? ''}"></div>`;
   const segField = ([k, label]) => `<div><label>${label}</label><input name="seg_${k}" type="number" step="any" inputmode="decimal" min="0.1" max="80" value="${d.segments?.[k] ?? ''}"></div>`;
   modal(`<h2>${icon('scale')} ${s ? 'Body scan' : 'Enter values'}</h2>
-    ${s?.has_file ? `<a class="scan-file" href="${fileUrl(s)}" target="_blank" rel="noopener">${s.mime === 'application/pdf' ? `${icon('file-up')} Open PDF` : `<img src="${fileUrl(s)}" alt="Scan">`}</a>` : ''}
+    ${s?.has_file ? `<div class="scan-pages ${s.pages > 1 ? 'multi' : ''}">${(s.page_mimes?.length ? s.page_mimes : [s.mime]).map((mime, i) => `<a class="scan-file" href="${fileUrl(s, i)}" target="_blank" rel="noopener">${mime === 'application/pdf' ? `${icon('file-up')} Open PDF` : `<img src="${fileUrl(s, i)}" alt="Scan">`}</a>`).join('')}</div>` : ''}
     ${s?.status === 'ok' && s.has_file ? `<p class="small muted" style="margin:6px 0 0">${icon('sparkles')} Read by the coach. Check the numbers against the printout.</p>` : ''}
     <form id="bf">
       <div class="grid2"><div><label>${icon('calendar')} Date</label><input name="measured_at" type="date" value="${s?.measured_at || today}" max="${today}" required></div>

@@ -131,6 +131,25 @@ test('body scans: upload is read by the coach, manual entry, private, delete', a
   assert.equal(read.data.segments.trunk, 29.6);
   assert.equal((await call('GET', '/coach/profile')).body.weight_kg, 78.4); // the coach uses the newest weight
 
+  // several files: pages of one scan, or one scan each
+  const multi = async (mode) => {
+    const f = new FormData();
+    f.append('mode', mode);
+    for (let i = 0; i < 2; i++) f.append('file', new Blob([png], { type: 'image/png' }), `p${i}.png`);
+    const r = await (await fetch(B + '/body/scan', { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: f })).json();
+    for (const j of r.jobs) assert.equal((await waitJob(j)).status, 'done');
+    return r.scans;
+  };
+  const paged = await multi('pages');
+  assert.equal(paged.length, 1);
+  assert.equal(paged[0].pages, 2);
+  assert.equal((await fetch(`${B}/body/${paged[0].id}/file?page=1&token=${token}`)).status, 200);
+  assert.equal((await fetch(`${B}/body/${paged[0].id}/file?page=2&token=${token}`)).status, 404);
+  const sep = await multi('separate');
+  assert.equal(sep.length, 2);
+  assert.ok(sep.every((s) => s.pages === 1));
+  for (const s of [...paged, ...sep]) assert.equal((await call('DELETE', `/body/${s.id}`)).status, 200);
+
   const bad = await call('POST', '/body', { data: { weight_kg: 'x', fat_pct: 400 } });
   assert.equal(bad.status, 400); // nothing plausible to save
   const fat90 = await call('POST', '/body', { data: { weight_kg: 80, fat_pct: 90 } });

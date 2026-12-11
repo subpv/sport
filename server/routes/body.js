@@ -28,7 +28,7 @@ const r = Router();
 
 const present = (s) => ({
   id: s.id, measured_at: s.measured_at, data: json(s.data, {}), device: s.device, notes: s.notes,
-  has_file: !!s.file, mime: s.mime, status: s.status, error: s.error, created_at: s.created_at,
+  has_file: !!s.file, mime: s.mime, pages: s.file ? 1 + json(s.files, []).length : 0, page_mimes: s.file ? [s.mime, ...json(s.files, []).map((f) => f.mime)] : [], status: s.status, error: s.error, created_at: s.created_at,
 });
 const own = (id, userId) => db.prepare('SELECT * FROM body_scans WHERE id = ? AND user_id = ?').get(id, userId);
 
@@ -50,14 +50,20 @@ r.post('/body', (req, res) => {
 });
 
 /** Upload a printout or screenshot: stored, then read by the coach in the background. */
-r.post('/body/scan', upload.single('file'), (req, res) => {
-  if (!req.file) return res.status(400).json({ error: 'Upload a photo (JPG/PNG) or PDF of the scan' });
+// Several files: mode "pages" = pages of one scan (read together), "separate" = one scan each.
+r.post('/body/scan', upload.array('file', 10), (req, res) => {
+  const files = req.files || [];
+  if (!files.length) return res.status(400).json({ error: 'Upload a photo (JPG/PNG) or PDF of the scan' });
   const day = todayLocal(Number(req.body?.tz) || 0);
-  const info = db.prepare(`INSERT INTO body_scans (user_id, measured_at, file, mime, status) VALUES (?, ?, ?, ?, 'reading')`)
-    .run(req.user.id, day, req.file.filename, req.file.mimetype);
-  const id = Number(info.lastInsertRowid);
-  const job = createJob(req.user.id, 'bodyscan', { scan_id: id });
-  res.status(201).json({ scan: present(own(id, req.user.id)), job });
+  const ins = db.prepare(`INSERT INTO body_scans (user_id, measured_at, file, mime, files, status) VALUES (?, ?, ?, ?, ?, 'reading')`);
+  const groups = req.body?.mode === 'separate' ? files.map((f) => [f]) : [files];
+  const scans = [], jobs = [];
+  for (const [first, ...more] of groups) {
+    const id = Number(ins.run(req.user.id, day, first.filename, first.mimetype, more.length ? JSON.stringify(more.map((f) => ({ file: f.filename, mime: f.mimetype }))) : null).lastInsertRowid);
+    scans.push(present(own(id, req.user.id)));
+    jobs.push(createJob(req.user.id, 'bodyscan', { scan_id: id }));
+  }
+  res.status(201).json({ scan: scans[0], job: jobs[0], scans, jobs });
 });
 
 /** Read the file again (e.g. after a limit error). */
@@ -84,14 +90,17 @@ r.delete('/body/:id', async (req, res) => {
   const s = own(req.params.id, req.user.id);
   if (!s) return res.status(404).json({ error: 'Not found' });
   db.prepare('DELETE FROM body_scans WHERE id = ?').run(s.id);
-  if (s.file) await unlink(join(bodyDir, s.file)).catch(() => {});
+  for (const f of [s.file, ...json(s.files, []).map((x) => x.file)]) if (f) await unlink(join(bodyDir, f)).catch(() => {});
   res.json({ ok: true });
 });
 
 r.get('/body/:id/file', (req, res) => {
   const s = own(req.params.id, req.user.id);
   if (!s?.file) return res.status(404).json({ error: 'Not found' });
-  res.type(s.mime).sendFile(join(bodyDir, s.file), { headers: { 'Cache-Control': 'private, max-age=86400' } });
+  const pages = [{ file: s.file, mime: s.mime }, ...json(s.files, [])];
+  const p = pages[Number(req.query.page) || 0];
+  if (!p) return res.status(404).json({ error: 'Not found' });
+  res.type(p.mime).sendFile(join(bodyDir, p.file), { headers: { 'Cache-Control': 'private, max-age=86400' } });
 });
 
 export default r;

@@ -55,8 +55,8 @@ export const cleanDate = (d, fallback) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d |
 
 export const SCAN_SYSTEM = `You read body composition reports (InBody, Tanita, Boditrax, Withings, Evolt, smart-scale apps and similar printouts or screenshots) and turn them into JSON. You only extract numbers that are printed; you never guess.`;
 
-export function scanPrompt() {
-  return `Read the attached body composition report and reply with ONLY this JSON (no prose, no code fence):
+export function scanPrompt(pages = 1) {
+  return `Read the attached body composition report${pages > 1 ? ` (${pages} attached files: pages or photos of the SAME report; combine the values from all of them)` : ''} and reply with ONLY this JSON (no prose, no code fence):
 {
   "measured_at": "YYYY-MM-DD or null",
   "device": "machine/app name if printed, else null",

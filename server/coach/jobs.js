@@ -136,7 +136,11 @@ const HANDLERS = {
     let reply;
     try {
       if (config.coachMode === 'mock') { mockTick(); reply = await mockReply('bodyscan'); }
-      else reply = await askClaude(SCAN_SYSTEM, scanPrompt(), [{ mime: s.mime, data: await readFile(join(config.dataDir, 'media', 'body', s.file)) }]);
+      else {
+        const pages = [{ file: s.file, mime: s.mime }, ...json(s.files, [])];
+        const att = await Promise.all(pages.map(async (p) => ({ mime: p.mime, data: await readFile(join(config.dataDir, 'media', 'body', p.file)) })));
+        reply = await askClaude(SCAN_SYSTEM, scanPrompt(pages.length), att);
+      }
     } catch (e) { throw fail(e.message); }
     let v;
     try { v = extractJson(reply); } catch { throw fail('Could not read the numbers on this scan. Enter them by hand or try a sharper photo.'); }
