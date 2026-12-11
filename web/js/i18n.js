@@ -112,6 +112,8 @@ const DE = {
   'Gym session discarded': 'Gym-Training verworfen', 'Add at least one exercise': 'Füge mindestens eine Übung hinzu',
   'Tip: rate each exercise so the coach knows when to add weight': 'Tipp: Bewerte jede Übung, damit der Coach weiß, wann er Gewicht erhöhen soll',
   'Legs': 'Beine', 'Push': 'Drücken', 'Pull': 'Ziehen', 'Core': 'Core', 'Full body': 'Ganzkörper', 'Upper': 'Oberkörper', 'Skip rest': 'Pause überspringen',
+  'Save animation and vibration': 'Speicher-Animation und Vibration', 'Test': 'Testen', 'Test: nothing was saved': 'Test: nichts wurde gespeichert',
+  'Test trophy': 'Test-Trophäe', 'Only a test': 'Nur ein Test',
   'Interface': 'Oberfläche', 'New version ready': 'Neue Version bereit', 'Reload': 'Neu laden',
   'eGym circuit': 'eGym-Zirkel', 'eGym circuit added': 'eGym-Zirkel hinzugefügt', 'All eGym machines are already in this gym': 'Alle eGym-Geräte sind schon in diesem Gym',
   'Smart machines that set the weight themselves. Pick the ones in your gym, in the order of your circuit.': 'Smarte Geräte, die das Gewicht selbst einstellen. Wähl die aus, die dein Gym hat, in der Reihenfolge deines Zirkels.',

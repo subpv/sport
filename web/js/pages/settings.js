@@ -2,6 +2,7 @@ import { get, put, patch, post, del, setToken, serverUrl, token, isNative, outbo
 import { state } from '../state.js';
 import { checkForUpdate, installedVersion } from '../update.js';
 import { checkLive, liveStatus } from '../live.js';
+import { testCelebration } from '../celebrate.js';
 import { $, $$, esc, icon, avatar, toast, confirmBox, modal, when, sqlDate } from '../ui.js';
 import { LANGS, lang, setLang, isGerman, t } from '../i18n.js';
 import { reminderSettings, setReminderSettings, remindersSupported, clearReminders } from '../reminders.js';
@@ -32,6 +33,7 @@ export async function render(view) {
     <div class="card">
       <div class="row nowrap">${icon('server', 'muted')}<span class="grow ellipsis small">${esc(serverUrl())}</span>${isNative() ? `<a class="btn sm ghost" href="#/server">${icon('pencil')}</a>` : ''}</div>
       ${isNative() ? `<div class="row nowrap" style="margin-top:10px">${icon('download', 'muted')}<span class="grow small">App <b id="appVer">…</b><span id="uiVer" class="muted"></span></span><button class="btn sm ghost" id="chkUpd">${icon('refresh-cw')} Check for updates</button></div>` : ''}
+      <div class="row nowrap" style="margin-top:10px">${icon('sparkles', 'muted')}<span class="grow small">Save animation and vibration</span><button class="btn sm ghost" id="testCele">${icon('play')} Test</button></div>
       ${outbox().length ? `<div class="row nowrap" style="margin-top:10px">${icon('wifi-off', 'muted')}<span class="small">${outbox().length} waiting to upload</span></div>` : ''}
       <button class="btn ghost block" id="logout" style="margin-top:14px;color:#ff8a65">${icon('log-out')} Log out</button></div>
     <p class="small muted" style="text-align:center;margin-bottom:4px">Maps © OpenStreetMap · OpenFreeMap · Icons: Lucide</p>
@@ -89,6 +91,7 @@ export async function render(view) {
       else if (r === 'error') toast('Your server has no app update yet', 'error');
     };
   }
+  $('#testCele').onclick = () => testCelebration(); // made-up numbers, nothing is saved
   $('#logout').onclick = async () => {
     if (!(await confirmBox('Log out on this device?', 'Log out'))) return;
     await post('/logout').catch(() => {}); setToken(''); state.me = null; setOutboxUser(null); clearCache(); clearReminders(); clearWidgets(); location.hash = '#/login';

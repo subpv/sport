@@ -94,6 +94,21 @@ function streakLine(s) {
   return `${w.sessions} of ${w.goal} days this week`;
 }
 
+/** The whole celebration with made-up numbers (Settings → Test): nothing is saved, nothing counts. */
+export function testCelebration() {
+  const a = { sport: 'run', title: 'Test', distance_m: 5210, moving_s: 1570, elapsed_s: 1600 };
+  return celebrateSave(a, {
+    test: true,
+    newTrophies: [{ icon: '🔥', tier: 'gold', name: 'Test trophy', description: 'Only a test' }],
+    celebration: {
+      count: 42,
+      streak: { week: { sessions: 2, goal: 2, current: 5, done: true } },
+      prs: [{ distance_m: 5000, time_s: 1490, previous_s: 1532 }],
+      hydration: { drink_ml: 750, sweat_ml: 600, electrolytes: false },
+    },
+  });
+}
+
 /**
  * Full-screen celebration after saving an activity.
  * @param a the saved activity; @param res the save response ({ newTrophies, celebration })
@@ -118,7 +133,7 @@ export async function celebrateSave(a, res = {}) {
         </svg>
       </div>
       <h1 class="cele-title">${esc(sport)} saved</h1>
-      <p class="cele-sub">${res.queued ? `${icon('wifi-off')} Saved on this phone. Uploads when you're online.` : c.count === 1 ? 'Your very first activity!' : c.count ? `Your ${ordinal(c.count)} activity` : esc(a.title || '')}</p>
+      <p class="cele-sub">${res.test ? `${icon('info')} Test: nothing was saved` : res.queued ? `${icon('wifi-off')} Saved on this phone. Uploads when you're online.` : c.count === 1 ? 'Your very first activity!' : c.count ? `Your ${ordinal(c.count)} activity` : esc(a.title || '')}</p>
       <div class="cele-stats">${stats.map(([label, value, unit]) => `<div><b data-v="${esc(value)}">${/\d/.test(value) ? '0' : esc(value)}</b>${unit ? `<small>${esc(unit)}</small>` : ''}<span>${esc(label)}</span></div>`).join('')}</div>
       ${c.streak ? `<div class="cele-pill streak">${icon('flame')}<span>${streakLine(c.streak)}</span></div>` : ''}
       <div class="cele-extra">
