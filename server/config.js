@@ -1,5 +1,4 @@
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
 const env = process.env;
 
@@ -27,6 +26,6 @@ export const config = {
   weatherUrl: env.WEATHER_URL || 'https://api.open-meteo.com/v1/forecast',
   geocodeUrl: env.GEOCODE_URL || 'https://geocoding-api.open-meteo.com/v1/search',
   maxUploadMb: Number(env.MAX_UPLOAD_MB || 300),
-  // The Android app for one-tap updates and invites (release images bake it in)
-  apkDir: env.SPORT_APK_DIR || resolve(dirname(fileURLToPath(import.meta.url)), '..', 'apk'),
+  // where friends get the Android app (shown on the Invite page); the BrochStore installs it and its updates
+  appStoreUrl: env.APP_STORE_URL ?? 'https://store.maidev.dk',
 };

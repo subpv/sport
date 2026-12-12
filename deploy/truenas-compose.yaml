@@ -2,7 +2,7 @@
 # Paste this file, change the three marked values, and click Save.
 services:
   sport:
-    image: ghcr.io/subpv/sport:latest
+    image: git.maidev.dk/marlo/sport:latest
     container_name: sport
     restart: unless-stopped
     labels:

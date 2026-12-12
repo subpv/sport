@@ -99,7 +99,7 @@ async function renderInvite(view) {
     L(`Join me on ${inv.name}! We track our workouts, keep our streaks and cheer each other on.`, `Komm zu ${inv.name}! Wir tracken unsere Trainings, halten unsere Streaks und feuern uns an.`),
     `${L('My invite link', 'Mein Einladungslink')}: ${inv.url}`,
     inv.code ? `${L('Invite code', 'Einladungscode')}: ${inv.code}` : '',
-    inv.apk ? `${L('Android app', 'Android-App')}: ${inv.apk}` : '',
+    inv.apk ? `${L('Android app (BrochStore)', 'Android-App (BrochStore)')}: ${inv.apk}` : '',
   ].filter(Boolean).join('\n');
   const row = (ic, label, value, key) => `<div class="inv-row"><span class="badge" style="--c:#3ddc97;width:38px;height:38px">${icon(ic)}</span>
     <div class="grow ellipsis"><div class="small muted">${label}</div><b class="ellipsis" data-noi18n>${esc(value)}</b></div>
@@ -112,7 +112,7 @@ async function renderInvite(view) {
     <div class="card">
       ${row('link', L('Your invite link', 'Dein Einladungslink'), inv.url, 'url')}
       ${inv.code ? row('key-round', L('Invite code', 'Einladungscode'), inv.code, 'code') : ''}
-      ${inv.apk ? row('smartphone', L('Android app', 'Android-App'), inv.apk, 'apk') : ''}
+      ${inv.apk ? row('smartphone', L('Android app (BrochStore)', 'Android-App (BrochStore)'), inv.apk, 'apk') : ''}
       <button class="btn block" data-copy="all" style="margin-top:10px">${icon('copy')} ${L('Copy whole message', 'Ganze Nachricht kopieren')}</button>
     </div>
     <div class="sec-title"><span>${L('How it works', "So geht's")}</span>${icon('info')}</div>

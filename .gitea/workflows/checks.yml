@@ -1,0 +1,29 @@
+name: checks
+
+# Tests on every push to a branch (releases run them again in store-release.yml).
+on:
+  push:
+    branches: ['**']
+    paths: ['server/**', 'web/**', 'scripts/**', 'test/**', 'package*.json', '.gitea/workflows/checks.yml']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Server-Tests
+        run: npm ci && npm test
+
+  # The app in a real browser: gyms, the gym workout flow, friends, coach chat, the save celebration.
+  e2e:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Browser-Tests
+        run: |
+          npm ci
+          npx playwright-core install --with-deps --only-shell chromium
+          npm run test:e2e

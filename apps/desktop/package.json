@@ -5,7 +5,7 @@
   "private": true,
   "description": "Desktop app for your self-hosted Sport server",
   "author": { "name": "Sport", "email": "sport@localhost" },
-  "homepage": "https://github.com/subpv/sport",
+  "homepage": "https://git.maidev.dk/marlo/sport",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

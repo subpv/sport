@@ -22,7 +22,7 @@ Runs on your TrueNAS SCALE server. Use it in the browser, the **Android app**, o
 | **Feedback** | *More → Feedback*: report a bug or an idea, with a screenshot. The admin sees everyone's feedback, answers and marks it done; the sender then gets a message in the app. Claude can read and tick off the list too, see below. |
 | **Offline** | The Android app works without internet: pages show what was last loaded, and activities you save (photos included) wait on the phone and upload by themselves once the server can be reached. |
 | **Weather** | Put your city in the coach profile and plans take the 16-day forecast into account. Outdoor sessions on rainy, stormy or very hot days get a warning with the dry hours, a button to move them to a dry day, and a phone notification the evening before. Forecast from [Open-Meteo](https://open-meteo.com) (free, no key); only the city's coordinates are sent. |
-| **Live updates** | Most app updates need no new APK: when your server is updated, the Android app downloads just the changed interface files and uses them after a tap on *Reload* or at the next start, going back to the last working version if a new one doesn't start. See [docs/ANDROID.md](docs/ANDROID.md). |
+| **Live updates** | New Android app versions install themselves through the [BrochStore](https://store.maidev.dk). Most changes don't even need a new APK: when your server is updated, the Android app downloads just the changed interface files and uses them after a tap on *Reload* or at the next start, going back to the last working version if a new one doesn't start. See [docs/ANDROID.md](docs/ANDROID.md). |
 | **Widgets** | Android home-screen widgets: the week streak (2×2, glows orange while the streak is alive) and streak + this week's distance and time + the next session (4×2). Tap to open the app, or the next session to start it. They refresh every half hour and whenever you open the app. Add them under Settings or by long-pressing the home screen. |
 | **Drinking** | After a workout the app estimates your sweat loss (sport, time, pace, body weight) and tells you how much to drink; the coach mentions it too. |
 
@@ -81,9 +81,23 @@ pauses at the limit and carries on by itself. Server setup (once): see *Strava* 
 ## Install
 
 * **Server on TrueNAS SCALE:** follow [docs/TRUENAS.md](docs/TRUENAS.md) (paste a YAML file into *Install via YAML*).
-* **Android:** [docs/ANDROID.md](docs/ANDROID.md)
-* **Windows / Fedora:** download the installer from the [Apps workflow](../../actions/workflows/apps.yml) artifacts (or a release),
+* **Android:** install *Sport* from the [BrochStore](https://store.maidev.dk); it also installs every update. See [docs/ANDROID.md](docs/ANDROID.md).
+* **Windows / Fedora:** download the installer from the newest [release](https://git.maidev.dk/marlo/sport/releases),
   run it, and enter your server address. The `.rpm` installs on Fedora with `sudo dnf install ./Sport-*.rpm`.
+
+## Releases
+
+The code lives at https://git.maidev.dk/marlo/sport. A release is a tag; its message becomes the release notes:
+
+```bash
+git tag -a v1.2.3 -m "- what's new"
+git push origin v1.2.3
+```
+
+[`.gitea/workflows/store-release.yml`](.gitea/workflows/store-release.yml) then runs the tests, builds the signed
+APK (version `1.2.3`, versionCode `major*10000 + minor*100 + patch` = `10203`) and puts it on the Gitea release,
+where the BrochStore picks it up; it also builds the server image `git.maidev.dk/marlo/sport:latest` and the
+desktop installers. The store's listing (name, description, icon, screenshots) is in [`store/`](store/).
 
 ## Development
 

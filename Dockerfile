@@ -27,9 +27,6 @@ RUN npx playwright-core install --with-deps --only-shell chromium \
 COPY server ./server
 COPY web ./web
 RUN node scripts/vendor.js
-# CI puts the signed Android APK + latest.json here; the app updates itself from it (empty in local builds)
-COPY apk ./apk
-ENV SPORT_APK_DIR=/app/apk
 # shown at the bottom of Settings, so you can see which version is running
 ARG APP_VERSION=dev
 ARG GIT_SHA=local

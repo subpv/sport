@@ -50,7 +50,7 @@ r.get('/invite', authenticate, (req, res) => {
     url: `${base}/join/${myRef(req.user.id)}`,
     code: config.inviteCode || null,
     server: base,
-    apk: existsSync(join(config.apkDir, 'sport.apk')) ? `${base}/app/sport.apk` : null,
+    apk: config.appStoreUrl || null, // the BrochStore, which installs and updates the Android app
     name: config.appName,
   });
 });

@@ -229,7 +229,8 @@ const DE = {
   'Connect again': 'Erneut verbinden', 'Import past': 'Vergangene importieren', 'Continue to Strava': 'Weiter zu Strava', 'Garmin email': 'Garmin-E-Mail',
   'Verify': 'Bestätigen', 'Change profile picture': 'Profilbild ändern', 'Leave empty to keep': 'Leer lassen zum Beibehalten', 'How to set up': 'So richtest du es ein',
   'Sync now': 'Jetzt synchronisieren', 'Disconnect': 'Trennen', 'Remove your profile picture?': 'Profilbild entfernen?',
-  'You have the newest version': 'Du hast die neueste Version', 'Your server has no app update yet': 'Dein Server hat noch kein App-Update',
+  'You have the newest version': 'Du hast die neueste Version', 'Install the new app version from the BrochStore': 'Installiere die neue App-Version aus dem BrochStore', 'Your server can\'t be reached': 'Dein Server ist nicht erreichbar',
+  'Updates come through the BrochStore (store.maidev.dk)': 'Updates kommen über den BrochStore (store.maidev.dk)',
   'Log out on this device?': 'Auf diesem Gerät abmelden?', 'Profile picture saved': 'Profilbild gespeichert', 'Auto-import from your watch': 'Automatischer Import von deiner Uhr',
   'Import your Strava activities': 'Deine Strava-Aktivitäten importieren', 'Not set up on this server yet': 'Auf diesem Server noch nicht eingerichtet',
   'Login expired': 'Login abgelaufen', 'Sync failed': 'Synchronisierung fehlgeschlagen', 'Auto-sync on': 'Auto-Sync an',
@@ -240,8 +241,6 @@ const DE = {
   'Your password is only used once to log in. The server keeps Garmin\'s login token, encrypted.': 'Dein Passwort wird nur einmal zum Anmelden benutzt. Der Server speichert nur Garmins Login-Token, verschlüsselt.',
   "You log in on Strava's own page. Sport only gets read access to your activities.": 'Du meldest dich auf Stravas eigener Seite an. Sport bekommt nur Lesezugriff auf deine Aktivitäten.',
   'Strava allows about 100 activities per 15 minutes, so a long history comes in over a few hours. It carries on by itself.': 'Strava erlaubt etwa 100 Aktivitäten pro 15 Minuten, ein langer Verlauf kommt also über ein paar Stunden. Das läuft von selbst weiter.',
-  'New version': 'Neue Version', 'Update needs the newest app: download it once from your server': 'Das Update braucht die neueste App: lad sie einmal von deinem Server',
-  'Allow Sport to install updates, then tap Update again': 'Erlaube Sport, Updates zu installieren, und tippe dann nochmal auf Aktualisieren',
   'Maps © OpenStreetMap · OpenFreeMap · Icons: Lucide': 'Karten © OpenStreetMap · OpenFreeMap · Icons: Lucide',
 
   // friends & trophies

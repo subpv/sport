@@ -7,7 +7,7 @@ import { state } from '../state.js';
 import { $, $$, esc, icon, avatar, toast, modal, loading, empty, when, sqlDate } from '../ui.js';
 import { copyText } from '../share.js';
 import { markRequests } from './friends.js';
-import { installedVersion } from '../update.js';
+import { installedVersion } from '../live.js';
 
 const L = (en, de) => (isGerman() ? de : en);
 const KINDS = () => [['bug', 'bug', L('Bug', 'Fehler'), '#ff6b70'], ['idea', 'lightbulb', L('Idea', 'Idee'), '#f2a541'], ['other', 'message-square-text', L('Other', 'Sonstiges'), '#4f9dff']];

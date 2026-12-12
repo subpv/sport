@@ -2,7 +2,6 @@ import { token, serverUrl, isNative, flushOutbox, outbox } from './api.js';
 import { state, startMe } from './state.js';
 import { initReminders } from './reminders.js';
 import { initWidgets } from './widgets.js';
-import { startUpdateChecks } from './update.js';
 import { startLiveUpdates } from './live.js';
 import { startI18n } from './i18n.js';
 import { $, $$, toast, errorBox, icon, logo, closeTopModal, loading } from './ui.js';
@@ -143,4 +142,3 @@ window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
 
 startI18n();
 route();
-startUpdateChecks();

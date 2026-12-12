@@ -54,6 +54,4 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- buzz on a finished workout, rest timer and new trophies -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- lets the app open Android's installer for an update downloaded from your server -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

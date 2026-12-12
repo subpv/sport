@@ -1,11 +1,16 @@
 // Live updates of the interface: when your server has a newer web UI than the app, the app downloads just
 // the files that changed and uses them from the next start, or right away after a tap on "Reload".
-// Native parts (GPS, widgets, sharing) still come with a new APK (update.js). See LiveUpdatePlugin.java.
+// Native parts (GPS, widgets, sharing) still need a new APK, which the BrochStore installs. See LiveUpdatePlugin.java.
 import { isNative, serverUrl } from './api.js';
 import { icon, esc, toast } from './ui.js';
 
 const LU = () => window.Capacitor?.Plugins?.LiveUpdate;
 let lastCheck = 0, banner = null;
+
+/** The installed APK's version (versionName), or null outside the Android app. */
+export async function installedVersion() {
+  try { return (await window.Capacitor?.Plugins?.App?.getInfo?.())?.version || null; } catch { return null; }
+}
 
 export async function liveStatus() {
   try { return LU() ? await LU().status() : null; } catch { return null; }

@@ -29,11 +29,12 @@ The database, photos, videos and the Claude config all live here, so include it 
    * `INVITE_CODE`: any code; friends need it to sign up
    * `CLAUDE_CODE_OAUTH_TOKEN`: the token from step 1
    * the volume path `/mnt/tank/apps/sport` → your dataset
-4. Save. TrueNAS pulls `ghcr.io/subpv/sport:latest` and starts it.
+4. Save. TrueNAS pulls `git.maidev.dk/marlo/sport:latest` and starts it.
 5. Open `http://<truenas-ip>:30080` and create your account. **The first account becomes the admin.**
 
-> If the pull fails with "unauthorized", open the package page on GitHub
-> (your profile → *Packages → sport → Package settings*) and set the visibility to **Public**.
+> If the pull fails with "unauthorized", the image in Gitea isn't public: make the repository
+> (https://git.maidev.dk/marlo/sport) public, or log TrueNAS in once with
+> `sudo docker login git.maidev.dk` (your Gitea user name and a token with *read:package*).
 
 ## 4. Use it outside your home (recommended: Tailscale)
 
@@ -71,8 +72,9 @@ raise the app's athlete limit (the form is linked on the strava.com/settings/api
 
 ## Updating
 
-Every push to the repository's default branch builds a new `ghcr.io/subpv/sport:latest` (the tests run first).
-The bottom of *Settings* shows the running version (`Sport 1.0.N · abc1234`), so you can see if an update worked.
+Every release tag (`v1.2.3`, see *Releases* in the [README](../README.md#releases)) builds a new
+`git.maidev.dk/marlo/sport:latest` in Gitea's registry (the tests run first).
+The bottom of *Settings* shows the running version (`Sport 1.2.3 · abc1234`), so you can see if an update worked.
 
 Update by hand (TrueNAS shell), the same way as Juice: Watchtower pulls the newest image and recreates the
 container with it:

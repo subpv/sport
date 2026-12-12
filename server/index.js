@@ -17,7 +17,6 @@ import body from './routes/body.js';
 import widget from './routes/widget.js';
 import feedback from './routes/feedback.js';
 import { startGarminSync } from './garmin/sync.js';
-import { existsSync, readFileSync } from 'node:fs';
 import { webManifest } from './lib/webmanifest.js';
 
 const app = express();
@@ -44,25 +43,6 @@ app.use('/api', feedback); // checks logins per route (the admin list also takes
 app.use('/api', users);
 app.use('/api', authenticate, activities, stats, gyms, coach, garmin, strava, body, widget);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
-
-// Android app updates (public, no login): the app compares its version with latest.json and downloads
-// sport.apk in one tap. Release builds bake both into the image (apk/); without them the app just stays as is.
-const apkDir = config.apkDir;
-app.get('/app/latest.json', (req, res) => {
-  res.set('Access-Control-Allow-Origin', '*').set('Cache-Control', 'no-store');
-  const file = join(apkDir, 'latest.json');
-  if (!existsSync(file) || !existsSync(join(apkDir, 'sport.apk'))) return res.status(404).json({ error: 'No app update on this server' });
-  try {
-    const info = JSON.parse(readFileSync(file, 'utf8'));
-    res.json({ ...info, apk: `/app/sport.apk?v=${encodeURIComponent(info.version)}` });
-  } catch { res.status(500).json({ error: 'Bad latest.json' }); }
-});
-app.get('/app/sport.apk', (req, res) => {
-  const file = join(apkDir, 'sport.apk');
-  if (!existsSync(file)) return res.status(404).json({ error: 'No app update on this server' });
-  res.set('Access-Control-Allow-Origin', '*');
-  res.type('application/vnd.android.package-archive').sendFile(file, { headers: { 'Content-Disposition': 'attachment; filename="Sport.apk"' } });
-});
 
 // Live updates of the app's interface (public, like the web UI itself): what web/ holds right now, with hashes,
 // so the app fetches only what changed. Built once per image; recomputed in development, where files change.

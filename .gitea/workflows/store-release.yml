@@ -1,0 +1,136 @@
+name: store-release
+
+# A release tag (git tag -a v1.2.3 -m "- what's new" && git push origin v1.2.3) builds everything:
+#   tests -> signed Android APK on the Gitea release (the BrochStore picks it up and updates the phones)
+#         -> server image in Gitea's registry (TrueNAS pulls git.maidev.dk/marlo/sport:latest)
+#         -> Windows / Fedora desktop installers, attached to the same release afterwards.
+# versionCode = major*10000 + minor*100 + patch (v1.2.3 -> 10203); minor and patch must stay below 100.
+on:
+  push:
+    tags: ['v*']
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Server-Tests
+        run: npm ci && npm test
+
+  # The app in a real browser: gyms, the gym workout flow, friends, coach chat, the save celebration.
+  e2e:
+    runs-on: ubuntu-latest
+    container: node:24-trixie
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Browser-Tests
+        run: |
+          npm ci
+          npx playwright-core install --with-deps --only-shell chromium
+          npm run test:e2e
+
+  apk:
+    needs: [test, e2e]
+    runs-on: ubuntu-latest
+    container: node:24-trixie   # trixie: Debian bookworm has no OpenJDK 21
+    env:
+      APP_DIR: apps/android     # Capacitor project (package.json + android/)
+      BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Java, Android-SDK, Hilfsskripte
+        env:
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq openjdk-21-jdk-headless unzip jq > /dev/null
+          for s in setup-android-sdk.sh gitea-release.sh; do
+            curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/$s" "$BROCH/$s"
+          done
+          bash "$RUNNER_TEMP/setup-android-sdk.sh"
+      - name: Web-Teil bauen
+        run: |
+          npm ci                                   # web/vendor (maps, PDF viewer) for the app's built-in copy of web/
+          cd "$APP_DIR" && npm ci && npm run sync  # copies web/ to www/ and runs cap sync android
+      - name: Signierte APK bauen
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/release.jks" || true
+          echo "Schlüssel-Prüfsumme: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-16)"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null \
+            || { echo "::error::Schlüssel unvollständig, Passwort oder Alias falsch"; exit 1; }
+          v="${TAG#v}"; IFS=. read -r a b c <<< "${v%%-*}"
+          [[ "$a" =~ ^[0-9]+$ && "$b" =~ ^[0-9]+$ && "${c:-0}" =~ ^[0-9]+$ && "$b" -lt 100 && "${c:-0}" -lt 100 ]] \
+            || { echo "::error::Tag $TAG passt nicht zu vX.Y.Z (Y und Z unter 100)"; exit 1; }
+          export APP_VERSION_NAME="$v" APP_VERSION_CODE=$(( a*10000 + b*100 + ${c:-0} ))
+          echo "Version $APP_VERSION_NAME, versionCode $APP_VERSION_CODE"
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-37" > /dev/null  # compileSdk 37
+          cd "$APP_DIR/android" && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - name: Ans Gitea-Release hängen
+        env:
+          GITEA_API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ gitea.ref_name }}
+          NAME: ${{ gitea.event.repository.name }}
+        run: bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$APP_DIR/android/app/build/outputs/apk/release/app-release.apk" "$NAME-${TAG#v}.apk"
+
+  image:
+    needs: [test, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Server-Image bauen und in Giteas Registry legen
+        env:
+          TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SERVER: ${{ gitea.server_url }}
+          REPO: ${{ gitea.repository }}
+          ACTOR: ${{ gitea.actor }}
+          TAG: ${{ gitea.ref_name }}
+          SHA: ${{ gitea.sha }}
+        run: |
+          host="${SERVER#*://}"; host="${host%%/*}"
+          image="$host/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          echo "$TOKEN" | docker login "$host" -u "$ACTOR" --password-stdin
+          # the version shows at the bottom of Settings; the Android app compares it for interface updates
+          docker build --build-arg APP_VERSION="${TAG#v}" --build-arg GIT_SHA="$SHA" -t "$image:latest" -t "$image:${TAG#v}" .
+          docker push "$image:latest" && docker push "$image:${TAG#v}"
+
+  # Windows (.exe) and Fedora (.rpm, .AppImage) installers. They go on the release only after the APK,
+  # so the BrochStore already finds the APK there when the release is published.
+  desktop:
+    needs: apk
+    runs-on: ubuntu-latest
+    container: electronuserland/builder:22-wine   # Node 22, Wine and the packaging tools for both systems
+    env:
+      BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
+    steps:
+      - uses: https://gitea.com/actions/checkout@v4
+      - name: Installer bauen
+        env:
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq rpm jq > /dev/null
+          cd apps/desktop
+          npm version "${TAG#v}" --no-git-tag-version --allow-same-version
+          npm ci && npm run dist:win && npm run dist:linux
+      - name: Ans Gitea-Release hängen
+        env:
+          GITEA_API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
+          GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/gitea-release.sh" "$BROCH/gitea-release.sh"
+          v="${TAG#v}"; d=apps/desktop/dist
+          for f in "$d"/*.exe;      do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-windows-setup.exe"; done
+          for f in "$d"/*.rpm;      do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-fedora.x86_64.rpm"; done
+          for f in "$d"/*.AppImage; do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-linux.AppImage"; done
