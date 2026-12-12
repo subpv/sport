@@ -945,11 +945,12 @@ a.card.has-req::after { top: 12px; right: 12px; min-width: 22px; height: 22px; f
 .ex-full { padding-bottom: 64px; } /* room above the floating rest timer */
 
 /* Coach: Plan / Chat / Profile always visible */
-.tabs-sticky { position: sticky; top: var(--safe-t); z-index: 30; background: var(--bg); margin: -8px -14px 6px; padding: 8px 14px; transition: box-shadow .2s; }
+.tabs-sticky { position: sticky; top: 0; z-index: 30; background: var(--bg); margin: calc(-14px - var(--safe-t)) -14px 8px; padding: calc(14px + var(--safe-t)) 14px 8px; transition: box-shadow .2s; }
+body.offline .tabs-sticky { margin-top: calc(-44px - var(--safe-t)); padding-top: calc(44px + var(--safe-t)); }
+.tabs-sticky .coach-head { margin-bottom: 12px; }
 .tabs-sticky .tabs { margin-bottom: 0; }
 .tabs-sticky.stuck { box-shadow: 0 8px 14px -10px rgba(0,0,0,.7); }
-.tabs-sticky.stuck::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--safe-t); background: var(--bg); }
-@media (min-width: 900px) { .tabs-sticky { margin: -8px -30px 6px; padding: 8px 30px; } }
+@media (min-width: 900px) { .tabs-sticky, body.offline .tabs-sticky { margin: -30px -30px 8px; padding: 30px 30px 8px; } }
 
 /* ---- celebration, turned up: flash, rays, orbs, slams and the streak fire ---- */
 .cele-bg { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }

@@ -13,14 +13,15 @@ export async function render(view, { params }) {
   const tab = TABS.some(([t]) => t === params[0]) ? params[0] : profile?.level ? 'plan' : 'profile';
 
   view.innerHTML = `
-    <div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap" title="Claude usage"></div></div>
-    <div class="tabs-sticky" id="tabsWrap"><div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div></div>
+    <div class="tabs-sticky" id="tabsWrap"><div class="coach-head">${logo(48)}<div><h1 style="margin:0">Coach</h1><div class="small muted" id="powered">${icon('sparkles')} ${poweredBy()}</div></div><div id="limits" class="lim-wrap" title="Claude usage"></div></div>
+    <div class="tabs" id="tabs">${TABS.map(([t, ic, l]) => `<button data-t="${t}">${icon(ic)} ${l}</button>`).join('')}</div></div>
     <div id="pane"></div>`;
   const pane = $('#pane');
   const show = (t) => {
     history.replaceState(null, '', `#/coach/${t}`);
     $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
     pane.onclick = null;
+    scrollTo(0, 0);
     pane.innerHTML = loading();
     ({ plan: planTab, chat: chatTab, profile: profileTab })[t](pane, show).catch((e) => (pane.innerHTML = errorBox(e)));
   };
@@ -29,9 +30,9 @@ export async function render(view, { params }) {
   $('#limits').onclick = () => limitsModal();
   const unbindP = bindLimits($('#powered'), (l) => `${icon('sparkles')} ${poweredBy(l)}`);
   loadLimits(true);
-  // Plan / Chat / Profile stay on screen while scrolling (like a chat app's header)
+  // The coach header with Plan / Chat / Profile stays put while scrolling, the same on every tab
   const wrap = $('#tabsWrap');
-  const stuck = () => wrap.classList.toggle('stuck', wrap.getBoundingClientRect().top <= (parseFloat(getComputedStyle(wrap).top) || 0) + 1 && scrollY > 0);
+  const stuck = () => wrap.classList.toggle('stuck', scrollY > 0);
   addEventListener('scroll', stuck, { passive: true });
   show(tab);
   return () => { unbind(); unbindP(); removeEventListener('scroll', stuck); };

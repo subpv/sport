@@ -27,15 +27,21 @@ test('friends: request, accept, then the feed opens up; strangers stay locked', 
   assert.deepEqual([...pa.errors, ...pb.errors, ...pc.errors], []);
 });
 
-test('coach chat: tabs stay on screen, no suggestion chips, sending works', async () => {
+test('coach chat: header and tabs stay on screen, no suggestion chips, sending works', async () => {
   const u = await s.user('Jonas');
   for (let i = 0; i < 4; i++) await s.job(u, (await u.api('POST', '/coach/chat', { message: `Frage ${i}: wie soll ich diese Woche laufen und was mache ich mit müden Beinen nach dem langen Lauf?` })).job);
   const p = await s.page(u, '#/coach/chat');
   await p.waitForSelector('#cf');
   assert.equal(await p.$('#sugg'), null);
   await p.waitForTimeout(600);
-  const top = await p.$eval('#tabsWrap', (e) => e.getBoundingClientRect().top);
-  assert.ok(top >= -1 && top < 20, `tabs at the top while scrolled down (${top})`);
+  const pos = await p.evaluate(() => [scrollY, document.querySelector('.coach-head').getBoundingClientRect().top, document.querySelector('#tabs').getBoundingClientRect().top]);
+  assert.ok(pos[0] > 0, 'chat scrolled down');
+  await p.click('#tabs [data-t=plan]');
+  await p.waitForTimeout(300);
+  const plan = await p.evaluate(() => [document.querySelector('.coach-head').getBoundingClientRect().top, document.querySelector('#tabs').getBoundingClientRect().top]);
+  assert.deepEqual(pos.slice(1), plan, 'coach header and tabs in the same place on Chat and Plan');
+  await p.click('#tabs [data-t=chat]');
+  await p.waitForSelector('#cf');
   await p.fill('#cf textarea', 'Hallo');
   await p.click('#cf .fab');
   await p.waitForFunction(() => document.querySelectorAll('.msg.user').length === 5 && !document.querySelector('#typing'), null, { timeout: 10000 });
