@@ -82,9 +82,10 @@ pauses at the limit and carries on by itself. Server setup (once): see *Strava* 
 
 * **Server on TrueNAS SCALE:** follow [docs/TRUENAS.md](docs/TRUENAS.md) (paste a YAML file into *Install via YAML*).
 * **Android:** install *Sport* from the [BrochStore](https://store.maidev.dk); it also installs every update. See [docs/ANDROID.md](docs/ANDROID.md).
-* **Fedora / Linux:** download the installer from the newest [release](https://git.maidev.dk/marlo/sport/releases),
-  run it, and enter your server address. (Releases have no Windows installer, because there is no Windows build
-  machine; on Windows, build it yourself with `cd apps/desktop && npm ci && npm run dist:win`, or use the browser.) The `.rpm` installs on Fedora with `sudo dnf install ./Sport-*.rpm`.
+* **Fedora:** download the `.rpm` from the newest [release](https://git.maidev.dk/marlo/sport/releases),
+  install it, and enter your server address. Releases have no Windows installer (there is no Windows build
+  machine) and no AppImage (too big for the upload limit); build those yourself in `apps/desktop` with
+  `npm ci && npm run dist:win` or `npm run dist:linux`, or use the browser. The `.rpm` installs on Fedora with `sudo dnf install ./Sport-*.rpm`.
 
 ## Releases
 
@@ -98,7 +99,7 @@ git push origin v1.2.3
 [`.gitea/workflows/store-release.yml`](.gitea/workflows/store-release.yml) then runs the tests, builds the signed
 APK (version `1.2.3`, versionCode `major*10000 + minor*100 + patch` = `10203`) and puts it on the Gitea release,
 where the BrochStore picks it up; it also builds the server image `git.maidev.dk/marlo/sport:latest` and the
-Linux desktop installers. The store's listing (name, description, icon, screenshots) is in [`store/`](store/).
+Fedora installer. The store's listing (name, description, icon, screenshots) is in [`store/`](store/).
 
 ## Development
 

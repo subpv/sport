@@ -3,8 +3,9 @@ name: store-release
 # A release tag (git tag -a v1.2.3 -m "- what's new" && git push origin v1.2.3) builds everything:
 #   tests -> signed Android APK on the Gitea release (the BrochStore picks it up and updates the phones)
 #         -> server image in Gitea's registry (TrueNAS pulls git.maidev.dk/marlo/sport:latest)
-#         -> Fedora / Linux desktop installers (.rpm, .AppImage), attached to the same release afterwards.
-# No Windows installer: there is no Windows runner.
+#         -> Fedora desktop installer (.rpm), attached to the same release afterwards.
+# No Windows installer (no Windows runner) and no AppImage (126 MB: Cloudflare in front of Gitea refuses
+# uploads over 100 MB).
 # versionCode = major*10000 + minor*100 + patch (v1.2.3 -> 10203); minor and patch must stay below 100.
 on:
   push:
@@ -120,7 +121,7 @@ jobs:
           docker build --build-arg APP_VERSION="${TAG#v}" --build-arg GIT_SHA="$SHA" -t "$image:latest" -t "$image:${TAG#v}" .
           docker push "$image:latest" && docker push "$image:${TAG#v}"
 
-  # Fedora (.rpm) and Linux (.AppImage) installers. They go on the release only after the APK,
+  # Fedora installer (.rpm). It goes on the release only after the APK,
   # so the BrochStore already finds the APK there when the release is published.
   desktop:
     needs: apk
@@ -140,7 +141,7 @@ jobs:
           apt-get update -qq && apt-get install -y -qq rpm jq > /dev/null
           cd apps/desktop
           npm version "${TAG#v}" --no-git-tag-version --allow-same-version
-          npm ci && npm run dist:linux
+          npm ci && npx electron-builder --linux rpm --publish never
       - name: Ans Gitea-Release hängen
         env:
           GITEA_API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
@@ -150,5 +151,11 @@ jobs:
           git config --global --add safe.directory "$PWD"
           curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/gitea-release.sh" "$BROCH/gitea-release.sh"
           v="${TAG#v}"; d=apps/desktop/dist
-          for f in "$d"/*.rpm;      do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-fedora.x86_64.rpm"; done
-          for f in "$d"/*.AppImage; do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-linux.AppImage"; done
+          for f in "$d"/*.rpm; do
+            size=$(stat -c %s "$f")
+            if [ "$size" -gt 95000000 ]; then   # Cloudflare refuses uploads over 100 MB
+              echo "::warning::$(basename "$f") ist $((size / 1000000)) MB groß und passt nicht durch Cloudflare; nicht angehängt"
+              continue
+            fi
+            bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-fedora.x86_64.rpm"
+          done
