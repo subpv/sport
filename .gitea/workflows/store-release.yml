@@ -74,7 +74,6 @@ jobs:
           export APP_VERSION_NAME="$v" APP_VERSION_CODE=$(( a*10000 + b*100 + ${c:-0} ))
           echo "Version $APP_VERSION_NAME, versionCode $APP_VERSION_CODE"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-37" > /dev/null  # compileSdk 37
           cd "$APP_DIR/android" && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
       - name: Ans Gitea-Release hängen
         env:
