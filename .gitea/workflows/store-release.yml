@@ -3,20 +3,20 @@ name: store-release
 # A release tag (git tag -a v1.2.3 -m "- what's new" && git push origin v1.2.3) builds everything:
 #   tests -> signed Android APK on the Gitea release (the BrochStore picks it up and updates the phones)
 #         -> server image in Gitea's registry (TrueNAS pulls git.maidev.dk/marlo/sport:latest)
-#         -> Windows / Fedora desktop installers, attached to the same release afterwards.
+#         -> Fedora / Linux desktop installers (.rpm, .AppImage), attached to the same release afterwards.
+# No Windows installer: there is no Windows runner.
 # versionCode = major*10000 + minor*100 + patch (v1.2.3 -> 10203); minor and patch must stay below 100.
 on:
   push:
     tags: ['v*']
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
   test:
     runs-on: ubuntu-latest
     container: node:24-trixie
+    defaults:
+      run:
+        shell: bash         # in a container the steps would run with sh
     steps:
       - uses: https://gitea.com/actions/checkout@v4
       - name: Server-Tests
@@ -26,6 +26,9 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     container: node:24-trixie
+    defaults:
+      run:
+        shell: bash         # in a container the steps would run with sh
     steps:
       - uses: https://gitea.com/actions/checkout@v4
       - name: Browser-Tests
@@ -37,13 +40,23 @@ jobs:
   apk:
     needs: [test, e2e]
     runs-on: ubuntu-latest
-    container: node:24-trixie   # trixie: Debian bookworm has no OpenJDK 21
+    container: node:24-trixie   # Debian 13 (bookworm has no OpenJDK 21); Node 24 because Capacitor's CLI needs it
+    defaults:
+      run:
+        shell: bash               # in a container the steps would run with sh
     env:
       APP_DIR: apps/android     # Capacitor project (package.json + android/)
       BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
     steps:
       - uses: https://gitea.com/actions/checkout@v4
         with: { fetch-depth: 0 }
+      - name: Tag mit Nachricht holen (= Release-Notizen)
+        env:
+          TAG: ${{ gitea.ref_name }}
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          echo "Notizen:"; git tag -l --format='%(contents)' "$TAG"
       - name: Java, Android-SDK, Hilfsskripte
         env:
           GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -54,7 +67,10 @@ jobs:
           done
           bash "$RUNNER_TEMP/setup-android-sdk.sh"
       - name: Web-Teil bauen
+        env:
+          TAG: ${{ gitea.ref_name }}
         run: |
+          export APP_VERSION="${TAG#v}"            # web/ has no build step; the version comes from build.gradle
           npm ci                                   # web/vendor (maps, PDF viewer) for the app's built-in copy of web/
           cd "$APP_DIR" && npm ci && npm run sync  # copies web/ to www/ and runs cap sync android
       - name: Signierte APK bauen
@@ -104,12 +120,15 @@ jobs:
           docker build --build-arg APP_VERSION="${TAG#v}" --build-arg GIT_SHA="$SHA" -t "$image:latest" -t "$image:${TAG#v}" .
           docker push "$image:latest" && docker push "$image:${TAG#v}"
 
-  # Windows (.exe) and Fedora (.rpm, .AppImage) installers. They go on the release only after the APK,
+  # Fedora (.rpm) and Linux (.AppImage) installers. They go on the release only after the APK,
   # so the BrochStore already finds the APK there when the release is published.
   desktop:
     needs: apk
     runs-on: ubuntu-latest
-    container: electronuserland/builder:22-wine   # Node 22, Wine and the packaging tools for both systems
+    container: electronuserland/builder:22   # Node 22 and the Linux packaging tools
+    defaults:
+      run:
+        shell: bash
     env:
       BROCH: https://git.maidev.dk/marlo/BrochStore/raw/branch/main/scripts
     steps:
@@ -121,15 +140,15 @@ jobs:
           apt-get update -qq && apt-get install -y -qq rpm jq > /dev/null
           cd apps/desktop
           npm version "${TAG#v}" --no-git-tag-version --allow-same-version
-          npm ci && npm run dist:win && npm run dist:linux
+          npm ci && npm run dist:linux
       - name: Ans Gitea-Release hängen
         env:
           GITEA_API: ${{ gitea.server_url }}/api/v1/repos/${{ gitea.repository }}
           GITEA_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           TAG: ${{ gitea.ref_name }}
         run: |
+          git config --global --add safe.directory "$PWD"
           curl -sfL -H "Authorization: token $GITEA_TOKEN" -o "$RUNNER_TEMP/gitea-release.sh" "$BROCH/gitea-release.sh"
           v="${TAG#v}"; d=apps/desktop/dist
-          for f in "$d"/*.exe;      do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-windows-setup.exe"; done
           for f in "$d"/*.rpm;      do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-fedora.x86_64.rpm"; done
           for f in "$d"/*.AppImage; do bash "$RUNNER_TEMP/gitea-release.sh" "$TAG" "$f" "Sport-$v-linux.AppImage"; done

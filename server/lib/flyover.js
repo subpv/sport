@@ -26,9 +26,11 @@ export async function flyoverAvailable() {
   try {
     const ff = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-version'], { stdio: 'ignore' });
     if (ff.status !== 0) return (available = false);
+    // start it once: Playwright's headless shell (what the image installs) is not at chromium.executablePath()
     const { chromium } = await import('playwright-core');
-    const exe = process.env.CHROMIUM_PATH || chromium.executablePath();
-    available = !!exe && statSync(exe, { throwIfNoEntry: false })?.isFile() === true;
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
+    await browser.close();
+    available = true;
   } catch { available = false; }
   return available;
 }

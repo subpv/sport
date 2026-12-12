@@ -28,7 +28,7 @@ Runs on your TrueNAS SCALE server. Use it in the browser, the **Android app**, o
 
 ## How the coach uses Claude (no API key)
 
-The server container includes the **Claude Code CLI**. It runs in headless mode (`claude -p`), logged in with **your Claude subscription**
+The server container runs the **Claude Code CLI** (downloaded into the data folder at the first start and kept up to date at each start). It runs in headless mode (`claude -p`), logged in with **your Claude subscription**
 through a long-lived token that you create once with `claude setup-token`. Every coach request (plan, workout, chat, feedback)
 becomes one CLI call with your training data as context. Calls run one at a time, so they count against your normal Claude usage limits.
 
@@ -82,8 +82,9 @@ pauses at the limit and carries on by itself. Server setup (once): see *Strava* 
 
 * **Server on TrueNAS SCALE:** follow [docs/TRUENAS.md](docs/TRUENAS.md) (paste a YAML file into *Install via YAML*).
 * **Android:** install *Sport* from the [BrochStore](https://store.maidev.dk); it also installs every update. See [docs/ANDROID.md](docs/ANDROID.md).
-* **Windows / Fedora:** download the installer from the newest [release](https://git.maidev.dk/marlo/sport/releases),
-  run it, and enter your server address. The `.rpm` installs on Fedora with `sudo dnf install ./Sport-*.rpm`.
+* **Fedora / Linux:** download the installer from the newest [release](https://git.maidev.dk/marlo/sport/releases),
+  run it, and enter your server address. (Releases have no Windows installer, because there is no Windows build
+  machine; on Windows, build it yourself with `cd apps/desktop && npm ci && npm run dist:win`, or use the browser.) The `.rpm` installs on Fedora with `sudo dnf install ./Sport-*.rpm`.
 
 ## Releases
 
@@ -97,7 +98,7 @@ git push origin v1.2.3
 [`.gitea/workflows/store-release.yml`](.gitea/workflows/store-release.yml) then runs the tests, builds the signed
 APK (version `1.2.3`, versionCode `major*10000 + minor*100 + patch` = `10203`) and puts it on the Gitea release,
 where the BrochStore picks it up; it also builds the server image `git.maidev.dk/marlo/sport:latest` and the
-desktop installers. The store's listing (name, description, icon, screenshots) is in [`store/`](store/).
+Linux desktop installers. The store's listing (name, description, icon, screenshots) is in [`store/`](store/).
 
 ## Development
 

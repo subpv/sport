@@ -11,6 +11,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     container: node:24-trixie
+    defaults:
+      run:
+        shell: bash         # in a container the steps would run with sh
     steps:
       - uses: https://gitea.com/actions/checkout@v4
       - name: Server-Tests
@@ -20,6 +23,9 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     container: node:24-trixie
+    defaults:
+      run:
+        shell: bash         # in a container the steps would run with sh
     steps:
       - uses: https://gitea.com/actions/checkout@v4
       - name: Browser-Tests

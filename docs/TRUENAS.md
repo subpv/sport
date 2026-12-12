@@ -30,11 +30,15 @@ The database, photos, videos and the Claude config all live here, so include it 
    * `CLAUDE_CODE_OAUTH_TOKEN`: the token from step 1
    * the volume path `/mnt/tank/apps/sport` → your dataset
 4. Save. TrueNAS pulls `git.maidev.dk/marlo/sport:latest` and starts it.
+   **The first start takes a few minutes:** the container downloads the Claude Code CLI (coach), Chromium and
+   ffmpeg (flyover videos), about 650 MB, into the dataset (`tools/` folder). They are not in the image, because
+   the registry behind Cloudflare refuses image layers over 100 MB. Every later start only checks for newer
+   versions of them. Watch it under *Apps → sport → Logs* (lines starting with `[tools]`).
 5. Open `http://<truenas-ip>:30080` and create your account. **The first account becomes the admin.**
 
-> If the pull fails with "unauthorized", the image in Gitea isn't public: make the repository
-> (https://git.maidev.dk/marlo/sport) public, or log TrueNAS in once with
-> `sudo docker login git.maidev.dk` (your Gitea user name and a token with *read:package*).
+> If the pull fails with "unauthorized", the repository (https://git.maidev.dk/marlo/sport) is private:
+> in TrueNAS open *Apps → Configuration → Docker Registries → Add*, URI `https://git.maidev.dk`, your Gitea user
+> name, and as password a Gitea token with *read:package* (Gitea → *Settings → Applications*).
 
 ## 4. Use it outside your home (recommended: Tailscale)
 
@@ -135,3 +139,4 @@ answer that is being written at that moment is lost).
 | Garmin imports nothing | Only activities newer than the "Import past" choice are imported. Press *Sync now* and check the error under the Garmin card. |
 | Permission denied on `/data` | The dataset must be owned by `apps` (568), or change `user:` in the YAML to match the owner. |
 | Want to try without Claude | Set `COACH_MODE: mock`. |
+| Coach says *"Claude CLI not found"* or no flyover videos | The download at the start failed (no internet?). The log (`[tools]` lines) says what; restart the app to try again. `FLYOVER: "off"` skips Chromium and ffmpeg. |
